@@ -1,6 +1,19 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Minus, NotebookPen, Plus, Search, Send, Trash2, Users } from 'lucide-react';
+import {
+    ArrowLeft,
+    Baby,
+    Minus,
+    NotebookPen,
+    Plus,
+    Search,
+    Send,
+    Trash2,
+    User,
+    Users,
+    UtensilsCrossed,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
+import Contador from '@/components/Contador';
 import { Alert, Badge, Button, Input, Modal } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -26,6 +39,7 @@ interface Item {
     precio: string;
     cantidad: number;
     nota: string | null;
+    comensal: number | null;
     ronda: number;
     estado: 'enviado' | 'listo' | 'entregado' | 'anulado';
 }
@@ -35,9 +49,10 @@ interface Pedido {
     sucursal_id: number;
     estado: 'abierto' | 'por_cobrar' | 'pagado' | 'anulado';
     personas: number;
+    ninos: number;
     total: string;
     rondas: number;
-    mesa?: { numero: string } | null;
+    mesa?: { numero: string; capacidad: number } | null;
     user?: { name: string };
     items: Item[] | null;
 }
@@ -48,6 +63,8 @@ interface Linea {
     precio: number;
     cantidad: number;
     nota: string;
+    /** Para quién es: 1..personas; null es para la mesa o para compartir. */
+    comensal: number | null;
 }
 
 const soles = (n: number) => `S/ ${n.toFixed(2)}`;
@@ -59,12 +76,42 @@ const estadoItem: Record<Item['estado'], { label: string; variant: 'amber' | 'gr
     anulado: { label: 'Anulado', variant: 'red' },
 };
 
+const NOTAS_RAPIDAS = [
+    'Sin cebolla',
+    'Sin ají',
+    'Poco ají',
+    'Sin sal',
+    'Término medio',
+    'Término 3/4',
+    'Bien cocido',
+    'Para compartir',
+    'Para llevar',
+];
+
+// Color de cada categoría en la carta: el mismo tono para todos sus platos.
+const TONOS = [
+    'from-rose-500 to-orange-400',
+    'from-amber-500 to-yellow-400',
+    'from-emerald-500 to-teal-400',
+    'from-sky-500 to-indigo-400',
+    'from-fuchsia-500 to-pink-400',
+    'from-lime-500 to-green-400',
+];
+
+/** Cómo se llama el comensal n: primero los adultos (C1, C2…), después los niños (Niño 1…). */
+function nombreComensal(n: number | null, personas: number, ninos: number) {
+    if (n === null) return 'Mesa';
+    const adultos = personas - ninos;
+    return n <= adultos ? `C${n}` : `Niño ${n - adultos}`;
+}
+
 /** La ronda que el mesero arma se guarda en el navegador: no se pierde si la página se recarga. */
 function useRonda(pedidoId: number) {
     const clave = `ronda-${pedidoId}`;
     const [ronda, setRonda] = useState<Linea[]>(() => {
         try {
-            return JSON.parse(localStorage.getItem(clave) ?? '[]');
+            const guardada: Linea[] = JSON.parse(localStorage.getItem(clave) ?? '[]');
+            return guardada.map((l) => ({ ...l, comensal: l.comensal ?? null }));
         } catch {
             return [];
         }
@@ -81,35 +128,71 @@ function useRonda(pedidoId: number) {
     return [ronda, setRonda] as const;
 }
 
+const partesDe = (nota: string) =>
+    nota
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
+
+/** Agrega o quita una nota rápida de la nota de un plato. */
+function alternarNota(nota: string, rapida: string) {
+    const partes = partesDe(nota);
+    const sin = partes.filter((p) => p.toLowerCase() !== rapida.toLowerCase());
+    return (sin.length === partes.length ? [...partes, rapida] : sin).join(', ');
+}
+
 export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categoria[] }) {
     const puede = usePermisos();
     const [categoriaId, setCategoriaId] = useState<number | null>(carta[0]?.id ?? null);
     const [buscar, setBuscar] = useState('');
     const [ronda, setRonda] = useRonda(pedido.id);
+    const [para, setPara] = useState<number | null>(null);
     const [notaDe, setNotaDe] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [enviando, setEnviando] = useState(false);
     const [confirmar, setConfirmar] = useState<'cuenta' | 'cancelar' | null>(null);
+    const [comensales, setComensales] = useState<{ adultos: number; ninos: number } | null>(null);
 
     const abierto = pedido.estado === 'abierto';
     const items = pedido.items ?? [];
     const rondas = [...new Set(items.map((i) => i.ronda))];
     const totalRonda = ronda.reduce((t, l) => t + l.precio * l.cantidad, 0);
     const salon = `/sucursales/${pedido.sucursal_id}/pedidos`;
+    const nombre = (n: number | null) => nombreComensal(n, pedido.personas, pedido.ninos);
+    const capacidad = pedido.mesa?.capacidad ?? pedido.personas;
+    const extras = Math.max(0, pedido.personas - capacidad);
+    const elegibles = [null, ...Array.from({ length: pedido.personas }, (_, i) => i + 1)];
 
+    const tonoDe = new Map(carta.map((c, i) => [c.id, TONOS[i % TONOS.length]]));
+    const categoriaDe = new Map(carta.flatMap((c) => c.productos.map((p) => [p.id, c.id] as const)));
     const texto = buscar.trim().toLowerCase();
     const productos = texto
-        ? carta.flatMap((c) => c.productos).filter((p) => p.nombre.toLowerCase().includes(texto))
+        ? carta
+              .flatMap((c) => c.productos)
+              .filter((p) => `${p.nombre} ${p.descripcion ?? ''}`.toLowerCase().includes(texto))
         : (carta.find((c) => c.id === categoriaId)?.productos ?? []);
+    const enRonda = (id: number) => ronda.filter((l) => l.producto_id === id).reduce((n, l) => n + l.cantidad, 0);
+
+    // Si bajan los comensales, no queda elegido alguien que ya no está.
+    useEffect(() => {
+        if (para !== null && para > pedido.personas) setPara(null);
+    }, [para, pedido.personas]);
 
     function agregar(p: Producto) {
         setError(null);
         setRonda((actual) => {
-            const i = actual.findIndex((l) => l.producto_id === p.id && l.nota === '');
+            const i = actual.findIndex((l) => l.producto_id === p.id && l.nota === '' && l.comensal === para);
             if (i >= 0) return actual.map((l, j) => (j === i ? { ...l, cantidad: Math.min(99, l.cantidad + 1) } : l));
             return [
                 ...actual,
-                { producto_id: p.id, nombre: p.nombre, precio: Number(p.precio), cantidad: 1, nota: '' },
+                {
+                    producto_id: p.id,
+                    nombre: p.nombre,
+                    precio: Number(p.precio),
+                    cantidad: 1,
+                    nota: '',
+                    comensal: para,
+                },
             ];
         });
     }
@@ -126,6 +209,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                     producto_id: l.producto_id,
                     cantidad: l.cantidad,
                     nota: l.nota.trim() || null,
+                    comensal: l.comensal,
                 })),
             },
             {
@@ -141,6 +225,22 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
         );
     }
 
+    function guardarComensales() {
+        if (!comensales) return;
+        router.put(
+            `/pedidos/${pedido.id}/comensales`,
+            { personas: comensales.adultos + comensales.ninos, ninos: comensales.ninos },
+            {
+                preserveScroll: true,
+                onSuccess: () => setComensales(null),
+                onError: (errores) => {
+                    setComensales(null);
+                    setError(Object.values(errores)[0] ?? 'No se pudo guardar.');
+                },
+            },
+        );
+    }
+
     function confirmarAccion() {
         const opciones = {
             onError: (errores: Record<string, string>) =>
@@ -150,6 +250,8 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
         if (confirmar === 'cuenta') router.post(`/pedidos/${pedido.id}/cuenta`, {}, opciones);
         if (confirmar === 'cancelar') router.delete(`/pedidos/${pedido.id}`, opciones);
     }
+
+    const sentados = comensales ? comensales.adultos + comensales.ninos : 0;
 
     return (
         <AppLayout title={`Mesa ${pedido.mesa?.numero ?? ''}`}>
@@ -163,9 +265,26 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                     <ArrowLeft className="h-4 w-4" /> Salón
                 </Link>
                 <h1 className="font-display text-xl font-extrabold text-warm-900">Mesa {pedido.mesa?.numero}</h1>
-                <span className="flex items-center gap-1 text-sm text-warm-500">
-                    <Users className="h-4 w-4" /> {pedido.personas} · {pedido.user?.name}
-                </span>
+                <button
+                    type="button"
+                    disabled={!abierto || !puede('pedido.create')}
+                    title="Cambiar comensales"
+                    onClick={() => setComensales({ adultos: pedido.personas - pedido.ninos, ninos: pedido.ninos })}
+                    className="flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm text-warm-700 shadow-sm transition hover:border-slate-300 disabled:cursor-default disabled:shadow-none"
+                >
+                    <Users className="h-4 w-4" />
+                    <span>
+                        <strong>{pedido.personas}</strong>/{capacidad}
+                    </span>
+                    {pedido.ninos > 0 && (
+                        <span className="flex items-center gap-0.5 text-amber-700">
+                            <Baby className="h-4 w-4" /> {pedido.ninos}
+                        </span>
+                    )}
+                    {extras > 0 && <span className="text-xs text-warm-500">+{extras} sillas</span>}
+                    {abierto && <Plus className="h-3.5 w-3.5 text-slate-400" />}
+                </button>
+                <span className="text-sm text-warm-500">{pedido.user?.name}</span>
             </div>
 
             {!abierto && (
@@ -179,61 +298,141 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                 </Alert>
             )}
 
-            <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+            <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
                 {abierto && (
-                    <section className="min-w-0">
-                        <div className="mb-3 max-w-sm">
-                            <Input
-                                icon={Search}
-                                placeholder="Buscar en la carta"
-                                value={buscar}
-                                onChange={(e) => setBuscar(e.target.value)}
-                            />
+                    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="mb-3 flex flex-wrap items-center gap-3">
+                            <div className="w-full max-w-xs">
+                                <Input
+                                    icon={Search}
+                                    placeholder="Buscar en la carta"
+                                    value={buscar}
+                                    onChange={(e) => setBuscar(e.target.value)}
+                                />
+                            </div>
+                            {!texto && (
+                                <div className="flex flex-wrap gap-1.5">
+                                    {carta.map((c) => (
+                                        <button
+                                            key={c.id}
+                                            type="button"
+                                            onClick={() => setCategoriaId(c.id)}
+                                            className={cn(
+                                                'flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition',
+                                                c.id === categoriaId
+                                                    ? 'border-slate-900 bg-slate-900 text-white'
+                                                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
+                                            )}
+                                        >
+                                            <span
+                                                className={cn(
+                                                    'h-2 w-2 rounded-full bg-gradient-to-br',
+                                                    tonoDe.get(c.id),
+                                                )}
+                                            />
+                                            {c.nombre}
+                                            <span className="text-xs opacity-60">{c.productos.length}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
-                        {!texto && (
-                            <div className="mb-3 flex flex-wrap gap-2">
-                                {carta.map((c) => (
+
+                        {/* Para quién van los platos que se toquen */}
+                        <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 p-2">
+                            <span className="px-1 text-xs font-semibold text-slate-500">Para:</span>
+                            {elegibles.map((n) => {
+                                const nino = n !== null && n > pedido.personas - pedido.ninos;
+                                return (
                                     <button
-                                        key={c.id}
+                                        key={n ?? 'mesa'}
                                         type="button"
-                                        onClick={() => setCategoriaId(c.id)}
+                                        onClick={() => setPara(n)}
                                         className={cn(
-                                            'cursor-pointer rounded-full border px-4 py-1.5 text-sm font-medium transition',
-                                            c.id === categoriaId
-                                                ? 'border-primary-600 bg-primary-600 text-white'
-                                                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
+                                            'flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition',
+                                            para === n
+                                                ? nino
+                                                    ? 'bg-amber-500 text-white'
+                                                    : 'bg-primary-600 text-white'
+                                                : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300',
                                         )}
                                     >
-                                        {c.nombre}
+                                        {n === null ? (
+                                            <UtensilsCrossed className="h-3 w-3" />
+                                        ) : nino ? (
+                                            <Baby className="h-3 w-3" />
+                                        ) : (
+                                            <User className="h-3 w-3" />
+                                        )}
+                                        {n === null ? 'Mesa / compartir' : nombre(n)}
                                     </button>
-                                ))}
-                            </div>
-                        )}
+                                );
+                            })}
+                        </div>
 
                         {carta.length === 0 && (
                             <p className="text-sm text-warm-500">La carta no tiene productos a la venta.</p>
                         )}
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                            {productos.map((p) => (
-                                <button
-                                    key={p.id}
-                                    type="button"
-                                    onClick={() => agregar(p)}
-                                    className="flex min-h-24 cursor-pointer flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-primary-400 hover:shadow-md active:scale-[0.98]"
-                                >
-                                    <span className="text-sm font-semibold text-warm-900">{p.nombre}</span>
-                                    <span className="mt-2 text-sm font-bold tabular-nums text-primary-700">
-                                        S/ {p.precio}
-                                    </span>
-                                </button>
-                            ))}
+                        {texto && productos.length === 0 && (
+                            <p className="py-10 text-center text-sm text-warm-500">
+                                Ningún plato coincide con “{buscar}”.
+                            </p>
+                        )}
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                            {productos.map((p) => {
+                                const cantidad = enRonda(p.id);
+                                return (
+                                    <button
+                                        key={p.id}
+                                        type="button"
+                                        onClick={() => agregar(p)}
+                                        className={cn(
+                                            'group relative flex min-h-24 cursor-pointer gap-3 rounded-2xl border bg-white p-3 pr-12 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]',
+                                            cantidad > 0
+                                                ? 'border-primary-400 ring-2 ring-primary-600/15'
+                                                : 'border-slate-200',
+                                        )}
+                                    >
+                                        <span
+                                            className={cn(
+                                                'flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-xl font-extrabold text-white shadow-sm',
+                                                tonoDe.get(categoriaDe.get(p.id) ?? 0),
+                                            )}
+                                        >
+                                            {p.nombre.charAt(0)}
+                                        </span>
+                                        <span className="flex min-w-0 flex-1 flex-col">
+                                            <span className="text-sm font-bold leading-snug text-warm-900">
+                                                {p.nombre}
+                                            </span>
+                                            <span className="line-clamp-2 text-xs text-warm-500">
+                                                {p.descripcion ??
+                                                    (p.estacion_id ? 'Se prepara en cocina' : 'Se sirve al momento')}
+                                            </span>
+                                            <span className="mt-auto pt-1.5 text-sm font-extrabold tabular-nums text-slate-900">
+                                                S/ {p.precio}
+                                            </span>
+                                        </span>
+                                        <span
+                                            className={cn(
+                                                'absolute bottom-3 right-3 flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-xs font-bold transition',
+                                                cantidad > 0
+                                                    ? 'bg-primary-600 text-white'
+                                                    : 'bg-slate-100 text-slate-500 group-hover:bg-slate-900 group-hover:text-white',
+                                            )}
+                                        >
+                                            {cantidad > 0 ? cantidad : <Plus className="h-4 w-4" />}
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     </section>
                 )}
 
                 <aside
                     className={cn(
-                        'rounded-xl border border-slate-200 bg-white shadow-sm',
+                        'self-start rounded-2xl border border-slate-200 bg-white shadow-sm lg:sticky lg:top-14',
                         !abierto && 'lg:col-start-2',
                     )}
                 >
@@ -241,10 +440,10 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                         <h2 className="font-semibold text-warm-900">Pedido</h2>
                     </div>
 
-                    <div className="max-h-[50vh] overflow-y-auto px-4 py-2">
+                    <div className="max-h-[55vh] overflow-y-auto px-4 py-2">
                         {items.length === 0 && ronda.length === 0 && (
                             <p className="py-6 text-center text-sm text-warm-500">
-                                Toca los platos de la carta para agregarlos.
+                                Elige para quién es y toca los platos de la carta.
                             </p>
                         )}
 
@@ -260,6 +459,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                             <div className="min-w-0">
                                                 <p className="text-warm-900">
                                                     <span className="font-semibold">{i.cantidad}×</span> {i.nombre}
+                                                    <ChipComensal nombre={nombre(i.comensal)} />
                                                 </p>
                                                 {i.nota && <p className="text-xs text-warm-500">“{i.nota}”</p>}
                                             </div>
@@ -277,7 +477,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                         ))}
 
                         {ronda.length > 0 && (
-                            <div className="my-2 rounded-lg border border-dashed border-primary-300 bg-primary-600/5 p-2">
+                            <div className="my-2 rounded-xl border border-dashed border-primary-300 bg-primary-600/5 p-2">
                                 <p className="mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide text-primary-700">
                                     Nueva ronda (sin enviar)
                                 </p>
@@ -312,9 +512,25 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                                 </button>
                                             </div>
                                             <span className="min-w-0 flex-1 truncate text-warm-900">{l.nombre}</span>
+                                            <select
+                                                aria-label="Para quién"
+                                                value={l.comensal ?? ''}
+                                                onChange={(e) =>
+                                                    cambiar(i, {
+                                                        comensal: e.target.value ? Number(e.target.value) : null,
+                                                    })
+                                                }
+                                                className="cursor-pointer rounded-md border-0 bg-white py-0.5 pl-1.5 pr-6 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"
+                                            >
+                                                {elegibles.map((n) => (
+                                                    <option key={n ?? 'mesa'} value={n ?? ''}>
+                                                        {nombre(n)}
+                                                    </option>
+                                                ))}
+                                            </select>
                                             <button
                                                 type="button"
-                                                aria-label="Agregar nota"
+                                                aria-label="Notas para cocina"
                                                 onClick={() => setNotaDe(notaDe === i ? null : i)}
                                                 className={cn(
                                                     'cursor-pointer p-1',
@@ -332,11 +548,37 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                                 <Trash2 className="h-4 w-4" />
                                             </button>
                                         </div>
+                                        {notaDe === i && (
+                                            <div className="mt-1.5 flex flex-wrap gap-1">
+                                                {NOTAS_RAPIDAS.map((rapida) => {
+                                                    const puesta = partesDe(l.nota.toLowerCase()).includes(
+                                                        rapida.toLowerCase(),
+                                                    );
+                                                    return (
+                                                        <button
+                                                            key={rapida}
+                                                            type="button"
+                                                            onClick={() =>
+                                                                cambiar(i, { nota: alternarNota(l.nota, rapida) })
+                                                            }
+                                                            className={cn(
+                                                                'cursor-pointer rounded-full px-2 py-0.5 text-[11px] font-semibold transition',
+                                                                puesta
+                                                                    ? 'bg-primary-600 text-white'
+                                                                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-400',
+                                                            )}
+                                                        >
+                                                            {rapida}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
                                         {(notaDe === i || l.nota) && (
                                             <input
                                                 value={l.nota}
                                                 onChange={(e) => cambiar(i, { nota: e.target.value })}
-                                                placeholder="Nota para cocina: sin cebolla, término medio…"
+                                                placeholder="Otra nota para cocina…"
                                                 maxLength={255}
                                                 className="mt-1 w-full rounded-md border-0 px-2 py-1 text-xs ring-1 ring-slate-300 ring-inset focus:ring-2 focus:ring-primary-600"
                                             />
@@ -405,6 +647,44 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
             </div>
 
             <Modal
+                open={comensales !== null}
+                onClose={() => setComensales(null)}
+                title="Comensales de la mesa"
+                size="sm"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setComensales(null)}>
+                            Cancelar
+                        </Button>
+                        <Button onClick={guardarComensales}>Guardar</Button>
+                    </>
+                }
+            >
+                {comensales && (
+                    <div className="space-y-3">
+                        <Contador
+                            etiqueta="Adultos"
+                            icono={<User className="h-4 w-4 text-primary-600" />}
+                            valor={comensales.adultos}
+                            minimo={comensales.ninos > 0 ? 0 : 1}
+                            onCambiar={(adultos) => setComensales({ ...comensales, adultos })}
+                        />
+                        <Contador
+                            etiqueta="Niños"
+                            icono={<Baby className="h-4 w-4 text-amber-600" />}
+                            valor={comensales.ninos}
+                            minimo={comensales.adultos > 0 ? 0 : 1}
+                            onCambiar={(ninos) => setComensales({ ...comensales, ninos })}
+                        />
+                        <p className="text-xs text-warm-500">
+                            Mesa para {capacidad}: {sentados} {sentados === 1 ? 'persona' : 'personas'}
+                            {sentados > capacidad && ` (+${sentados - capacidad} sillas extra)`}.
+                        </p>
+                    </div>
+                )}
+            </Modal>
+
+            <Modal
                 open={confirmar !== null}
                 onClose={() => setConfirmar(null)}
                 title={confirmar === 'cuenta' ? 'Pedir la cuenta' : 'Liberar mesa'}
@@ -426,5 +706,22 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                 }
             />
         </AppLayout>
+    );
+}
+
+function ChipComensal({ nombre }: { nombre: string }) {
+    return (
+        <span
+            className={cn(
+                'ml-1.5 inline-flex items-center rounded px-1.5 align-middle text-[10px] font-bold',
+                nombre === 'Mesa'
+                    ? 'bg-slate-100 text-slate-500'
+                    : nombre.startsWith('Niño')
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-primary-600/10 text-primary-700',
+            )}
+        >
+            {nombre}
+        </span>
     );
 }

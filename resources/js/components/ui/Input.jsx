@@ -1,36 +1,41 @@
 import { forwardRef, useId } from 'react';
 import { cn } from './cn';
-import CampoIcono from './CampoIcono';
+import { claseCampo, Etiqueta } from './campo';
 import { iconoDe } from './iconoCampo';
 
-const Input = forwardRef(function Input({ label, icon, error, className, id: idProp, ...props }, ref) {
+const Input = forwardRef(function Input({ label, icon, error, opcional, className, id: idProp, ...props }, ref) {
     const autoId = useId();
     const id = idProp ?? autoId;
     // `icon` manda; `icon={null}` lo quita; si no se dice nada, sale de la etiqueta.
-    const icono = icon === undefined ? iconoDe(label, props.type) : icon;
+    const Icono = icon === undefined ? iconoDe(label, props.type) : icon;
 
     return (
         <div className="w-full">
             {label && (
-                <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700">
+                <Etiqueta htmlFor={id} opcional={opcional}>
                     {label}
-                </label>
+                </Etiqueta>
             )}
-            <div className="relative">
-                <CampoIcono icono={icono} />
+            <div
+                className={cn(
+                    'flex h-9 items-center gap-2 px-3',
+                    claseCampo(Boolean(error)),
+                    props.disabled && 'opacity-60',
+                )}
+            >
+                {Icono && <Icono aria-hidden="true" className="h-4 w-4 shrink-0 text-primary-600" />}
                 <input
                     id={id}
                     ref={ref}
+                    aria-invalid={Boolean(error)}
                     className={cn(
-                        'block w-full rounded-md border-0 px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 disabled:bg-gray-50 disabled:text-gray-500',
-                        icono && 'pl-9',
-                        error && 'ring-red-500 focus:ring-red-500',
+                        'min-w-0 flex-1 border-none bg-transparent p-0 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:ring-0 disabled:cursor-not-allowed',
                         className,
                     )}
                     {...props}
                 />
             </div>
-            {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+            {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
         </div>
     );
 });

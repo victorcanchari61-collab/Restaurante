@@ -26,7 +26,9 @@
 
     /* Fondo de página gris; las tarjetas siguen en blanco para que resalten. */
     --color-cream: #e9ecf0;
-    --color-field: #f9fafb;
+    /* Campos de formulario: fondo gris azulado, un poco más oscuro al pasar el mouse (como Bodega). */
+    --color-field: #eef2f7;
+    --color-field-hover: #e4e9f1;
     --color-edge: #d4d8de;
 
     /* Escritorio: las tarjetas suben al aparecer y las barras crecen. */
@@ -176,7 +178,8 @@
     color-scheme: dark;
 
     --color-cream: #0b1120;
-    --color-field: #0f1729;
+    --color-field: #18233a;
+    --color-field-hover: #1f2b45;
     --color-edge: #2a3650;
     --color-warm-900: #e5e7eb;
     --color-warm-500: #9ca3af;

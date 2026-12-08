@@ -1,19 +1,23 @@
 import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import {
+    Baby,
     Check,
     Clock,
     LayoutGrid,
     Link2,
+    Plus,
     PlusCircle,
     Receipt,
     SearchX,
     Settings2,
+    User,
     UserCheck,
     Users,
     UtensilsCrossed,
     X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import Contador from '@/components/Contador';
 import { type Area, type EstadoMesa, type Mesa } from '@/components/Salon';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -32,6 +36,7 @@ interface Pedido {
     mesa_id: number | null;
     estado: 'abierto' | 'por_cobrar';
     personas: number;
+    ninos: number;
     total: string;
     rondas: number;
     created_at: string;
@@ -163,10 +168,10 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
         }
     }
 
-    function abrir(mesa: Mesa, personas: number) {
+    function abrir(mesa: Mesa, personas: number, ninos: number) {
         router.post(
             `/mesas/${mesa.id}/pedidos`,
-            { personas },
+            { personas, ninos },
             { onStart: () => setEnviando(true), onFinish: () => setEnviando(false) },
         );
     }
@@ -391,6 +396,7 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
                         >
                             {elegida ? (
                                 <Inspector
+                                    key={elegida.id}
                                     mesa={elegida}
                                     unidas={grupo}
                                     area={area?.nombre ?? ''}
@@ -399,7 +405,7 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
                                     puedeCuenta={puede('pedido.cuenta')}
                                     puedeJuntar={puede('mesa.estado') && mesas.some(sePuedeJuntar)}
                                     enviando={enviando}
-                                    onAbrir={(personas) => abrir(elegida, personas)}
+                                    onAbrir={(personas, ninos) => abrir(elegida, personas, ninos)}
                                     onCuenta={pedirCuenta}
                                     onJuntar={() => setJuntando([])}
                                     onSeparar={separar}
@@ -456,6 +462,9 @@ function MesaSalon({
 }) {
     const estilo = ESTILOS[mesa.estado] ?? ESTILOS.libre;
     const { arriba, abajo, costado } = sillas(mesa.capacidad, mesa.forma);
+    // Más personas que sillas: van sillas extra (en punteado) bajo la mesa.
+    const extras =
+        pedido && !unidaA && juntas.length === 0 ? Math.min(4, Math.max(0, pedido.personas - mesa.capacidad)) : 0;
     const silla = cn('border transition-transform', estilo.silla);
     const fila = (n: number, clase: string) => (
         <div className="flex h-2.5 gap-5">
@@ -559,6 +568,11 @@ function MesaSalon({
                         <span className="flex items-center gap-1 font-medium">
                             <Users className="h-3 w-3" />{' '}
                             {unidaA ? mesa.capacidad : `${pedido?.personas ?? 0}/${mesa.capacidad}`}
+                            {!unidaA && pedido && pedido.ninos > 0 && (
+                                <span className="ml-1 flex items-center gap-0.5 text-amber-700">
+                                    <Baby className="h-3 w-3" /> {pedido.ninos}
+                                </span>
+                            )}
                         </span>
                         {juntas.length > 0 ? (
                             <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -578,6 +592,16 @@ function MesaSalon({
                 {columna('rounded-r-md group-hover:translate-x-0.5')}
             </div>
             {fila(abajo, 'rounded-b-md group-hover:translate-y-0.5')}
+            {extras > 0 && (
+                <div className="flex h-2.5 gap-2" title="Sillas extra">
+                    {Array.from({ length: extras }, (_, i) => (
+                        <span
+                            key={i}
+                            className="h-2.5 w-6 rounded-b-md border border-dashed border-amber-400 bg-amber-100"
+                        />
+                    ))}
+                </div>
+            )}
         </button>
     );
 }
@@ -605,7 +629,7 @@ function Inspector({
     puedeCuenta: boolean;
     puedeJuntar: boolean;
     enviando: boolean;
-    onAbrir: (personas: number) => void;
+    onAbrir: (personas: number, ninos: number) => void;
     onCuenta: (pedido: Pedido) => void;
     onJuntar: () => void;
     onSeparar: (mesa: Mesa) => void;
@@ -614,7 +638,9 @@ function Inspector({
     const items = (pedido?.items ?? []).filter((i) => i.estado !== 'anulado');
     const platos = items.reduce((n, i) => n + i.cantidad, 0);
     const capacidad = unidas.reduce((n, m) => n + m.capacidad, mesa.capacidad);
-    const sugeridas = Math.min(2, capacidad);
+    const [adultos, setAdultos] = useState(Math.min(2, capacidad));
+    const [ninos, setNinos] = useState(0);
+    const sentados = adultos + ninos;
 
     return (
         <>
@@ -781,7 +807,7 @@ function Inspector({
                     </>
                 ) : puedeAbrir ? (
                     <>
-                        <div className="my-auto space-y-5 py-6 text-center">
+                        <div className="my-auto space-y-5 py-4 text-center">
                             <div
                                 className={cn(
                                     'mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border',
@@ -801,33 +827,72 @@ function Inspector({
                                     {mesa.estado === 'reservada' ? 'Mesa reservada' : 'Mesa lista para atender'}
                                 </h3>
                                 <p className="mx-auto mt-1 max-w-[250px] text-xs text-slate-500">
-                                    ¿Cuántas personas se sientan? Se abre la mesa y pasas a tomar el pedido.
+                                    ¿Quiénes se sientan? Si son más que las sillas, agrega sillas extra.
                                 </p>
                             </div>
-                            <div className="flex flex-wrap justify-center gap-2">
-                                {Array.from({ length: Math.min(capacidad, 20) }, (_, i) => i + 1).map((n) => (
+                            <div className="space-y-2 text-left">
+                                <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                                    <User className="h-3.5 w-3.5 text-primary-600" /> Adultos
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                    {Array.from({ length: Math.min(capacidad, 20) }, (_, i) => i + 1).map((n) => (
+                                        <button
+                                            key={n}
+                                            type="button"
+                                            onClick={() => setAdultos(n)}
+                                            className={cn(
+                                                'h-10 w-10 cursor-pointer rounded-xl border text-sm font-bold shadow-sm transition',
+                                                adultos === n
+                                                    ? 'border-slate-900 bg-slate-900 text-white'
+                                                    : 'border-slate-200 bg-white hover:border-slate-400',
+                                            )}
+                                        >
+                                            {n}
+                                        </button>
+                                    ))}
+                                    {adultos > capacidad && (
+                                        <span className="flex h-10 items-center rounded-xl bg-slate-900 px-3 text-sm font-bold text-white">
+                                            {adultos}
+                                        </span>
+                                    )}
                                     <button
-                                        key={n}
                                         type="button"
-                                        disabled={enviando}
-                                        onClick={() => onAbrir(n)}
-                                        className="h-10 w-10 cursor-pointer rounded-xl border border-slate-200 bg-white text-sm font-bold shadow-sm transition hover:border-slate-900 hover:bg-slate-900 hover:text-white disabled:opacity-50"
+                                        onClick={() => setAdultos(adultos + 1)}
+                                        title="Silla extra"
+                                        className="flex h-10 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-slate-300 px-2.5 text-xs font-semibold text-slate-600 hover:border-slate-500"
                                     >
-                                        {n}
+                                        <Plus className="h-3.5 w-3.5" /> Silla
                                     </button>
-                                ))}
+                                </div>
+                                <Contador
+                                    etiqueta="Niños"
+                                    icono={<Baby className="h-4 w-4 text-amber-600" />}
+                                    valor={ninos}
+                                    maximo={20}
+                                    onCambiar={setNinos}
+                                />
+                                <p className="text-center text-xs text-slate-500">
+                                    {sentados} {sentados === 1 ? 'persona' : 'personas'}
+                                    {sentados > capacidad && (
+                                        <strong className="text-amber-700">
+                                            {' '}
+                                            · +{sentados - capacidad}{' '}
+                                            {sentados - capacidad === 1 ? 'silla extra' : 'sillas extra'}
+                                        </strong>
+                                    )}
+                                </p>
                             </div>
                         </div>
                         <button
                             type="button"
-                            disabled={enviando}
-                            onClick={() => onAbrir(sugeridas)}
+                            disabled={enviando || sentados === 0}
+                            onClick={() => onAbrir(sentados, ninos)}
                             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
                         >
                             <PlusCircle className="h-4 w-4" />
                             {mesa.estado === 'reservada'
-                                ? 'Sentar clientes y abrir mesa'
-                                : `Abrir Mesa ${mesa.numero} (${sugeridas} pers.)`}
+                                ? `Sentar clientes y abrir mesa (${sentados} pers.)`
+                                : `Abrir Mesa ${mesa.numero} (${sentados} pers.)`}
                         </button>
                     </>
                 ) : (

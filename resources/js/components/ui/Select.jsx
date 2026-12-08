@@ -1,30 +1,40 @@
+import { ChevronDown } from 'lucide-react';
 import { forwardRef, useId } from 'react';
 import { cn } from './cn';
-import CampoIcono from './CampoIcono';
+import { claseCampo, Etiqueta } from './campo';
 import { iconoDe } from './iconoCampo';
 
-const Select = forwardRef(function Select({ label, icon, error, options = [], className, id: idProp, ...props }, ref) {
+const Select = forwardRef(function Select(
+    { label, icon, error, opcional, options = [], className, id: idProp, ...props },
+    ref,
+) {
     const autoId = useId();
     const id = idProp ?? autoId;
     // `icon` manda; `icon={null}` lo quita; si no se dice nada, sale de la etiqueta.
-    const icono = icon === undefined ? iconoDe(label, props.type) : icon;
+    const Icono = icon === undefined ? iconoDe(label, props.type) : icon;
 
     return (
         <div className="w-full">
             {label && (
-                <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700">
+                <Etiqueta htmlFor={id} opcional={opcional}>
                     {label}
-                </label>
+                </Etiqueta>
             )}
             <div className="relative">
-                <CampoIcono icono={icono} />
+                {Icono && (
+                    <Icono
+                        aria-hidden="true"
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-primary-600"
+                    />
+                )}
                 <select
                     id={id}
                     ref={ref}
+                    aria-invalid={Boolean(error)}
                     className={cn(
-                        'block w-full rounded-md border-0 px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-primary-600 disabled:bg-gray-50 disabled:text-gray-500',
-                        icono && 'pl-9',
-                        error && 'ring-red-500 focus:ring-red-500',
+                        'block h-9 w-full cursor-pointer appearance-none pr-9 pl-3 disabled:cursor-not-allowed disabled:opacity-60',
+                        claseCampo(Boolean(error), 'propio'),
+                        Icono && 'pl-9',
                         className,
                     )}
                     {...props}
@@ -35,8 +45,12 @@ const Select = forwardRef(function Select({ label, icon, error, options = [], cl
                         </option>
                     ))}
                 </select>
+                <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                />
             </div>
-            {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+            {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
         </div>
     );
 });

@@ -130,16 +130,21 @@ Para mostrar la carta usa `GET /categorias` y ofrece solo los productos con `act
 | POST | `/mesas/{id}/pedidos` | `pedido.create` | `201` con el pedido nuevo; `200` si la mesa ya tenía uno abierto (devuelve ese) |
 | GET | `/pedidos/{id}` | `pedido.list` | `200`, pedido con `mesa`, `user` e `items` |
 | POST | `/pedidos/{id}/envios` | `pedido.create` | `201`, el pedido actualizado con sus `items` |
+| PUT | `/pedidos/{id}/comensales` | `pedido.create` | `200`, `{ data: pedido }`. Cambia adultos y niños de un pedido abierto |
 | POST | `/pedidos/{id}/cuenta` | `pedido.cuenta` | `200`; el pedido y la mesa pasan a `por_cobrar` |
 | DELETE | `/pedidos/{id}` | `pedido.create` | `204`; libera la mesa. Solo si aún no se envió ningún plato |
 
-Abrir mesa: `{ "personas": 3 }` (de 1 a 50). La mesa pasa a `ocupada`.
+Abrir mesa: `{ "personas": 3, "ninos": 1 }`. `personas` va de 1 a 50 y cuenta a todos; `ninos` (opcional, 0 por defecto) dice cuántos de ellos son niños y no puede pasar de `personas`. La mesa pasa a `ocupada`.
+
+Cambiar comensales: el mismo cuerpo `{ "personas": 4, "ninos": 1 }`. Si un comensal ya tiene platos, no se puede bajar de su número (`422` en `personas`).
 
 Enviar a cocina:
 
 ```json
-{ "items": [ { "producto_id": 5, "cantidad": 2, "nota": "uno sin cebolla" } ] }
+{ "items": [ { "producto_id": 5, "cantidad": 2, "nota": "uno sin cebolla", "comensal": 2 } ] }
 ```
+
+- `comensal` (opcional) es para quién es el plato: de 1 a `personas`; sin él, es para la mesa (compartir). Los últimos `ninos` números son los niños.
 
 - Cada envío es una **ronda** (`ronda` 1, 2…).
 - Cada plato guarda una copia de su nombre, precio y estación. Si luego cambia la carta, el pedido no cambia.

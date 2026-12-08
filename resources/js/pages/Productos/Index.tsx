@@ -380,15 +380,16 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                         ]}
                     />
                     <div>
-                        <label htmlFor="descripcion" className="mb-1 block text-sm font-medium text-gray-700">
+                        <label htmlFor="descripcion" className="mb-1.5 block text-sm font-semibold text-gray-800">
                             Descripción
+                            <span className="ml-1.5 font-normal text-gray-400">(opcional)</span>
                         </label>
                         <textarea
                             id="descripcion"
                             rows={2}
                             value={productoForm.data.descripcion}
                             onChange={(e) => productoForm.setData('descripcion', e.target.value)}
-                            className="block w-full rounded-md border-0 px-3 py-2 text-sm text-gray-900 shadow-sm ring-1 ring-gray-300 ring-inset focus:ring-2 focus:ring-primary-600 focus:ring-inset"
+                            className="block w-full rounded-md border border-transparent bg-field px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 [&:not(:focus)]:hover:bg-field-hover focus:border-primary-600/60 focus:bg-white focus:outline-none"
                         />
                         {productoForm.errors.descripcion && (
                             <p className="mt-1 text-sm text-red-600">{productoForm.errors.descripcion}</p>

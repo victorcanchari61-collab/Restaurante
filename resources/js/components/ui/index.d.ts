@@ -23,11 +23,17 @@ export const Input: ForwardRefExoticComponent<
         label?: ReactNode;
         icon?: ComponentType<{ className?: string }> | null;
         error?: string;
+        opcional?: boolean;
     } & RefAttributes<HTMLInputElement>
 >;
 
 export const Select: ComponentType<
-    SelectHTMLAttributes<HTMLSelectElement> & { label?: ReactNode; error?: string; [key: string]: unknown }
+    SelectHTMLAttributes<HTMLSelectElement> & {
+        label?: ReactNode;
+        error?: string;
+        opcional?: boolean;
+        [key: string]: unknown;
+    }
 >;
 export const SearchSelect: ComponentType<Record<string, unknown>>;
 export const Card: ComponentType<Children & { title?: ReactNode; actions?: ReactNode }>;
