@@ -277,4 +277,14 @@ func TestNotasDeCreditoYDebito(t *testing.T) {
 	oficina.Get("/comprobantes/"+itoa(nc.ID)+"/archivos/a4").AssertOK().AssertHeader("Content-Type", "application/pdf")
 	oficina.PostJSON("/api/comprobantes/"+itoa(boleta.ID)+"/notas", map[string]any{"tipo": "07", "motivo": "06"}).
 		AssertInvalid("motivo")
+
+	// Las notas van en su propia lista; la de comprobantes solo trae boletas, facturas y notas de venta.
+	base := "/api/sucursales/" + itoa(sucursal.ID)
+	oficina.GetJSON(base+"/notas").AssertOK().
+		AssertJSONPath("data.0.serie", "BD01").
+		AssertJSONPath("data.0.afectado.serie", "B001")
+	oficina.GetJSON(base+"/comprobantes").AssertOK().
+		AssertJSONPath("data.0.serie", "NV01").
+		AssertJSONPath("data.1.notas.0.afectado_id", boleta.ID)
+	oficina.Get("/sucursales/" + itoa(sucursal.ID) + "/notas").AssertOK().AssertSee("BD01")
 }

@@ -2,7 +2,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { AtSign, Building2, Edit, KeyRound, Lock, Mail, Trash2, User as UserIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -12,6 +12,7 @@ import type { SharedProps } from '@/types';
 interface Rol {
     id: number;
     name: string;
+    descripcion?: string | null;
 }
 
 interface Sucursal {
@@ -107,11 +108,6 @@ export default function Index({
             onSuccess: () => setEliminando(null),
             onError: (errores) => setErrorEliminar(errores.usuario ?? 'No se pudo eliminar.'),
         });
-    }
-
-    function alternarRol(id: number) {
-        const actuales = form.data.roles;
-        form.setData('roles', actuales.includes(id) ? actuales.filter((r) => r !== id) : [...actuales, id]);
     }
 
     const campo = (key: 'name' | 'email' | 'username' | 'password' | 'pin') => ({
@@ -301,28 +297,19 @@ export default function Index({
                     />
 
                     <div>
-                        <span className="mb-1.5 block text-sm font-semibold text-gray-700">Roles</span>
-                        <div className="flex flex-wrap gap-2">
-                            {roles.map((r) => {
-                                const marcado = form.data.roles.includes(r.id);
-                                return (
-                                    <button
-                                        type="button"
-                                        key={r.id}
-                                        onClick={() => alternarRol(r.id)}
-                                        aria-pressed={marcado}
-                                        className={`cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors ${
-                                            marcado
-                                                ? 'border-primary-600 bg-primary-600 text-white'
-                                                : 'border-gray-300 bg-white text-gray-700 hover:border-primary-400'
-                                        }`}
-                                    >
-                                        {r.name}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        {errorRoles && <p className="mt-1 text-xs text-red-600">{errorRoles}</p>}
+                        <SearchSelect
+                            label="Roles"
+                            multiple
+                            value={form.data.roles}
+                            onChange={(ids: number[]) => form.setData('roles', ids)}
+                            options={roles.map((r) => ({
+                                value: r.id,
+                                label: r.name,
+                                detalle: r.descripcion ?? undefined,
+                            }))}
+                            placeholder="Elige uno o más roles…"
+                            error={errorRoles}
+                        />
                         <p className="mt-1 text-xs text-gray-500">Lo que puede hacer cada rol se define en Accesos.</p>
                     </div>
 

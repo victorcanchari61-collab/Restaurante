@@ -1,5 +1,4 @@
-import { usePage } from '@inertiajs/react';
-import { UtensilsCrossed } from 'lucide-react';
+import Logo from './Logo';
 import { useEffect, useRef, useState } from 'react';
 import {
     ChevronDown,
@@ -446,13 +445,5 @@ function NavButton({
 
 /** El nombre del sistema con su logo, arriba del menú. */
 function Marca() {
-    const { props } = usePage();
-    return (
-        <span className="flex items-center gap-2">
-            <span className="sys-gradient flex h-8 w-8 items-center justify-center rounded-lg text-white">
-                <UtensilsCrossed size={16} />
-            </span>
-            <span className="font-display text-lg font-extrabold text-grad">{props.name}</span>
-        </span>
-    );
+    return <Logo size={34} />;
 }

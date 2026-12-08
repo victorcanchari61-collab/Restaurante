@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { FileCode2, FileDiff, FileText, Plus, Printer, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { ImprimirModal, imprimir, type ComprobanteFlash } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
 import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
@@ -41,6 +41,8 @@ interface Comprobante {
     motivo_codigo: string | null;
     motivo_descripcion: string | null;
     lineas?: Linea[];
+    notas?: Comprobante[];
+    afectado?: Comprobante;
 }
 
 interface Props {
@@ -48,6 +50,7 @@ interface Props {
     sucursales: { id: number; nombre: string }[];
     comprobantes: Comprobante[];
     entorno: string;
+    vista: 'ventas' | 'notas';
 }
 
 const TIPOS: Record<Tipo, string> = {
@@ -92,25 +95,15 @@ const soles = (c: number) => `S/ ${(c / 100).toFixed(2)}`;
 const fecha = (s: string) =>
     new Date(s).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, entorno }: Props) {
+export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, entorno, vista }: Props) {
     const puede = usePermisos();
     const [enviando, setEnviando] = useState<number | null>(null);
     const [corrigiendo, setCorrigiendo] = useState<Comprobante | null>(null);
     const [emitido, setEmitido] = useState<ComprobanteFlash | null>(null);
     const { flash } = usePage();
-
     useEffect(() => {
         if (flash.comprobante) setEmitido(flash.comprobante as ComprobanteFlash);
     }, [flash]);
-
-    const porId = useMemo(() => new Map(comprobantes.map((c) => [c.id, c])), [comprobantes]);
-    const notasDe = useMemo(() => {
-        const notas = new Map<number, Comprobante[]>();
-        comprobantes.forEach((c) => {
-            if (c.afectado_id) notas.set(c.afectado_id, [...(notas.get(c.afectado_id) ?? []), c]);
-        });
-        return notas;
-    }, [comprobantes]);
 
     const reenviar = (c: Comprobante) =>
         router.post(
@@ -120,9 +113,8 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
         );
 
     const relacionado = (c: Comprobante) => {
-        const afectado = c.afectado_id ? porId.get(c.afectado_id) : undefined;
-        if (afectado) return `Modifica ${documento(afectado)}`;
-        return (notasDe.get(c.id) ?? []).map((n) => `${n.tipo === '07' ? 'NC' : 'ND'} ${documento(n)}`).join(', ');
+        if (c.afectado) return documento(c.afectado);
+        return (c.notas ?? []).map((n) => `${n.tipo === '07' ? 'NC' : 'ND'} ${documento(n)}`).join(', ');
     };
 
     const columnas = [
@@ -145,7 +137,7 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
         },
         {
             key: 'relacionado',
-            label: 'Relacionado',
+            label: vista === 'notas' ? 'Modifica a' : 'Notas',
             getSearchValue: relacionado,
             render: (c: Comprobante) => {
                 const texto = relacionado(c);
@@ -154,9 +146,9 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                     <span
                         className={cn(
                             'rounded px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap',
-                            c.tipo === '07' || texto.startsWith('NC')
-                                ? 'bg-rose-50 text-rose-700'
-                                : 'bg-indigo-50 text-indigo-700',
+                            c.tipo === '08' || texto.startsWith('ND')
+                                ? 'bg-indigo-50 text-indigo-700'
+                                : 'bg-rose-50 text-rose-700',
                         )}
                     >
                         {texto}
@@ -164,6 +156,19 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                 );
             },
         },
+        ...(vista === 'notas'
+            ? [
+                  {
+                      key: 'motivo_descripcion',
+                      label: 'Motivo',
+                      render: (c: Comprobante) => (
+                          <span className="block max-w-56 truncate" title={c.motivo_descripcion ?? undefined}>
+                              {c.motivo_descripcion}
+                          </span>
+                      ),
+                  },
+              ]
+            : []),
         {
             key: 'emitido_en',
             label: 'Fecha',
@@ -271,11 +276,13 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
         },
     ];
 
+    const titulo = vista === 'notas' ? 'Notas de crédito y débito' : 'Comprobantes';
+
     return (
-        <AppLayout title="Comprobantes">
-            <Head title="Comprobantes" />
+        <AppLayout title={titulo}>
+            <Head title={titulo} />
             <PageHeader
-                title={`Comprobantes · ${sucursal.nombre}`}
+                title={`${titulo} · ${sucursal.nombre}`}
                 actions={
                     sucursales.length > 1 && (
                         <div className="w-48">
@@ -283,7 +290,9 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                                 value={sucursal.id}
                                 icon={null}
                                 onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                    router.get(`/sucursales/${e.target.value}/comprobantes`)
+                                    router.get(
+                                        `/sucursales/${e.target.value}/${vista === 'notas' ? 'notas' : 'comprobantes'}`,
+                                    )
                                 }
                                 options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
                             />
@@ -306,7 +315,7 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
             {corrigiendo && (
                 <NotaModal
                     origen={corrigiendo}
-                    acreditado={(notasDe.get(corrigiendo.id) ?? [])
+                    acreditado={(corrigiendo.notas ?? [])
                         .filter((n) => n.tipo === '07' && n.estado !== 'rechazado')
                         .reduce((s, n) => s + cent(n.total), 0)}
                     onClose={() => setCorrigiendo(null)}

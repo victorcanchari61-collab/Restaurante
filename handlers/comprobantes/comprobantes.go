@@ -460,9 +460,20 @@ func ComprobanteDelUsuario(r *web.Request) (models.Comprobante, *web.Response) {
 }
 
 // DeSucursal lista los últimos comprobantes de la sucursal, del más reciente al más antiguo.
+var tiposDeNota = []string{models.TipoNotaCredito, models.TipoNotaDebito}
+
+// DeSucursal lista las boletas, facturas y notas de venta, cada una con las notas que la corrigen.
 func DeSucursal(ctx context.Context, sucursalID int64) ([]models.Comprobante, error) {
 	return model.Query[models.Comprobante]().
-		WhereEq("sucursal_id", sucursalID).With("lineas").OrderByDesc("id").Limit(500).Get(ctx)
+		WhereEq("sucursal_id", sucursalID).WhereNotIn("tipo", tiposDeNota).
+		With("lineas", "notas").OrderByDesc("id").Limit(500).Get(ctx)
+}
+
+// NotasDeSucursal lista las notas de crédito y débito, cada una con el comprobante que modifica.
+func NotasDeSucursal(ctx context.Context, sucursalID int64) ([]models.Comprobante, error) {
+	return model.Query[models.Comprobante]().
+		WhereEq("sucursal_id", sucursalID).WhereIn("tipo", tiposDeNota).
+		With("lineas", "afectado").OrderByDesc("id").Limit(500).Get(ctx)
 }
 
 // Index lleva a los comprobantes de la sucursal con la que trabaja el usuario.
@@ -475,6 +486,11 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Show(r *web.Request) *web.Response {
+	return Vista(r, "ventas", DeSucursal)
+}
+
+// Vista arma la página de comprobantes de la sucursal: "ventas" (boletas y facturas) o "notas".
+func Vista(r *web.Request, vista string, listar func(context.Context, int64) ([]models.Comprobante, error)) *web.Response {
 	if err := auth.Authorize(r, models.Can("comprobante.list")); err != nil {
 		return web.Fail(err)
 	}
@@ -491,7 +507,7 @@ func Show(r *web.Request) *web.Response {
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
-			lista, err = DeSucursal(ctx, sucursal.ID)
+			lista, err = listar(ctx, sucursal.ID)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -519,5 +535,6 @@ func Show(r *web.Request) *web.Response {
 		"sucursales":   sucursales,
 		"comprobantes": lista,
 		"entorno":      entorno,
+		"vista":        vista,
 	})
 }

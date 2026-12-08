@@ -20,6 +20,7 @@ import (
 
 	"app/handlers/cajas"
 	"app/handlers/comprobantes"
+	"app/handlers/sucursalactiva"
 	"app/models"
 	"app/reglas"
 	"app/sunat"
@@ -302,4 +303,17 @@ func Store(r *web.Request) *web.Response {
 	inertia.Flash(r, "comprobante", map[string]any{"id": nota.ID, "documento": nota.Documento(), "estado": nota.Estado})
 
 	return web.Back()
+}
+
+// Index lleva a las notas de crédito y débito de la sucursal con la que trabaja el usuario.
+func Index(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, models.Can("comprobante.list")); err != nil {
+		return web.Fail(err)
+	}
+
+	return sucursalactiva.Ir(r, "notas.show")
+}
+
+func Show(r *web.Request) *web.Response {
+	return comprobantes.Vista(r, "notas", comprobantes.NotasDeSucursal)
 }

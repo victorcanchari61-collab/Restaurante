@@ -125,6 +125,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/comprobantes/{comprobante}", comprobantes.Show).Name("api.comprobantes.show")
 		route.Post("/comprobantes/{comprobante}/envio", comprobanteenvios.Store).Name("api.comprobanteenvios.store")
 		route.Post("/comprobantes/{comprobante}/notas", comprobantenotas.Store).Name("api.comprobantenotas.store")
+		route.Get("/sucursales/{sucursal}/notas", comprobantenotas.Index).Name("api.comprobantenotas.index")
 		route.Get("/comprobantes/{comprobante}/archivos/{archivo}", comprobantearchivos.Show).Name("api.comprobantearchivos.show")
 
 		route.Get("/facturacion", facturacion.Show).Name("api.facturacion.show")

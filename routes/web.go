@@ -131,6 +131,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/sucursales/{sucursal}/comprobantes", comprobantes.Show).Name("comprobantes.show")
 		route.Post("/comprobantes/{comprobante}/envio", comprobanteenvios.Store).Name("comprobanteenvios.store")
 		route.Post("/comprobantes/{comprobante}/notas", comprobantenotas.Store).Name("comprobantenotas.store")
+		route.Get("/notas", comprobantenotas.Index).Name("notas")
+		route.Get("/sucursales/{sucursal}/notas", comprobantenotas.Show).Name("notas.show")
 		route.Get("/comprobantes/{comprobante}/archivos/{archivo}", comprobantearchivos.Show).Name("comprobantearchivos.show")
 
 		route.Get("/facturacion", facturacion.Show).Name("facturacion.show")

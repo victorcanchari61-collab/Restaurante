@@ -111,6 +111,7 @@ type Comprobante struct {
 	Lineas   []ComprobanteLinea `json:"lineas,omitzero" model:"has_many"`
 	Pedido   *Pedido            `json:"pedido,omitzero" model:"belongs_to"`
 	Afectado *Comprobante       `json:"afectado,omitzero" model:"belongs_to"`
+	Notas    []Comprobante      `json:"notas,omitzero" model:"has_many,foreign_key=afectado_id"`
 }
 
 func (Comprobante) TableName() string {

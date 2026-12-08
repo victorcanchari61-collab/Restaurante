@@ -15,9 +15,9 @@ import {
     PackageCheck,
     Sparkles,
     TrendingUp,
-    UtensilsCrossed,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import Logo from '@/components/Logo';
 import { cn } from '@/components/ui/cn';
 
 type Modo = 'admin' | 'pin';
@@ -166,25 +166,7 @@ export default function Login({ status }: { status: string | null }) {
             <div className='flex min-h-screen flex-col overflow-x-hidden bg-[#FAFAFA] font-["Inter"] text-zinc-900 antialiased selection:bg-amber-500/20 selection:text-amber-900 lg:flex-row'>
                 {/* Panel izquierdo: formulario */}
                 <div className="relative z-10 flex min-h-screen w-full flex-col justify-between bg-[#FAFAFA] p-6 sm:p-10 lg:w-[45%] xl:p-14">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-orange-500/20">
-                                <UtensilsCrossed className="h-5 w-5" />
-                            </div>
-                            <div>
-                                <span
-                                    className={cn(
-                                        jakarta,
-                                        'block text-lg leading-none font-extrabold tracking-tight text-zinc-900',
-                                    )}
-                                >
-                                    Restaurante
-                                </span>
-                                <span className="text-[11px] font-medium tracking-wide text-zinc-500">
-                                    SUITE GASTRONÓMICA
-                                </span>
-                            </div>
-                        </div>
+                    <div className="flex items-center justify-end">
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-zinc-200/60 px-2.5 py-1 text-[11px] font-medium text-zinc-600">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                             <span>Beta</span>
@@ -192,6 +174,9 @@ export default function Login({ status }: { status: string | null }) {
                     </div>
 
                     <div className="mx-auto my-auto w-full max-w-[390px] space-y-6 py-10">
+                        <div className="flex justify-center">
+                            <Logo size={60} vertical />
+                        </div>
                         <div className="space-y-2">
                             <h1 className={cn(jakarta, 'text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl')}>
                                 Iniciar sesión
@@ -388,7 +373,7 @@ export default function Login({ status }: { status: string | null }) {
                     </div>
 
                     <div className="flex items-center justify-between text-xs text-zinc-400">
-                        <span>© {new Date().getFullYear()} Restaurante</span>
+                        <span>© {new Date().getFullYear()} Platyum</span>
                         <span className="flex items-center gap-1">
                             <Lock className="h-3 w-3" />
                             <span>Acceso seguro</span>
@@ -427,6 +412,7 @@ export default function Login({ status }: { status: string | null }) {
                     </div>
 
                     <div className="relative z-10 mx-auto my-auto w-full max-w-2xl space-y-8 py-10">
+                        <Logo size={120} conNombre={false} sobreOscuro />
                         <div className="space-y-3">
                             <h2
                                 className={cn(

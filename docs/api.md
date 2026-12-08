@@ -278,7 +278,8 @@ Para emitir, agrega `comprobante` al cobro (sin `comprobante`, o con `tipo` vac�
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/sucursales/{id}/comprobantes` | `comprobante.list` | `200`, `{ data: [comprobante] }`, los 500 últimos |
+| GET | `/sucursales/{id}/comprobantes` | `comprobante.list` | `200`, `{ data: [comprobante] }`: boletas, facturas y notas de venta (los 500 últimos), cada una con sus `notas` |
+| GET | `/sucursales/{id}/notas` | `comprobante.list` | `200`, `{ data: [nota] }`: notas de crédito y débito (las 500 últimas), cada una con el comprobante que modifica en `afectado` |
 | GET | `/comprobantes/{id}` | `comprobante.list` | `200`, `{ data: comprobante }` con sus `lineas` |
 | POST | `/comprobantes/{id}/envio` | `comprobante.enviar` | `200`, `{ data: comprobante }`. Reenvía uno en `pendiente` o `error`; si SUNAT ya respondió, `422` |
 | POST | `/comprobantes/{id}/notas` | `comprobante.nota` | `201`, `{ data: nota }`. Emite una nota de crédito o débito sobre esa boleta o factura y la envía a SUNAT |

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LogoIcono } from './Logo';
 import { useLocation, useNavigate } from '../lib/rutas';
 import { ChevronDown, ChevronUp, Home } from 'lucide-react';
 import { coincideRuta, gruposPara } from '../config/navigation';
@@ -138,6 +139,9 @@ export default function BarraNavegacion({ colocacion = 'superior', active, onSel
                 )}
             >
                 <div ref={fila} className={cn('flex shrink-0 items-center', superior ? 'gap-0.5' : 'gap-1')}>
+                    <span className={cn('flex shrink-0 items-center', superior ? 'pr-1' : 'pl-1.5')}>
+                        <LogoIcono size={superior ? 26 : 30} />
+                    </span>
                     <button
                         type="button"
                         data-sys="brand"

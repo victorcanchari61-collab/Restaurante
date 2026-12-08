@@ -38,8 +38,9 @@ function Coincidencia({ texto, busqueda, activo }) {
  *
  * Props principales:
  *   options   — [{ value, label, detalle?, keywords?, disabled? }]
- *   value     — value de la opción elegida ('' si ninguna)
- *   onChange  — (value, option) => void
+ *   value     — value de la opción elegida ('' si ninguna); con `multiple`, la lista de values
+ *   onChange  — (value, option) => void; con `multiple`, (values, opciones) => void
+ *   multiple  — permite elegir varias: el menú sigue abierto y cada clic marca o desmarca
  */
 const SearchSelect = function SearchSelect({
     label,
@@ -57,6 +58,7 @@ const SearchSelect = function SearchSelect({
     searchTitle = 'Búsqueda avanzada',
     /** Fondo ámbar: para el buscador que se usa todo el tiempo, que se encuentre de un vistazo. */
     destacado = false,
+    multiple = false,
     className,
     id: idProp,
 }) {
@@ -77,10 +79,13 @@ const SearchSelect = function SearchSelect({
     const inputRef = useRef(null);
     const menuRef = useRef(null);
 
-    const seleccionada = useMemo(
-        () => options.find((o) => String(o.value) === String(value)) ?? null,
-        [options, value],
+    const elegidos = useMemo(
+        () => new Set((multiple ? (value ?? []) : value === '' || value == null ? [] : [value]).map(String)),
+        [multiple, value],
     );
+    const marcadas = useMemo(() => options.filter((o) => elegidos.has(String(o.value))), [options, elegidos]);
+    const seleccionada = marcadas[0] ?? null;
+    const resumen = marcadas.map((o) => o.label).join(', ');
 
     const filtradas = useMemo(() => {
         const q = normalize(busqueda);
@@ -96,10 +101,10 @@ const SearchSelect = function SearchSelect({
         setActivo(
             Math.max(
                 0,
-                options.findIndex((o) => String(o.value) === String(value)),
+                options.findIndex((o) => elegidos.has(String(o.value))),
             ),
         );
-    }, [disabled, options, value]);
+    }, [disabled, options, elegidos]);
 
     const cerrar = useCallback(() => {
         setAbierto(false);
@@ -109,17 +114,29 @@ const SearchSelect = function SearchSelect({
     const elegir = useCallback(
         (opcion) => {
             if (!opcion || opcion.disabled) return;
+            if (multiple) {
+                const siguientes = elegidos.has(String(opcion.value))
+                    ? marcadas.filter((o) => String(o.value) !== String(opcion.value))
+                    : [...marcadas, opcion];
+                onChange?.(
+                    siguientes.map((o) => o.value),
+                    siguientes,
+                );
+                setBusqueda('');
+                return;
+            }
             onChange?.(opcion.value, opcion);
             cerrar();
             inputRef.current?.blur();
         },
-        [onChange, cerrar],
+        [onChange, cerrar, multiple, elegidos, marcadas],
     );
 
     const limpiar = useCallback(() => {
-        onChange?.('', null);
+        if (multiple) onChange?.([], []);
+        else onChange?.('', null);
         cerrar();
-    }, [onChange, cerrar]);
+    }, [onChange, cerrar, multiple]);
 
     // Ancla el menú al campo; se despliega hacia arriba si no hay espacio abajo.
     const posicionar = useCallback(() => {
@@ -231,6 +248,7 @@ const SearchSelect = function SearchSelect({
                       ref={menuRef}
                       id={listboxId}
                       role="listbox"
+                      aria-multiselectable={multiple || undefined}
                       data-sys={sys}
                       // Por encima de los modales (z-100), que también pueden contener un SearchSelect.
                       style={{ position: 'fixed', ...menuStyle, zIndex: 200 }}
@@ -240,7 +258,7 @@ const SearchSelect = function SearchSelect({
 
                       {filtradas.map((opcion, i) => {
                           const esActiva = i === activo;
-                          const esElegida = String(opcion.value) === String(value);
+                          const esElegida = elegidos.has(String(opcion.value));
 
                           return (
                               <div
@@ -302,8 +320,8 @@ const SearchSelect = function SearchSelect({
                     aria-controls={abierto ? listboxId : undefined}
                     aria-autocomplete="list"
                     disabled={disabled}
-                    placeholder={seleccionada ? seleccionada.label : placeholder}
-                    value={abierto ? busqueda : (seleccionada?.label ?? '')}
+                    placeholder={seleccionada ? resumen : placeholder}
+                    value={abierto ? busqueda : resumen}
                     onChange={(e) => {
                         setBusqueda(e.target.value);
                         setActivo(0);
