@@ -3,13 +3,13 @@ import { useLocation, useNavigate } from '../lib/rutas';
 import { FileText, Home, PanelLeftOpen, PanelRightOpen } from 'lucide-react';
 import { claveDeRuta, resolverRuta, sistemaDeRuta } from '../config/navigation';
 import { useAuth } from '../lib/auth';
-import { useFormatoNavegacion, useLadoNavegacion, useOcultarBarra } from '../lib/formatoNavegacion';
+import { useAutoOcultar, useFormatoNavegacion, useLadoNavegacion, usePosicionPestanas } from '../lib/formatoNavegacion';
 import { VistaEnFondoContexto } from './accesos/contextos';
 import BuscadorVistas from './BuscadorVistas';
 import NavegacionMovil from './NavegacionMovil';
 import BarraNavegacion from './BarraNavegacion';
 import { DegradadosIconos } from './iconos';
-import { BarraPestanas, usePestanasTrabajo } from './pestanas';
+import { BarraPestanas, ColumnaPestanas, usePestanasTrabajo } from './pestanas';
 import Sidebar from './Sidebar';
 import UserMenu from './UserMenu';
 import { cn } from './ui';
@@ -62,7 +62,9 @@ function Estructura({ children }) {
 
     const [formato, setFormato] = useFormatoNavegacion(`restaurante.navegacion.${claveUsuario}`);
     const [lado, setLado] = useLadoNavegacion(`restaurante.lado.${claveUsuario}`);
-    const [ocultarBarra, setOcultarBarra] = useOcultarBarra(`restaurante.ocultar-barra.${claveUsuario}`);
+    const [ocultarBarra, setOcultarBarra] = useAutoOcultar(`restaurante.ocultar-barra.${claveUsuario}`);
+    const [posPestanas, setPosPestanas] = usePosicionPestanas(`restaurante.pestanas-posicion.${claveUsuario}`);
+    const [ocultarPestanas, setOcultarPestanas] = useAutoOcultar(`restaurante.ocultar-pestanas.${claveUsuario}`, true);
 
     const [collapsed, setCollapsed] = useState(() => {
         try {
@@ -90,6 +92,8 @@ function Estructura({ children }) {
     const esMovil = useEsMovil();
     const superior = formato === 'superior' && !esMovil;
     const derecha = lado === 'derecha';
+    // Con la barra inferior las pestañas pueden ir en una columna flotante a un costado (solo en pantallas grandes).
+    const columna = barra && !esMovil && posPestanas !== 'arriba';
 
     // Las pestañas abiertas se recuerdan por usuario; la URL manda al llegar a una vista.
     const pestanas = usePestanasTrabajo({
@@ -149,7 +153,7 @@ function Estructura({ children }) {
                 desactivada: pestanas.claves.length <= 1,
             },
             {
-                etiqueta: 'Cerrar las de la derecha',
+                etiqueta: columna ? 'Cerrar las de abajo' : 'Cerrar las de la derecha',
                 onElegir: () => pestanas.cerrarDerecha(clave),
                 desactivada: en === pestanas.claves.length - 1,
             },
@@ -160,7 +164,11 @@ function Estructura({ children }) {
         ? derecha
             ? cn('lg:pl-0', oculto ? 'lg:pr-0' : collapsed ? 'lg:pr-[72px]' : 'lg:pr-56')
             : cn('lg:pr-0', oculto ? 'lg:pl-0' : collapsed ? 'lg:pl-[72px]' : 'lg:pl-56')
-        : '';
+        : columna && !ocultarPestanas
+          ? posPestanas === 'derecha'
+              ? 'lg:pr-[15.5rem]'
+              : 'lg:pl-[15.5rem]'
+          : '';
 
     const barraPestanas = (
         <BarraPestanas
@@ -183,6 +191,10 @@ function Estructura({ children }) {
                 onLado={setLado}
                 ocultarBarra={ocultarBarra}
                 onOcultarBarra={setOcultarBarra}
+                posPestanas={posPestanas}
+                onPosPestanas={setPosPestanas}
+                ocultarPestanas={ocultarPestanas}
+                onOcultarPestanas={setOcultarPestanas}
                 onIr={abrir}
             />
         </>
@@ -231,6 +243,18 @@ function Estructura({ children }) {
                 </div>
             )}
             <NavegacionMovil ruta={pathname} onIr={abrir} />
+            {columna && (
+                <ColumnaPestanas
+                    pestanas={listaPestanas}
+                    activa={pestanas.activa}
+                    onElegir={(clave) => navigate(clave, { replace: true })}
+                    onCerrar={pestanas.cerrar}
+                    onMover={pestanas.mover}
+                    opcionesDe={opcionesDe}
+                    lado={posPestanas}
+                    autoOcultar={ocultarPestanas}
+                />
+            )}
 
             <div className={cn('flex min-h-screen flex-col transition-[padding] duration-200', margen)}>
                 {/* Con la barra arriba: una fila blanca con los módulos y la cuenta, y debajo
@@ -242,6 +266,11 @@ function Estructura({ children }) {
                             <div className="flex shrink-0 items-center gap-2">{cuenta}</div>
                         </div>
                         <div className="bg-slate-300/60 pl-1 pr-3 pt-1 backdrop-blur sm:pr-5">{barraPestanas}</div>
+                    </header>
+                ) : columna ? (
+                    /* Las pestañas van en la columna: arriba solo queda la cuenta. */
+                    <header className="sticky top-0 z-30 flex justify-end gap-2 bg-cream/80 px-3 py-1.5 backdrop-blur sm:px-5">
+                        {cuenta}
                     </header>
                 ) : (
                     /* Una sola franja: las pestañas a la izquierda; la cuenta y la campana a la derecha. */

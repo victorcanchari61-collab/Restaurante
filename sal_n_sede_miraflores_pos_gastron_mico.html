@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Salón · Sede Miraflores — POS Gastronómico</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script src="https://unpkg.com/lucide@latest"></script>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+            rel="stylesheet"
+        />
+        <style>
+            body {
+                font-family: 'Inter', sans-serif;
+            }
+            h1,
+            h2,
+            h3,
+            .font-display {
+                font-family: 'Plus Jakarta Sans', sans-serif;
+            }
+            /* Cuadrícula arquitectónica sutil para el plano */
+            .floor-grid {
+                background-color: #f8fafc;
+                background-image:
+                    radial-gradient(#cbd5e1 1px, transparent 1px),
+                    linear-gradient(to right, rgba(226, 232, 240, 0.55) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+                background-size:
+                    24px 24px,
+                    96px 96px,
+                    96px 96px;
+            }
+            /* Animación suave para el modo edición */
+            @keyframes pulseBorder {
+                0%,
+                100% {
+                    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.25);
+                }
+                50% {
+                    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+                }
+            }
+            .rearrange-active {
+                animation: pulseBorder 2s infinite;
+            }
+        </style>
+    </head>
+    <body
+        class="bg-slate-100 text-slate-900 min-h-screen lg:h-screen flex flex-col lg:overflow-hidden select-none antialiased"
+    >
+        <!-- BARRA SUPERIOR OPERATIVA -->
+        <header
+            class="bg-white border-b border-slate-200/90 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 shadow-xs"
+        >
+            <!-- Izquierda: Identidad de Sede + Selector de Pisos -->
+            <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-9 h-9 rounded-xl bg-slate-950 text-white flex items-center justify-center font-bold shadow-sm shrink-0"
+                    >
+                        <i data-lucide="layout-grid" class="w-4 h-4 text-rose-400"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="font-display text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                                Salón · Sede Miraflores
+                            </h1>
+                            <span
+                                class="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full"
+                                >Turno Almuerzo</span
+                            >
+                        </div>
+                        <p class="text-xs text-slate-500">Cajero: Carlos M. · Caja Principal</p>
+                    </div>
+                </div>
+
+                <div class="h-7 w-px bg-slate-200 hidden md:block"></div>
+
+                <!-- Pestañas de Pisos / Áreas -->
+                <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80" id="floor-tabs">
+                    <button
+                        type="button"
+                        onclick="selectFloor('piso1')"
+                        data-floor="piso1"
+                        class="floor-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <span>Primer piso</span>
+                        <span
+                            id="badge-piso1"
+                            class="text-[10px] px-1.5 py-0.2 rounded-md bg-rose-500 text-white font-bold"
+                            >2/6</span
+                        >
+                    </button>
+                    <button
+                        type="button"
+                        onclick="selectFloor('piso2')"
+                        data-floor="piso2"
+                        class="floor-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <span>Segundo piso</span>
+                        <span
+                            id="badge-piso2"
+                            class="text-[10px] px-1.5 py-0.2 rounded-md bg-slate-200 text-slate-700 font-bold"
+                            >1/4</span
+                        >
+                    </button>
+                    <button
+                        type="button"
+                        onclick="selectFloor('terraza')"
+                        data-floor="terraza"
+                        class="floor-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <span>Terraza</span>
+                        <span
+                            id="badge-terraza"
+                            class="text-[10px] px-1.5 py-0.2 rounded-md bg-slate-200 text-slate-700 font-bold"
+                            >1/4</span
+                        >
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Derecha: Filtros Interactivos de Estado -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <button
+                    type="button"
+                    onclick="filterStatus('all')"
+                    data-filter="all"
+                    class="status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white transition cursor-pointer"
+                >
+                    Todas (<span id="count-all">6</span>)
+                </button>
+                <button
+                    type="button"
+                    onclick="filterStatus('libre')"
+                    data-filter="libre"
+                    class="status-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer"
+                >
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Libre: <strong id="count-libre">3</strong>
+                </button>
+                <button
+                    type="button"
+                    onclick="filterStatus('ocupada')"
+                    data-filter="ocupada"
+                    class="status-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer"
+                >
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span> Ocupada:
+                    <strong id="count-ocupada">2</strong>
+                </button>
+                <button
+                    type="button"
+                    onclick="filterStatus('reservada')"
+                    data-filter="reservada"
+                    class="status-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer"
+                >
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span> Reservada:
+                    <strong id="count-reservada">1</strong>
+                </button>
+                <button
+                    type="button"
+                    onclick="filterStatus('cobrar')"
+                    data-filter="cobrar"
+                    class="status-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer"
+                >
+                    <span class="w-2 h-2 rounded-full bg-sky-500"></span> Por cobrar:
+                    <strong id="count-cobrar">0</strong>
+                </button>
+            </div>
+        </header>
+
+        <!-- CONTENIDO PRINCIPAL: LIENZO DEL SALÓN + INSPECTOR LATERAL -->
+        <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+            <!-- ÁREA DEL PLANO ARQUITECTÓNICO -->
+            <main class="flex-1 relative floor-grid overflow-y-auto p-5 sm:p-8" id="floor-canvas">
+                <div class="max-w-5xl mx-auto min-h-[540px] relative flex flex-col justify-between">
+                    <!-- Marcador Superior: Pase de Cocina / Zona -->
+                    <div class="flex justify-center">
+                        <div
+                            id="top-architectural-marker"
+                            class="px-6 py-2 bg-slate-200/85 border border-slate-300/80 rounded-2xl text-[11px] font-bold uppercase tracking-widest text-slate-600 flex items-center gap-2 shadow-2xs"
+                        >
+                            <i data-lucide="flame" class="w-3.5 h-3.5 text-orange-500"></i>
+                            <span>Pase de Cocina</span>
+                        </div>
+                    </div>
+
+                    <!-- Marcador Lateral Derecho: Barra Principal -->
+                    <div
+                        id="side-architectural-marker"
+                        class="hidden xl:flex flex-col items-center justify-center w-14 h-56 bg-slate-900 text-slate-300 rounded-2xl absolute right-0 top-1/2 -translate-y-1/2 shadow-md border border-slate-800"
+                    >
+                        <i data-lucide="wine" class="w-4 h-4 text-amber-400 mb-2"></i>
+                        <span
+                            class="text-[10px] font-bold uppercase tracking-widest [writing-mode:vertical-rl] rotate-180"
+                            >Barra Principal</span
+                        >
+                    </div>
+
+                    <!-- Banner informativo cuando el Modo Reorganizar está activo -->
+                    <div
+                        id="rearrange-banner"
+                        class="hidden my-4 mx-auto px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-medium shadow-md flex items-center gap-2.5"
+                    >
+                        <i data-lucide="move" class="w-4 h-4"></i>
+                        <span
+                            >Modo reorganizar activo: arrastra cualquier mesa sobre otra para intercambiar su posición
+                            en el plano.</span
+                        >
+                    </div>
+
+                    <!-- GRILLA DE MESAS INTERACTIVAS -->
+                    <div
+                        id="tables-container"
+                        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 sm:gap-10 py-10 px-2 xl:pr-20 my-auto"
+                    >
+                        <!-- Las mesas se renderizan dinámicamente con JavaScript -->
+                    </div>
+
+                    <!-- Pie del Plano: Marcador de Entrada + Barra Flotante de Herramientas -->
+                    <div class="flex flex-wrap items-center justify-between gap-4 pt-4">
+                        <div
+                            id="bottom-architectural-marker"
+                            class="px-4 py-1.5 bg-white border border-slate-300/90 rounded-xl text-[11px] font-semibold text-slate-500 flex items-center gap-1.5 shadow-2xs"
+                        >
+                            <i data-lucide="door-open" class="w-3.5 h-3.5 text-slate-400"></i>
+                            <span>Entrada Salón</span>
+                        </div>
+
+                        <!-- Controles flotantes del plano -->
+                        <div
+                            class="bg-white/95 backdrop-blur border border-slate-200 rounded-xl shadow-sm px-3.5 py-2 flex items-center gap-3 text-xs text-slate-600"
+                        >
+                            <button
+                                type="button"
+                                id="btn-toggle-rearrange"
+                                onclick="toggleRearrangeMode()"
+                                class="hover:text-slate-950 font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                                <i data-lucide="move" class="w-3.5 h-3.5 text-indigo-500"></i>
+                                <span id="rearrange-label">Modo reorganizar</span>
+                            </button>
+                            <span class="h-4 w-px bg-slate-200"></span>
+                            <span class="text-slate-400 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Sync en vivo
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- PANEL LATERAL DERECHO: INSPECTOR CONTEXTUAL DE MESA -->
+            <aside
+                id="table-drawer"
+                class="w-full lg:w-[390px] bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col justify-between shadow-xl z-20 shrink-0"
+            >
+                <div id="drawer-content" class="flex-1 flex flex-col overflow-y-auto">
+                    <!-- Se renderiza dinámicamente -->
+                </div>
+            </aside>
+        </div>
+
+        <!-- NOTIFICACIÓN TOAST -->
+        <div
+            id="toast"
+            class="fixed bottom-5 left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:right-[410px] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 translate-y-3 pointer-events-none transition-all duration-300 flex items-center gap-2 z-50"
+        >
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+            <span id="toast-msg">Acción completada</span>
+        </div>
+
+        <script>
+            // Estado completo por piso / área
+            const floorsData = {
+                piso1: {
+                    name: 'Primer piso',
+                    topMarker: { icon: 'flame', text: 'Pase de Cocina', color: 'text-orange-500' },
+                    sideMarker: { icon: 'wine', text: 'Barra Principal', show: true },
+                    bottomMarker: { icon: 'door-open', text: 'Entrada Salón' },
+                    tables: [
+                        {
+                            id: 1,
+                            name: 'Mesa 01',
+                            zone: 'Ventana',
+                            seats: 4,
+                            status: 'ocupada',
+                            amount: 115.5,
+                            time: '42 min',
+                            waiter: 'Lucía R.',
+                            guests: 3,
+                            items: [
+                                { qty: 1, name: 'Lomo Saltado Clásico', price: 48.0, status: 'Entregado' },
+                                { qty: 1, name: 'Ceviche Mixto Miraflores', price: 45.5, status: 'Entregado' },
+                                { qty: 2, name: 'Chicha Morada (Vaso)', price: 22.0, status: 'Entregado' },
+                            ],
+                        },
+                        {
+                            id: 2,
+                            name: 'Mesa 02',
+                            zone: 'Salón Central',
+                            seats: 4,
+                            status: 'ocupada',
+                            amount: 64.0,
+                            time: '18 min',
+                            waiter: 'Marco T.',
+                            guests: 4,
+                            items: [{ qty: 2, name: 'Ají de Gallina', price: 64.0, status: 'En cocina' }],
+                        },
+                        {
+                            id: 3,
+                            name: 'Mesa 03',
+                            zone: 'Salón Central',
+                            seats: 4,
+                            status: 'libre',
+                            amount: 0,
+                            time: null,
+                            waiter: null,
+                            guests: 0,
+                            items: [],
+                        },
+                        {
+                            id: 4,
+                            name: 'Mesa 04',
+                            zone: 'Zona VIP',
+                            seats: 6,
+                            status: 'reservada',
+                            amount: 0,
+                            time: '13:30 hrs',
+                            waiter: 'Reserva Web',
+                            guests: 5,
+                            reservationName: 'Sr. Alejandro Mendoza',
+                            items: [],
+                        },
+                        {
+                            id: 5,
+                            name: 'Mesa 05',
+                            zone: 'Salón Central',
+                            seats: 2,
+                            status: 'libre',
+                            amount: 0,
+                            time: null,
+                            waiter: null,
+                            guests: 0,
+                            items: [],
+                        },
+                        {
+                            id: 6,
+                            name: 'Mesa 06',
+                            zone: 'Esquina',
+                            seats: 4,
+                            status: 'libre',
+                            amount: 0,
+                            time: null,
+                            waiter: null,
+                            guests: 0,
+                            items: [],
+                        },
+                    ],
+                },
+                piso2: {
+                    name: 'Segundo piso',
+                    topMarker: { icon: 'sparkles', text: 'Salón Privado & Eventos', color: 'text-indigo-500' },
+                    sideMarker: { icon: 'coffee', text: 'Estación Café & Postres', show: true },
+                    bottomMarker: { icon: 'arrow-up-right', text: 'Escalera Principal' },
+                    tables: [
+                        {
+                            id: 21,
+                            name: 'Mesa 21',
+                            zone: 'Balcón',
+                            seats: 6,
+                            status: 'ocupada',
+                            amount: 214.0,
+                            time: '55 min',
+                            waiter: 'Sofía P.',
+                            guests: 6,
+                            items: [
+                                { qty: 2, name: 'Arroz con Mariscos', price: 96.0, status: 'Entregado' },
+                                { qty: 1, name: 'Jalea Mixta Familiar', price: 78.0, status: 'Entregado' },
+                                { qty: 1, name: 'Jarra Limonada Frozen', price: 40.0, status: 'Entregado' },
+                            ],
+                        },
+                        {
+                            id: 22,
+                            name: 'Mesa 22',
+                            zone: 'Balcón',
+                            seats: 4,
+                            status: 'libre',
+                            amount: 0,
+                            time: null,
+                            waiter: null,
+                            guests: 0,
+                            items: [],
+                        },
+                        {
+                            id: 23,
+                            name: 'Mesa 23',
+                            zone: 'Interior',
+                            seats: 4,
+                            status: 'libre',
+                            amount: 0,
+                            time: null,
+                            waiter: null,
+                            guests: 0,
+                            items: [],
+                        },
+                        {
+                            id: 24,
+                            name: 'Mesa 24',
+                            zone: 'Sala Privada',
+                            seats: 6,
+                            status: 'libre',
+                            amount: 0,
+                            time: null,
+                            waiter: null,
+                            guests: 0,
+                            items: [],
+                        },
+                    ],
+                },
+                terraza: {
+                    name: 'Terraza',
+                    topMarker: { icon: 'sun', text: 'Pérgola & Jardín Exterior', color: 'text-amber-500' },
+                    sideMarker: { icon: 'martini', text: 'Barra Coctelería', show: true },
+                    bottomMarker: { icon: 'door-open', text: 'Acceso Mampara' },
+                    tables: [
+                        {
+                            id: 31,
+                            name: 'Terraza 01',
+                            zone: 'Calle',
+                            seats: 2,
+                            status: 'cobrar',
+                            amount: 86.0,
+                            time: '1h 10m',
+                            waiter: 'Diego V.',
+                            guests: 2,
+                            items: [{ qty: 2, name: 'Tacu Tacu con Lomo', price: 86.0, status: 'Entregado' }],
+                        },
+                        {
+                            id: 32,
+                            name: 'Terraza 02',
+                            zone: 'Calle',
+                            seats: 4,
+                            status: 'libre',
+                            amount: 0,
+                            time: null,
+                            waiter: null,
+                            guests: 0,
+                            items: [],
+                        },
+                        {
+                            id: 33,
+                            name: 'Terraza 03',
+                            zone: 'Jardín',
+                            seats: 4,
+                            status: 'reservada',
+                            amount: 0,
+                            time: '14:00 hrs',
+                            waiter: 'Reserva Tel.',
+                            guests: 4,
+                            reservationName: 'Familia Paredes',
+                            items: [],
+                        },
+                        {
+                            id: 34,
+                            name: 'Terraza 04',
+                            zone: 'Jardín',
+                            seats: 2,
+                            status: 'libre',
+                            amount: 0,
+                            time: null,
+                            waiter: null,
+                            guests: 0,
+                            items: [],
+                        },
+                    ],
+                },
+            };
+
+            const quickMenuCatalog = [
+                { name: 'Pisco Sour Catedral', price: 24.0, status: 'En barra' },
+                { name: 'Causa Limeña de Pollo', price: 32.0, status: 'En cocina' },
+                { name: 'Suspiro a la Limeña', price: 18.0, status: 'En cocina' },
+                { name: 'Inca Kola 500ml', price: 9.0, status: 'Entregado' },
+            ];
+
+            let currentFloorKey = 'piso1';
+            let selectedTableId = 1;
+            let currentFilter = 'all';
+            let isRearrangeMode = false;
+            let draggedTableId = null;
+
+            const statusStyles = {
+                libre: {
+                    card: 'bg-white border-emerald-300/95 hover:border-emerald-500 shadow-xs',
+                    chair: 'bg-emerald-200/80 border-emerald-300',
+                    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    dot: 'bg-emerald-500',
+                    label: 'Libre',
+                },
+                ocupada: {
+                    card: 'bg-rose-50/75 border-rose-300 hover:border-rose-500 shadow-xs',
+                    chair: 'bg-rose-300/90 border-rose-400',
+                    badge: 'bg-rose-100 text-rose-700 border-rose-200',
+                    dot: 'bg-rose-500',
+                    label: 'Ocupada',
+                },
+                reservada: {
+                    card: 'bg-amber-50/75 border-amber-300 hover:border-amber-500 shadow-xs',
+                    chair: 'bg-amber-200/90 border-amber-300',
+                    badge: 'bg-amber-100 text-amber-800 border-amber-200',
+                    dot: 'bg-amber-500',
+                    label: 'Reservada',
+                },
+                cobrar: {
+                    card: 'bg-sky-50/85 border-sky-300 hover:border-sky-500 shadow-xs',
+                    chair: 'bg-sky-300/90 border-sky-400',
+                    badge: 'bg-sky-100 text-sky-700 border-sky-200',
+                    dot: 'bg-sky-500',
+                    label: 'Por cobrar',
+                },
+            };
+
+            function getCurrentTables() {
+                return floorsData[currentFloorKey].tables;
+            }
+
+            function updateArchitecturalMarkers() {
+                const floor = floorsData[currentFloorKey];
+                const topEl = document.getElementById('top-architectural-marker');
+                const sideEl = document.getElementById('side-architectural-marker');
+                const bottomEl = document.getElementById('bottom-architectural-marker');
+
+                topEl.innerHTML = `<i data-lucide="${floor.topMarker.icon}" class="w-3.5 h-3.5 ${floor.topMarker.color}"></i><span>${floor.topMarker.text}</span>`;
+                sideEl.innerHTML = `<i data-lucide="${floor.sideMarker.icon}" class="w-4 h-4 text-amber-400 mb-2"></i><span class="text-[10px] font-bold uppercase tracking-widest [writing-mode:vertical-rl] rotate-180">${floor.sideMarker.text}</span>`;
+                bottomEl.innerHTML = `<i data-lucide="${floor.bottomMarker.icon}" class="w-3.5 h-3.5 text-slate-400"></i><span>${floor.bottomMarker.text}</span>`;
+            }
+
+            function renderTables() {
+                const container = document.getElementById('tables-container');
+                const allTables = getCurrentTables();
+                const filtered =
+                    currentFilter === 'all' ? allTables : allTables.filter((t) => t.status === currentFilter);
+
+                if (filtered.length === 0) {
+                    container.innerHTML = `
+          <div class="col-span-full py-16 text-center space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center mx-auto text-slate-400">
+              <i data-lucide="search-x" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-700">No hay mesas con este estado en ${floorsData[currentFloorKey].name}</p>
+            <button type="button" onclick="filterStatus('all')" class="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer">Ver todas las mesas</button>
+          </div>
+        `;
+                    updateCounters();
+                    lucide.createIcons();
+                    return;
+                }
+
+                container.innerHTML = filtered
+                    .map((table) => {
+                        const st = statusStyles[table.status];
+                        const isSelected = table.id === selectedTableId;
+                        const selectedRing = isSelected ? 'ring-3 ring-slate-900/20 scale-[1.02]' : '';
+                        const rearrangeClass = isRearrangeMode
+                            ? 'rearrange-active cursor-grab active:cursor-grabbing'
+                            : 'cursor-pointer';
+
+                        return `
+          <div
+            onclick="selectTable(${table.id})"
+            draggable="${isRearrangeMode}"
+            ondragstart="handleDragStart(event, ${table.id})"
+            ondragover="handleDragOver(event)"
+            ondrop="handleDrop(event, ${table.id})"
+            class="flex flex-col items-center justify-center group transition-all duration-200 ${selectedRing} ${rearrangeClass}"
+          >
+            <!-- Sillas Superiores -->
+            <div class="flex gap-5 mb-1.5">
+              <span class="w-8 h-2.5 rounded-t-md border ${st.chair} transition-transform group-hover:-translate-y-0.5"></span>
+              ${table.seats >= 4 ? `<span class="w-8 h-2.5 rounded-t-md border ${st.chair} transition-transform group-hover:-translate-y-0.5"></span>` : ''}
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <!-- Silla Izquierda -->
+              ${table.seats >= 4 ? `<span class="w-2.5 h-8 rounded-l-md border ${st.chair} transition-transform group-hover:-translate-x-0.5"></span>` : ''}
+
+              <!-- Cuerpo de la Mesa -->
+              <div class="${table.seats === 6 ? 'w-52' : 'w-44'} h-32 rounded-2xl border-2 ${st.card} p-3.5 flex flex-col justify-between transition-all relative">
+                
+                <!-- Cabecera Mesa -->
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-display text-sm font-extrabold text-slate-900 truncate">${table.name}</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${st.badge}">
+                    <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>
+                    ${st.label}
+                  </span>
+                </div>
+
+                <!-- Centro: Monto o Estado -->
+                <div class="my-auto text-center">
+                  ${
+                      table.status === 'ocupada' || table.status === 'cobrar'
+                          ? `
+                    <div class="font-display text-lg font-extrabold text-slate-900 tracking-tight">S/ ${table.amount.toFixed(2)}</div>
+                    <div class="text-[11px] text-slate-500 font-medium">${table.waiter} · ${table.time}</div>
+                  `
+                          : table.status === 'reservada'
+                            ? `
+                    <div class="text-xs font-bold text-amber-800">${table.time}</div>
+                    <div class="text-[11px] text-amber-700/85 truncate">${table.reservationName}</div>
+                  `
+                            : `
+                    <div class="text-xs font-semibold text-emerald-700">Disponible</div>
+                    <div class="text-[11px] text-slate-400">Toca para abrir</div>
+                  `
+                  }
+                </div>
+
+                <!-- Pie: Comensales y Zona -->
+                <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
+                  <span class="flex items-center gap-1 font-medium">
+                    <i data-lucide="users" class="w-3 h-3"></i> ${table.guests || 0}/${table.seats}
+                  </span>
+                  <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">${table.zone}</span>
+                </div>
+              </div>
+
+              <!-- Silla Derecha -->
+              ${table.seats >= 4 ? `<span class="w-2.5 h-8 rounded-r-md border ${st.chair} transition-transform group-hover:translate-x-0.5"></span>` : ''}
+            </div>
+
+            <!-- Sillas Inferiores -->
+            <div class="flex gap-5 mt-1.5">
+              <span class="w-8 h-2.5 rounded-b-md border ${st.chair} transition-transform group-hover:translate-y-0.5"></span>
+              ${table.seats >= 4 ? `<span class="w-8 h-2.5 rounded-b-md border ${st.chair} transition-transform group-hover:translate-y-0.5"></span>` : ''}
+            </div>
+          </div>
+        `;
+                    })
+                    .join('');
+
+                updateCounters();
+                lucide.createIcons();
+            }
+
+            function renderDrawer() {
+                const allTables = getCurrentTables();
+                let table = allTables.find((t) => t.id === selectedTableId);
+                if (!table && allTables.length > 0) {
+                    table = allTables[0];
+                    selectedTableId = table.id;
+                }
+                if (!table) return;
+
+                const st = statusStyles[table.status];
+                const drawer = document.getElementById('drawer-content');
+
+                drawer.innerHTML = `
+        <!-- Cabecera del Inspector -->
+        <div class="p-5 border-b border-slate-200 bg-slate-50/80">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${floorsData[currentFloorKey].name} · ${table.zone}</span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${st.badge}">
+              <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span> ${st.label}
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <h2 class="font-display text-2xl font-extrabold text-slate-900">${table.name}</h2>
+            <span class="text-xs font-medium text-slate-500 flex items-center gap-1">
+              <i data-lucide="users" class="w-3.5 h-3.5"></i> Cap. ${table.seats} pers.
+            </span>
+          </div>
+        </div>
+
+        <!-- Contenido contextual según estado -->
+        <div class="p-5 flex-1 flex flex-col justify-between">
+          ${
+              table.status === 'libre'
+                  ? `
+            <div class="my-auto text-center space-y-5 py-6">
+              <div class="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto shadow-2xs">
+                <i data-lucide="utensils" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h3 class="font-display text-base font-bold text-slate-900">Mesa lista para atender</h3>
+                <p class="text-xs text-slate-500 mt-1 max-w-[250px] mx-auto">Selecciona el número de comensales para abrir la cuenta en este turno.</p>
+              </div>
+              <div class="pt-1">
+                <label class="block text-xs font-semibold text-slate-700 mb-2.5">Abrir mesa con:</label>
+                <div class="flex justify-center gap-2">
+                  ${Array.from({ length: table.seats }, (_, i) => i + 1)
+                      .map(
+                          (n) => `
+                    <button type="button" onclick="openTable(${table.id}, ${n})" class="w-10 h-10 rounded-xl border border-slate-200 bg-white hover:border-slate-900 hover:bg-slate-900 hover:text-white font-display font-bold text-sm transition cursor-pointer shadow-2xs">${n}</button>
+                  `,
+                      )
+                      .join('')}
+                </div>
+              </div>
+            </div>
+            <button type="button" onclick="openTable(${table.id}, 2)" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>Abrir ${table.name} (2 pers.)</span>
+            </button>
+          `
+                  : table.status === 'reservada'
+                    ? `
+            <div class="space-y-4">
+              <div class="p-4 rounded-2xl bg-amber-50/90 border border-amber-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Reserva Confirmada</span>
+                  <span class="text-xs font-bold text-amber-900 bg-amber-200/70 px-2 py-0.5 rounded-md">${table.time}</span>
+                </div>
+                <div class="font-display text-base font-bold text-slate-900">${table.reservationName}</div>
+                <div class="text-xs text-slate-600 flex items-center gap-4 pt-1">
+                  <span><i data-lucide="users" class="w-3.5 h-3.5 inline mr-1 text-amber-700"></i>${table.guests} comensales</span>
+                  <span><i data-lucide="bookmark" class="w-3.5 h-3.5 inline mr-1 text-amber-700"></i>${table.waiter}</span>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-2.5 pt-6">
+              <button type="button" onclick="openTable(${table.id}, ${table.guests})" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                <i data-lucide="user-check" class="w-4 h-4"></i>
+                <span>Sentar clientes y abrir mesa</span>
+              </button>
+              <button type="button" onclick="freeTable(${table.id}, 'Reserva liberada')" class="w-full py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-xs rounded-xl transition cursor-pointer">
+                Cancelar reserva
+              </button>
+            </div>
+          `
+                    : `
+            <!-- Detalle de Consumo (Ocupada o Por cobrar) -->
+            <div class="space-y-4">
+              <div class="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80">
+                <span class="text-slate-500">Mozo: <strong class="text-slate-800">${table.waiter}</strong></span>
+                <span class="text-slate-500 flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i> <strong class="text-slate-800">${table.time}</strong></span>
+              </div>
+
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-700">Comanda actual (${table.items.reduce((acc, i) => acc + i.qty, 0)} ítems)</span>
+                  <span class="text-[11px] text-slate-400">${table.guests} pers.</span>
+                </div>
+
+                <div class="border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden max-h-[240px] overflow-y-auto">
+                  ${table.items
+                      .map(
+                          (item) => `
+                    <div class="p-3 bg-white flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-slate-800 truncate">
+                          <span class="text-rose-600">${item.qty}x</span> ${item.name}
+                        </div>
+                        <span class="inline-block mt-0.5 text-[10px] font-semibold px-1.5 py-0.2 rounded ${item.status === 'Entregado' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+                          ${item.status}
+                        </span>
+                      </div>
+                      <div class="text-xs font-bold text-slate-900 shrink-0">S/ ${item.price.toFixed(2)}</div>
+                    </div>
+                  `,
+                      )
+                      .join('')}
+                </div>
+              </div>
+
+              <!-- Agregar producto rápido -->
+              <div class="space-y-1.5">
+                <span class="text-[11px] font-semibold text-slate-500 block">Agregar rápido a comanda:</span>
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${quickMenuCatalog
+                      .map(
+                          (prod, idx) => `
+                    <button type="button" onclick="addQuickProduct(${table.id}, ${idx})" class="p-2 text-left rounded-xl border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition cursor-pointer">
+                      <div class="text-[11px] font-bold text-slate-800 truncate">+ ${prod.name}</div>
+                      <div class="text-[10px] font-semibold text-slate-500">S/ ${prod.price.toFixed(2)}</div>
+                    </button>
+                  `,
+                      )
+                      .join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Resumen Total y Acciones de Caja -->
+            <div class="pt-4 border-t border-slate-200 space-y-3 mt-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Total acumulado (inc. IGV)</span>
+                <span class="font-display text-xl font-extrabold text-slate-900">S/ ${table.amount.toFixed(2)}</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="markToPay(${table.id})" class="py-2.5 px-3 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer">
+                  <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+                  <span>Precuenta</span>
+                </button>
+                <button type="button" onclick="freeTable(${table.id}, 'Pago registrado · Mesa liberada')" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                  <i data-lucide="banknote" class="w-3.5 h-3.5"></i>
+                  <span>Cobrar y liberar</span>
+                </button>
+              </div>
+            </div>
+          `
+          }
+        </div>
+      `;
+
+                lucide.createIcons();
+            }
+
+            function selectTable(id) {
+                selectedTableId = id;
+                renderTables();
+                renderDrawer();
+            }
+
+            function openTable(id, guests) {
+                const table = getCurrentTables().find((t) => t.id === id);
+                if (!table) return;
+                table.status = 'ocupada';
+                table.guests = guests;
+                table.waiter = 'Carlos M.';
+                table.time = '1 min';
+                table.amount = 32.0;
+                table.items = [{ qty: 1, name: 'Causa Limeña de Pollo', price: 32.0, status: 'En cocina' }];
+                renderTables();
+                renderDrawer();
+                showToast(`${table.name} abierta para ${guests} comensales`);
+            }
+
+            function addQuickProduct(tableId, productIdx) {
+                const table = getCurrentTables().find((t) => t.id === tableId);
+                const prod = quickMenuCatalog[productIdx];
+                if (!table || !prod) return;
+
+                const existing = table.items.find((i) => i.name === prod.name);
+                if (existing) {
+                    existing.qty += 1;
+                    existing.price += prod.price;
+                } else {
+                    table.items.push({ qty: 1, name: prod.name, price: prod.price, status: prod.status });
+                }
+                table.amount += prod.price;
+
+                renderTables();
+                renderDrawer();
+                showToast(`Agregado: ${prod.name} (S/ ${prod.price.toFixed(2)})`);
+            }
+
+            function markToPay(id) {
+                const table = getCurrentTables().find((t) => t.id === id);
+                if (!table) return;
+                table.status = 'cobrar';
+                renderTables();
+                renderDrawer();
+                showToast(`Precuenta impresa para ${table.name}`);
+            }
+
+            function freeTable(id, customMsg) {
+                const table = getCurrentTables().find((t) => t.id === id);
+                if (!table) return;
+                table.status = 'libre';
+                table.amount = 0;
+                table.time = null;
+                table.waiter = null;
+                table.guests = 0;
+                table.items = [];
+                renderTables();
+                renderDrawer();
+                showToast(customMsg || `${table.name} liberada`);
+            }
+
+            function filterStatus(status) {
+                currentFilter = status;
+                document.querySelectorAll('.status-pill').forEach((btn) => {
+                    if (btn.dataset.filter === status) {
+                        btn.className =
+                            'status-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white transition flex items-center gap-1.5 cursor-pointer';
+                    } else {
+                        btn.className =
+                            'status-pill px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer';
+                    }
+                });
+                renderTables();
+            }
+
+            function selectFloor(floorKey) {
+                currentFloorKey = floorKey;
+                currentFilter = 'all';
+                selectedTableId = floorsData[floorKey].tables[0].id;
+
+                document.querySelectorAll('.floor-btn').forEach((btn) => {
+                    if (btn.dataset.floor === floorKey) {
+                        btn.className =
+                            'floor-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition flex items-center gap-1.5 cursor-pointer';
+                    } else {
+                        btn.className =
+                            'floor-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 cursor-pointer';
+                    }
+                });
+
+                filterStatus('all');
+                updateArchitecturalMarkers();
+                renderDrawer();
+                showToast(`Vista cambiada a ${floorsData[floorKey].name}`);
+            }
+
+            function updateCounters() {
+                const tables = getCurrentTables();
+                document.getElementById('count-all').textContent = tables.length;
+                document.getElementById('count-libre').textContent = tables.filter((t) => t.status === 'libre').length;
+                document.getElementById('count-ocupada').textContent = tables.filter(
+                    (t) => t.status === 'ocupada',
+                ).length;
+                document.getElementById('count-reservada').textContent = tables.filter(
+                    (t) => t.status === 'reservada',
+                ).length;
+                document.getElementById('count-cobrar').textContent = tables.filter(
+                    (t) => t.status === 'cobrar',
+                ).length;
+
+                // Actualizar badges de ocupación en pestañas de pisos
+                Object.keys(floorsData).forEach((key) => {
+                    const list = floorsData[key].tables;
+                    const activeCount = list.filter((t) => t.status === 'ocupada' || t.status === 'cobrar').length;
+                    const badge = document.getElementById(`badge-${key}`);
+                    if (badge) {
+                        badge.textContent = `${activeCount}/${list.length}`;
+                    }
+                });
+            }
+
+            // Modo Reorganizar (Drag & Drop entre mesas)
+            function toggleRearrangeMode() {
+                isRearrangeMode = !isRearrangeMode;
+                const btn = document.getElementById('btn-toggle-rearrange');
+                const label = document.getElementById('rearrange-label');
+                const banner = document.getElementById('rearrange-banner');
+
+                if (isRearrangeMode) {
+                    btn.classList.add('text-indigo-600');
+                    label.textContent = 'Finalizar edición';
+                    banner.classList.remove('hidden');
+                    showToast('Modo reorganizar activado: arrastra mesas para moverlas');
+                } else {
+                    btn.classList.remove('text-indigo-600');
+                    label.textContent = 'Modo reorganizar';
+                    banner.classList.add('hidden');
+                    showToast('Distribución del salón guardada');
+                }
+                renderTables();
+            }
+
+            function handleDragStart(e, tableId) {
+                if (!isRearrangeMode) return;
+                draggedTableId = tableId;
+                e.dataTransfer.effectAllowed = 'move';
+            }
+
+            function handleDragOver(e) {
+                if (!isRearrangeMode) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+            }
+
+            function handleDrop(e, targetTableId) {
+                if (!isRearrangeMode || draggedTableId === null || draggedTableId === targetTableId) return;
+                e.preventDefault();
+                const tables = getCurrentTables();
+                const fromIdx = tables.findIndex((t) => t.id === draggedTableId);
+                const toIdx = tables.findIndex((t) => t.id === targetTableId);
+                if (fromIdx !== -1 && toIdx !== -1) {
+                    const temp = tables[fromIdx];
+                    tables[fromIdx] = tables[toIdx];
+                    tables[toIdx] = temp;
+                    renderTables();
+                    showToast('Posición de mesas actualizada');
+                }
+                draggedTableId = null;
+            }
+
+            let toastTimer;
+            function showToast(msg) {
+                const toast = document.getElementById('toast');
+                document.getElementById('toast-msg').textContent = msg;
+                toast.classList.remove('opacity-0', 'translate-y-3');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-3');
+                }, 2500);
+            }
+
+            // Inicialización
+            updateArchitecturalMarkers();
+            renderTables();
+            renderDrawer();
+        </script>
+    </body>
+</html>

@@ -42,7 +42,81 @@ const LADOS = [
  * correo. Al tocarla se elige la navegación y se cierra la sesión. En el
  * celular solo va la inicial.
  */
-export default function UserMenu({ formato, onFormato, lado, onLado, ocultarBarra, onOcultarBarra, onIr }) {
+const POSICIONES_PESTANAS = [
+    { id: 'arriba', etiqueta: 'Arriba', icono: PanelTop },
+    { id: 'izquierda', etiqueta: 'Izquierda', icono: PanelLeft },
+    { id: 'derecha', etiqueta: 'Derecha', icono: PanelRight },
+];
+
+/** Un interruptor de sí/no dentro del menú. */
+function Interruptor({ activo, onCambiar, children }) {
+    return (
+        <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={activo}
+            onClick={() => onCambiar(!activo)}
+            className="flex w-full cursor-pointer items-center gap-2 px-4 py-1.5 text-left text-sm text-slate-900 hover:bg-slate-50"
+        >
+            <EyeOff size={16} className={activo ? 'text-primary-600' : 'text-slate-400'} />
+            <span className="flex-1">{children}</span>
+            <span
+                aria-hidden="true"
+                className={cn(
+                    'relative h-4 w-7 shrink-0 rounded-full transition-colors',
+                    activo ? 'bg-primary-600' : 'bg-slate-300',
+                )}
+            >
+                <span
+                    className={cn(
+                        'absolute top-0.5 size-3 rounded-full bg-white shadow transition-[left]',
+                        activo ? 'left-3.5' : 'left-0.5',
+                    )}
+                />
+            </span>
+        </button>
+    );
+}
+
+/** Opciones de a cuál lado va algo, en botones uno al lado del otro. */
+function Lados({ opciones, valor, onElegir }) {
+    return (
+        <div className="flex gap-1 px-3 pb-1">
+            {opciones.map((l) => (
+                <button
+                    key={l.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={valor === l.id}
+                    onClick={() => onElegir(l.id)}
+                    className={cn(
+                        'flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-md border px-1 py-1.5 text-[11px] font-medium transition-colors',
+                        valor === l.id
+                            ? 'border-primary-600/35 bg-primary-600/10 text-primary-700'
+                            : 'border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900',
+                    )}
+                >
+                    <l.icono size={14} />
+                    {l.etiqueta}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+export default function UserMenu({
+    formato,
+    onFormato,
+    lado,
+    onLado,
+    ocultarBarra,
+    onOcultarBarra,
+    posPestanas,
+    onPosPestanas,
+    ocultarPestanas,
+    onOcultarPestanas,
+    onIr,
+}) {
     const { user, logout } = useAuth();
     const { props, url } = usePage();
     const sucursales = props.sucursales ?? [];
@@ -183,30 +257,26 @@ export default function UserMenu({ formato, onFormato, lado, onLado, ocultarBarr
                         ))}
 
                         {formato === 'barra' && (
-                            <button
-                                type="button"
-                                role="menuitemcheckbox"
-                                aria-checked={ocultarBarra}
-                                onClick={() => onOcultarBarra(!ocultarBarra)}
-                                className="mt-1 flex w-full cursor-pointer items-center gap-2 border-t border-slate-200 px-4 pb-1.5 pt-2 text-left text-sm text-slate-900 hover:bg-slate-50"
-                            >
-                                <EyeOff size={16} className={ocultarBarra ? 'text-primary-600' : 'text-slate-400'} />
-                                <span className="flex-1">Ocultar automáticamente</span>
-                                <span
-                                    aria-hidden="true"
-                                    className={cn(
-                                        'relative h-4 w-7 shrink-0 rounded-full transition-colors',
-                                        ocultarBarra ? 'bg-primary-600' : 'bg-slate-300',
-                                    )}
-                                >
-                                    <span
-                                        className={cn(
-                                            'absolute top-0.5 size-3 rounded-full bg-white shadow transition-[left]',
-                                            ocultarBarra ? 'left-3.5' : 'left-0.5',
-                                        )}
+                            <div className="mt-1 border-t border-slate-200 pt-1">
+                                <Interruptor activo={ocultarBarra} onCambiar={onOcultarBarra}>
+                                    Ocultar barra automáticamente
+                                </Interruptor>
+                                <p className="hidden px-4 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400 lg:block">
+                                    Pestañas
+                                </p>
+                                <div className="hidden lg:block">
+                                    <Lados
+                                        opciones={POSICIONES_PESTANAS}
+                                        valor={posPestanas}
+                                        onElegir={(id) => elegir(() => onPosPestanas(id))}
                                     />
-                                </span>
-                            </button>
+                                    {posPestanas !== 'arriba' && (
+                                        <Interruptor activo={ocultarPestanas} onCambiar={onOcultarPestanas}>
+                                            Ocultar pestañas automáticamente
+                                        </Interruptor>
+                                    )}
+                                </div>
+                            </div>
                         )}
 
                         {formato === 'lateral' && (
@@ -214,26 +284,7 @@ export default function UserMenu({ formato, onFormato, lado, onLado, ocultarBarr
                                 <p className="px-4 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                                     Lado del menú
                                 </p>
-                                <div className="flex gap-1 px-3 pb-1">
-                                    {LADOS.map((l) => (
-                                        <button
-                                            key={l.id}
-                                            type="button"
-                                            role="menuitemradio"
-                                            aria-checked={lado === l.id}
-                                            onClick={() => elegir(() => onLado(l.id))}
-                                            className={cn(
-                                                'flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors',
-                                                lado === l.id
-                                                    ? 'border-primary-600/35 bg-primary-600/10 text-primary-700'
-                                                    : 'border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900',
-                                            )}
-                                        >
-                                            <l.icono size={14} />
-                                            {l.etiqueta}
-                                        </button>
-                                    ))}
-                                </div>
+                                <Lados opciones={LADOS} valor={lado} onElegir={(id) => elegir(() => onLado(id))} />
                             </div>
                         )}
                     </div>

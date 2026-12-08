@@ -69,19 +69,19 @@ export function useLadoNavegacion(clave) {
     return [estado.lado, cambiar];
 }
 
-/** Si la barra inferior se esconde sola y vuelve al acercar el mouse al borde de abajo. */
-export function useOcultarBarra(clave) {
-    const [estado, setEstado] = useState(() => ({ clave, ocultar: leer(clave, ['si', 'no'], 'no') === 'si' }));
+/** Una preferencia de la navegación guardada en este navegador; `permitidos` son sus valores posibles. */
+function usePreferencia(clave, permitidos, porDefecto) {
+    const [estado, setEstado] = useState(() => ({ clave, valor: leer(clave, permitidos, porDefecto) }));
 
     if (estado.clave !== clave) {
-        setEstado({ clave, ocultar: leer(clave, ['si', 'no'], 'no') === 'si' });
+        setEstado({ clave, valor: leer(clave, permitidos, porDefecto) });
     }
 
     const cambiar = useCallback(
-        (ocultar) => {
-            setEstado({ clave, ocultar });
+        (valor) => {
+            setEstado({ clave, valor });
             try {
-                localStorage.setItem(clave, ocultar ? 'si' : 'no');
+                localStorage.setItem(clave, valor);
             } catch {
                 // Modo privado: rige en esta sesión, solo no se recuerda.
             }
@@ -89,5 +89,16 @@ export function useOcultarBarra(clave) {
         [clave],
     );
 
-    return [estado.ocultar, cambiar];
+    return [estado.valor, cambiar];
+}
+
+/** Si algo flotante (la barra inferior, la columna de pestañas) se esconde solo y vuelve al acercar el mouse. */
+export function useAutoOcultar(clave, porDefecto = false) {
+    const [valor, cambiar] = usePreferencia(clave, ['si', 'no'], porDefecto ? 'si' : 'no');
+    return [valor === 'si', useCallback((ocultar) => cambiar(ocultar ? 'si' : 'no'), [cambiar])];
+}
+
+/** Dónde van las pestañas con la barra inferior: en la franja de arriba o en una columna flotante a un costado. */
+export function usePosicionPestanas(clave) {
+    return usePreferencia(clave, ['arriba', 'izquierda', 'derecha'], 'arriba');
 }

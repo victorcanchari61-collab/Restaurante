@@ -46,12 +46,12 @@ func PedidoDelUsuario(r *web.Request) (models.Pedido, *web.Response) {
 	return pedido, nil
 }
 
-// Abiertos lista los pedidos en curso de la sucursal: los que aún ocupan una mesa.
+// Abiertos lista los pedidos en curso de la sucursal, con su mesero y sus platos: los que aún ocupan una mesa.
 func Abiertos(ctx context.Context, sucursalID int64) ([]models.Pedido, error) {
 	return model.Query[models.Pedido]().
 		WhereEq("sucursal_id", sucursalID).
 		WhereIn("estado", abiertos).
-		With("user").
+		With("user", "items").
 		OrderBy("id").
 		Get(ctx)
 }

@@ -117,7 +117,7 @@ Para mostrar la carta usa `GET /categorias` y ofrece solo los productos con `act
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/sucursales/{id}/pedidos` | `pedido.list` | `200`, pedidos abiertos o por cobrar, con su `user` (mesero) |
+| GET | `/sucursales/{id}/pedidos` | `pedido.list` | `200`, pedidos abiertos o por cobrar, con su `user` (mesero) e `items` (platos enviados) |
 | POST | `/mesas/{id}/pedidos` | `pedido.create` | `201` con el pedido nuevo; `200` si la mesa ya tenía uno abierto (devuelve ese) |
 | GET | `/pedidos/{id}` | `pedido.list` | `200`, pedido con `mesa`, `user` e `items` |
 | POST | `/pedidos/{id}/envios` | `pedido.create` | `201`, el pedido actualizado con sus `items` |
