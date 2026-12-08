@@ -35,7 +35,9 @@ export default function LineCards({ items, totals, empty, className }) {
                         {it.fields.map((f) => (
                             <div key={f.label} className="min-w-0">
                                 <dt className="text-xs text-warm-500">{f.label}</dt>
-                                <dd className={cn('truncate font-semibold', f.className ?? 'text-warm-900')}>{f.value}</dd>
+                                <dd className={cn('truncate font-semibold', f.className ?? 'text-warm-900')}>
+                                    {f.value}
+                                </dd>
                             </div>
                         ))}
                     </dl>
@@ -46,10 +48,18 @@ export default function LineCards({ items, totals, empty, className }) {
                 <div className="space-y-1 rounded-xl bg-primary-50 px-4 py-3">
                     {totals.map((t) => (
                         <div key={t.label} className="flex items-baseline justify-between text-sm">
-                            <span className={t.strong ? 'font-bold uppercase tracking-wide text-primary-700' : 'text-warm-500'}>
+                            <span
+                                className={
+                                    t.strong ? 'font-bold uppercase tracking-wide text-primary-700' : 'text-warm-500'
+                                }
+                            >
                                 {t.label}
                             </span>
-                            <span className={t.strong ? 'text-xl font-extrabold text-primary-700' : 'font-semibold text-warm-900'}>
+                            <span
+                                className={
+                                    t.strong ? 'text-xl font-extrabold text-primary-700' : 'font-semibold text-warm-900'
+                                }
+                            >
                                 {t.value}
                             </span>
                         </div>

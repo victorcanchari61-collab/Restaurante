@@ -1,11 +1,12 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { ArrowDownWideNarrow, Banknote, Edit, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Badge, Button, Input, Modal, Select, Table, TBody, TD, TH, THead, TR, TableEmpty } from '@/components/ui';
-import { cn } from '@/components/ui/cn';
+import { Badge, Button, ConResumen, DataTable, Input, Modal, Select, Tabs } from '@/components/ui';
+import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
+import { cifrasDe } from '@/lib/resumenes';
 
 interface Producto {
     id: number;
@@ -42,8 +43,7 @@ const categoriaVacia = { nombre: '', orden: 0, activo: true };
 
 export default function Index({ productos, categorias, estaciones }: Props) {
     const puede = usePermisos();
-    const [categoriaId, setCategoriaId] = useState<number | null>(null);
-    const [buscar, setBuscar] = useState('');
+    const [tab, setTab] = useState<'productos' | 'categorias'>('productos');
 
     const [productoModal, setProductoModal] = useState<{ abierto: boolean; producto: Producto | null }>({
         abierto: false,
@@ -68,15 +68,15 @@ export default function Index({ productos, categorias, estaciones }: Props) {
     });
     const categoriaForm = useForm(categoriaVacia);
 
-    const categoria = categorias.find((c) => c.id === categoriaId) ?? null;
     const nombreCategoria = new Map(categorias.map((c) => [c.id, c.nombre]));
     const nombreEstacion = new Map(estaciones.map((e) => [e.id, e.nombre]));
-    const texto = buscar.trim().toLowerCase();
-    const visibles = productos.filter(
-        (p) =>
-            (categoriaId === null || p.categoria_id === categoriaId) &&
-            (texto === '' || p.nombre.toLowerCase().includes(texto)),
-    );
+    // Las columnas muestran nombres; así la búsqueda y el orden también van por nombre.
+    const filas = productos.map((p) => ({
+        ...p,
+        categoria: nombreCategoria.get(p.categoria_id) ?? '',
+        estacion: p.estacion_id ? (nombreEstacion.get(p.estacion_id) ?? '') : '',
+    }));
+    type Fila = (typeof filas)[number];
 
     function abrirProducto(p: Producto | null) {
         productoForm.clearErrors();
@@ -91,7 +91,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                       activo: p.activo,
                   }
                 : {
-                      categoria_id: String(categoriaId ?? categorias[0]?.id ?? ''),
+                      categoria_id: String(categorias[0]?.id ?? ''),
                       estacion_id: '',
                       nombre: '',
                       descripcion: '',
@@ -129,18 +129,8 @@ export default function Index({ productos, categorias, estaciones }: Props) {
         e.preventDefault();
         const editando = categoriaModal.categoria;
         const cerrar = { ...opciones, onSuccess: () => setCategoriaModal({ abierto: false, categoria: null }) };
-        if (editando) {
-            categoriaForm.put(`/categorias/${editando.id}`, cerrar);
-            return;
-        }
-        categoriaForm.post('/categorias', {
-            ...cerrar,
-            onSuccess: (page) => {
-                const nuevas = (page.props as unknown as Props).categorias;
-                setCategoriaId(Math.max(...nuevas.map((c) => c.id)));
-                cerrar.onSuccess();
-            },
-        });
+        if (editando) categoriaForm.put(`/categorias/${editando.id}`, cerrar);
+        else categoriaForm.post('/categorias', cerrar);
     }
 
     function confirmarEliminar() {
@@ -148,13 +138,115 @@ export default function Index({ productos, categorias, estaciones }: Props) {
         const url = eliminar.tipo === 'categoria' ? `/categorias/${eliminar.id}` : `/productos/${eliminar.id}`;
         router.delete(url, {
             ...opciones,
-            onSuccess: () => {
-                if (eliminar.tipo === 'categoria') setCategoriaId(null);
-                setEliminar(null);
-            },
+            onSuccess: () => setEliminar(null),
             onError: (errores) => setErrorEliminar(errores.categoria ?? errores.producto ?? 'No se pudo eliminar.'),
         });
     }
+
+    const estado = (activo: boolean) =>
+        activo ? <Badge variant="green">Activo</Badge> : <Badge variant="red">Inactivo</Badge>;
+
+    const pedirEliminar = (tipo: 'producto' | 'categoria', id: number, nombre: string) => {
+        setErrorEliminar(null);
+        setEliminar({ tipo, id, nombre });
+    };
+
+    const columnasProductos = [
+        {
+            key: 'nombre',
+            label: 'Producto',
+            render: (p: Fila) => (
+                <span className="inline-flex min-w-0 items-center gap-2">
+                    <UtensilsCrossed className="h-4 w-4 shrink-0 text-primary-600" />
+                    <span className="truncate font-medium text-warm-900">{p.nombre}</span>
+                    {p.descripcion && <span className="truncate text-xs text-warm-500">{p.descripcion}</span>}
+                </span>
+            ),
+        },
+        { key: 'categoria', label: 'Categoría' },
+        {
+            key: 'estacion',
+            label: 'Estación',
+            render: (p: Fila) => p.estacion || <span className="text-gray-400">No va a cocina</span>,
+        },
+        {
+            key: 'precio',
+            label: 'Precio',
+            align: 'right',
+            render: (p: Fila) => `S/ ${p.precio}`,
+            getSortValue: (p: Fila) => Number(p.precio),
+        },
+        { key: 'activo', label: 'Estado', render: (p: Fila) => estado(p.activo) },
+        {
+            type: 'actions',
+            width: '104px',
+            key: 'actions',
+            label: 'Acciones',
+            actions: (p: Fila) => (
+                <>
+                    {puede('producto.edit') && (
+                        <button aria-label="Editar" onClick={() => abrirProducto(p)} className={claseAccion('editar')}>
+                            <Edit className="h-4 w-4" />
+                        </button>
+                    )}
+                    {puede('producto.delete') && (
+                        <button
+                            aria-label="Eliminar"
+                            onClick={() => pedirEliminar('producto', p.id, p.nombre)}
+                            className={claseAccion('eliminar')}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </button>
+                    )}
+                </>
+            ),
+        },
+    ];
+
+    const columnasCategorias = [
+        {
+            key: 'nombre',
+            label: 'Nombre',
+            render: (c: Categoria) => (
+                <span className="inline-flex items-center gap-2 font-medium text-warm-900">
+                    <Tags className="h-4 w-4 text-primary-600" />
+                    {c.nombre}
+                </span>
+            ),
+        },
+        { key: 'orden', label: 'Orden en la carta', align: 'right' },
+        {
+            key: 'productos_count',
+            label: 'Productos',
+            align: 'right',
+            render: (c: Categoria) => c.productos_count ?? 0,
+        },
+        { key: 'activo', label: 'Estado', render: (c: Categoria) => estado(c.activo) },
+        {
+            type: 'actions',
+            width: '104px',
+            key: 'actions',
+            label: 'Acciones',
+            actions: (c: Categoria) => (
+                <>
+                    {puede('categoria.edit') && (
+                        <button aria-label="Editar" onClick={() => abrirCategoria(c)} className={claseAccion('editar')}>
+                            <Edit className="h-4 w-4" />
+                        </button>
+                    )}
+                    {puede('categoria.delete') && (
+                        <button
+                            aria-label="Eliminar"
+                            onClick={() => pedirEliminar('categoria', c.id, c.nombre)}
+                            className={claseAccion('eliminar')}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </button>
+                    )}
+                </>
+            ),
+        },
+    ];
 
     return (
         <AppLayout title="Productos">
@@ -162,164 +254,65 @@ export default function Index({ productos, categorias, estaciones }: Props) {
             <PageHeader
                 title="Productos"
                 actions={
-                    <div className="flex flex-wrap items-center gap-2">
-                        {puede('categoria.create') && (
-                            <Button variant="secondary" onClick={() => abrirCategoria(null)}>
-                                <Plus className="h-4 w-4" /> Categoría
-                            </Button>
-                        )}
-                        {categorias.length > 0 && puede('producto.create') && (
-                            <CreateButton onClick={() => abrirProducto(null)}>Nuevo producto</CreateButton>
-                        )}
-                    </div>
+                    tab === 'productos'
+                        ? categorias.length > 0 &&
+                          puede('producto.create') && (
+                              <CreateButton onClick={() => abrirProducto(null)}>Nuevo producto</CreateButton>
+                          )
+                        : puede('categoria.create') && (
+                              <CreateButton onClick={() => abrirCategoria(null)}>Nueva categoría</CreateButton>
+                          )
                 }
             />
 
-            {categorias.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                    <p className="font-medium text-warm-900">Aún no hay categorías</p>
-                    <p className="mt-1 text-sm text-warm-500">
-                        Primero crea las secciones de tu carta: Entradas, Fondos, Bebidas, Postres…
-                    </p>
-                    {puede('categoria.create') && (
-                        <Button className="mt-4" onClick={() => abrirCategoria(null)}>
-                            Crear la primera categoría
-                        </Button>
-                    )}
-                </div>
+            <div className="mb-4">
+                <Tabs
+                    items={[
+                        { key: 'productos', label: 'Productos', icon: UtensilsCrossed },
+                        { key: 'categorias', label: 'Categorías', icon: Tags },
+                    ]}
+                    value={tab}
+                    onChange={setTab}
+                />
+            </div>
+
+            {tab === 'productos' ? (
+                <ConResumen
+                    key="productos"
+                    cifras={cifrasDe.productos(productos, (id: number) => nombreCategoria.get(id))}
+                >
+                    <DataTable
+                        columns={columnasProductos}
+                        rows={filas}
+                        filtros={[
+                            {
+                                key: 'categoria',
+                                label: 'Categoría',
+                                opciones: categorias.map((c) => ({ value: String(c.id), label: c.nombre })),
+                                coincide: (p: Fila, v: string) => String(p.categoria_id) === v,
+                            },
+                            {
+                                key: 'estacion',
+                                label: 'Estación',
+                                opciones: [
+                                    { value: '', label: 'No va a cocina' },
+                                    ...estaciones.map((e) => ({ value: String(e.id), label: e.nombre })),
+                                ],
+                                coincide: (p: Fila, v: string) => String(p.estacion_id ?? '') === v,
+                            },
+                        ]}
+                        searchPlaceholder="Buscar productos..."
+                        emptyMessage={categorias.length === 0 ? 'Primero crea las categorías de tu carta' : undefined}
+                    />
+                </ConResumen>
             ) : (
-                <>
-                    <div className="mb-3 flex flex-wrap items-center gap-2">
-                        <Chip activo={categoriaId === null} onClick={() => setCategoriaId(null)}>
-                            Todas <span className="ml-1.5 opacity-75">{productos.length}</span>
-                        </Chip>
-                        {categorias.map((c) => (
-                            <Chip
-                                key={c.id}
-                                activo={c.id === categoriaId}
-                                apagado={!c.activo}
-                                onClick={() => setCategoriaId(c.id)}
-                            >
-                                {c.nombre} <span className="ml-1.5 opacity-75">{c.productos_count ?? 0}</span>
-                            </Chip>
-                        ))}
-                        {categoria && (
-                            <div className="ml-auto flex items-center gap-1">
-                                {puede('categoria.edit') && (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => abrirCategoria(categoria)}
-                                        aria-label="Editar categoría"
-                                    >
-                                        <Pencil className="h-4 w-4" />
-                                    </Button>
-                                )}
-                                {puede('categoria.delete') && (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => {
-                                            setErrorEliminar(null);
-                                            setEliminar({
-                                                tipo: 'categoria',
-                                                id: categoria.id,
-                                                nombre: categoria.nombre,
-                                            });
-                                        }}
-                                        aria-label="Eliminar categoría"
-                                    >
-                                        <Trash2 className="h-4 w-4 text-red-600" />
-                                    </Button>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="mb-3 max-w-xs">
-                        <Input
-                            icon={Search}
-                            placeholder="Buscar producto"
-                            value={buscar}
-                            onChange={(e) => setBuscar(e.target.value)}
-                        />
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-                        <Table>
-                            <THead>
-                                <tr>
-                                    <TH>Producto</TH>
-                                    <TH>Categoría</TH>
-                                    <TH>Estación</TH>
-                                    <TH className="text-right">Precio</TH>
-                                    <TH>Estado</TH>
-                                    <TH className="w-24" />
-                                </tr>
-                            </THead>
-                            <TBody>
-                                {visibles.length === 0 && <TableEmpty colSpan={6} message="No hay productos" />}
-                                {visibles.map((p) => (
-                                    <TR key={p.id}>
-                                        <TD>
-                                            <p className="font-medium text-warm-900">{p.nombre}</p>
-                                            {p.descripcion && (
-                                                <p className="max-w-md truncate text-xs text-warm-500">
-                                                    {p.descripcion}
-                                                </p>
-                                            )}
-                                        </TD>
-                                        <TD>{nombreCategoria.get(p.categoria_id)}</TD>
-                                        <TD>
-                                            {p.estacion_id ? (
-                                                nombreEstacion.get(p.estacion_id)
-                                            ) : (
-                                                <span className="text-warm-500">No va a cocina</span>
-                                            )}
-                                        </TD>
-                                        <TD className="text-right font-medium tabular-nums">S/ {p.precio}</TD>
-                                        <TD>
-                                            <Badge variant={p.activo ? 'green' : 'gray'}>
-                                                {p.activo ? 'Activo' : 'Inactivo'}
-                                            </Badge>
-                                        </TD>
-                                        <TD>
-                                            <div className="flex justify-end gap-1">
-                                                {puede('producto.edit') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => abrirProducto(p)}
-                                                        aria-label="Editar"
-                                                    >
-                                                        <Pencil className="h-4 w-4" />
-                                                    </Button>
-                                                )}
-                                                {puede('producto.delete') && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => {
-                                                            setErrorEliminar(null);
-                                                            setEliminar({
-                                                                tipo: 'producto',
-                                                                id: p.id,
-                                                                nombre: p.nombre,
-                                                            });
-                                                        }}
-                                                        aria-label="Eliminar"
-                                                    >
-                                                        <Trash2 className="h-4 w-4 text-red-600" />
-                                                    </Button>
-                                                )}
-                                            </div>
-                                        </TD>
-                                    </TR>
-                                ))}
-                            </TBody>
-                        </Table>
-                    </div>
-                </>
+                <ConResumen key="categorias" cifras={cifrasDe.categorias(categorias)}>
+                    <DataTable
+                        columns={columnasCategorias}
+                        rows={categorias}
+                        searchPlaceholder="Buscar categorías..."
+                    />
+                </ConResumen>
             )}
 
             <Modal
@@ -343,6 +336,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                 <form id="form-producto" onSubmit={guardarProducto} className="space-y-3">
                     <Input
                         label="Nombre"
+                        icon={UtensilsCrossed}
                         placeholder="Lomo saltado"
                         value={productoForm.data.nombre}
                         onChange={(e) => productoForm.setData('nombre', e.target.value)}
@@ -362,6 +356,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                         />
                         <Input
                             label="Precio (S/)"
+                            icon={Banknote}
                             inputMode="decimal"
                             placeholder="0.00"
                             value={productoForm.data.precio}
@@ -404,7 +399,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                             type="checkbox"
                             checked={productoForm.data.activo}
                             onChange={(e) => productoForm.setData('activo', e.target.checked)}
-                            className="h-4 w-4 rounded border-gray-300"
+                            className="h-4 w-4 rounded border-gray-300 accent-primary-600"
                         />
                         Producto activo (se puede vender)
                     </label>
@@ -433,6 +428,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                 <form id="form-categoria" onSubmit={guardarCategoria} className="space-y-3">
                     <Input
                         label="Nombre"
+                        icon={Tags}
                         placeholder="Entradas, Fondos, Bebidas…"
                         value={categoriaForm.data.nombre}
                         onChange={(e) => categoriaForm.setData('nombre', e.target.value)}
@@ -441,6 +437,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                     />
                     <Input
                         label="Orden en la carta"
+                        icon={ArrowDownWideNarrow}
                         type="number"
                         min={0}
                         value={categoriaForm.data.orden}
@@ -452,7 +449,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                             type="checkbox"
                             checked={categoriaForm.data.activo}
                             onChange={(e) => categoriaForm.setData('activo', e.target.checked)}
-                            className="h-4 w-4 rounded border-gray-300"
+                            className="h-4 w-4 rounded border-gray-300 accent-primary-600"
                         />
                         Categoría activa
                     </label>
@@ -482,33 +479,5 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                 }
             />
         </AppLayout>
-    );
-}
-
-function Chip({
-    activo,
-    apagado,
-    onClick,
-    children,
-}: {
-    activo: boolean;
-    apagado?: boolean;
-    onClick: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            className={cn(
-                'cursor-pointer rounded-full border px-4 py-1.5 text-sm font-medium transition',
-                activo
-                    ? 'border-primary-600 bg-primary-600 text-white'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
-                apagado && 'opacity-60',
-            )}
-        >
-            {children}
-        </button>
     );
 }

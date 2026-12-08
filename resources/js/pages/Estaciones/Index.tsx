@@ -1,10 +1,12 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { ChefHat, Edit, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Badge, Button, Input, Modal, Table, TBody, TD, TH, THead, TR, TableEmpty } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal } from '@/components/ui';
+import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
+import { cifrasDe } from '@/lib/resumenes';
 
 interface Estacion {
     id: number;
@@ -42,6 +44,50 @@ export default function Index({ estaciones }: { estaciones: Estacion[] }) {
         router.delete(`/estaciones/${eliminando.id}`, { ...opciones, onFinish: () => setEliminando(null) });
     }
 
+    const columnas = [
+        {
+            key: 'nombre',
+            label: 'Nombre',
+            render: (e: Estacion) => (
+                <span className="inline-flex items-center gap-2 font-medium text-warm-900">
+                    <ChefHat className="h-4 w-4 text-primary-600" />
+                    {e.nombre}
+                </span>
+            ),
+        },
+        { key: 'productos_count', label: 'Productos', align: 'right', render: (e: Estacion) => e.productos_count ?? 0 },
+        {
+            key: 'activo',
+            label: 'Estado',
+            render: (e: Estacion) =>
+                e.activo ? <Badge variant="green">Activa</Badge> : <Badge variant="red">Inactiva</Badge>,
+        },
+        {
+            type: 'actions',
+            width: '104px',
+            key: 'actions',
+            label: 'Acciones',
+            actions: (e: Estacion) => (
+                <>
+                    {puede('estacion.edit') && (
+                        <button aria-label="Editar" onClick={() => abrir(e)} className={claseAccion('editar')}>
+                            <Edit className="h-4 w-4" />
+                        </button>
+                    )}
+                    {puede('estacion.delete') && (
+                        <button
+                            aria-label="Eliminar"
+                            onClick={() => setEliminando(e)}
+                            className={claseAccion('eliminar')}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </button>
+                    )}
+                </>
+            ),
+        },
+    ];
+
     return (
         <AppLayout title="Estaciones">
             <Head title="Estaciones" />
@@ -56,56 +102,9 @@ export default function Index({ estaciones }: { estaciones: Estacion[] }) {
                 sucursal verá sus pedidos separados por estación.
             </p>
 
-            <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-                <Table>
-                    <THead>
-                        <tr>
-                            <TH>Nombre</TH>
-                            <TH className="text-right">Productos</TH>
-                            <TH>Estado</TH>
-                            <TH className="w-24" />
-                        </tr>
-                    </THead>
-                    <TBody>
-                        {estaciones.length === 0 && <TableEmpty colSpan={4} message="Aún no hay estaciones" />}
-                        {estaciones.map((e) => (
-                            <TR key={e.id}>
-                                <TD className="font-medium text-warm-900">{e.nombre}</TD>
-                                <TD className="text-right">{e.productos_count ?? 0}</TD>
-                                <TD>
-                                    <Badge variant={e.activo ? 'green' : 'gray'}>
-                                        {e.activo ? 'Activa' : 'Inactiva'}
-                                    </Badge>
-                                </TD>
-                                <TD>
-                                    <div className="flex justify-end gap-1">
-                                        {puede('estacion.edit') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => abrir(e)}
-                                                aria-label="Editar"
-                                            >
-                                                <Pencil className="h-4 w-4" />
-                                            </Button>
-                                        )}
-                                        {puede('estacion.delete') && (
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => setEliminando(e)}
-                                                aria-label="Eliminar"
-                                            >
-                                                <Trash2 className="h-4 w-4 text-red-600" />
-                                            </Button>
-                                        )}
-                                    </div>
-                                </TD>
-                            </TR>
-                        ))}
-                    </TBody>
-                </Table>
-            </div>
+            <ConResumen cifras={cifrasDe.estaciones(estaciones)}>
+                <DataTable columns={columnas} rows={estaciones} searchPlaceholder="Buscar estaciones..." />
+            </ConResumen>
 
             <Modal
                 open={abierto}
@@ -126,6 +125,7 @@ export default function Index({ estaciones }: { estaciones: Estacion[] }) {
                 <form id="form-estacion" onSubmit={guardar} className="space-y-3">
                     <Input
                         label="Nombre"
+                        icon={ChefHat}
                         placeholder="Cocina caliente, Bar, Parrilla…"
                         value={form.data.nombre}
                         onChange={(e) => form.setData('nombre', e.target.value)}
@@ -137,7 +137,7 @@ export default function Index({ estaciones }: { estaciones: Estacion[] }) {
                             type="checkbox"
                             checked={form.data.activo}
                             onChange={(e) => form.setData('activo', e.target.checked)}
-                            className="h-4 w-4 rounded border-gray-300"
+                            className="h-4 w-4 rounded border-gray-300 accent-primary-600"
                         />
                         Estación activa
                     </label>

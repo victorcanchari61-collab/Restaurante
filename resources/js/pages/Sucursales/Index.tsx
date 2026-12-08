@@ -1,10 +1,12 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Building2, Clock, Edit, MapPin, Percent, Phone, Trash2 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Badge, Button, Input, Modal, Table, TBody, TD, TH, THead, TR, TableEmpty } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal } from '@/components/ui';
+import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
+import { cifrasDe } from '@/lib/resumenes';
 
 interface Sucursal {
     id: number;
@@ -70,58 +72,70 @@ export default function Index({ sucursales }: { sucursales: Sucursal[] }) {
         error: form.errors[key],
     });
 
+    const columnas = [
+        {
+            key: 'nombre',
+            label: 'Nombre',
+            render: (s: Sucursal) => (
+                <span className="inline-flex items-center gap-2 font-medium text-warm-900">
+                    <Building2 className="h-4 w-4 text-primary-600" />
+                    {s.nombre}
+                </span>
+            ),
+        },
+        { key: 'direccion', label: 'Dirección' },
+        {
+            key: 'telefono',
+            label: 'Teléfono',
+            render: (s: Sucursal) => s.telefono ?? <span className="text-gray-400">—</span>,
+        },
+        { key: 'impuesto', label: 'Impuesto', align: 'right', render: (s: Sucursal) => `${s.impuesto}%` },
+        { key: 'users_count', label: 'Usuarios', align: 'right', render: (s: Sucursal) => s.users_count ?? 0 },
+        {
+            key: 'activo',
+            label: 'Estado',
+            render: (s: Sucursal) =>
+                s.activo ? <Badge variant="green">Activa</Badge> : <Badge variant="red">Inactiva</Badge>,
+        },
+        {
+            type: 'actions',
+            width: '104px',
+            key: 'actions',
+            label: 'Acciones',
+            actions: (s: Sucursal) => (
+                <>
+                    {puede('sucursal.edit') && (
+                        <button aria-label="Editar" onClick={() => abrir(s)} className={claseAccion('editar')}>
+                            <Edit className="h-4 w-4" />
+                        </button>
+                    )}
+                    {puede('sucursal.delete') && (
+                        <button
+                            aria-label="Eliminar"
+                            onClick={() => setEliminando(s)}
+                            className={claseAccion('eliminar')}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </button>
+                    )}
+                </>
+            ),
+        },
+    ];
+
     return (
         <AppLayout title="Sucursales">
             <Head title="Sucursales" />
             <PageHeader
                 title="Sucursales"
-                actions={puede('sucursal.create') && <CreateButton onClick={() => abrir(null)}>Nueva sucursal</CreateButton>}
+                actions={
+                    puede('sucursal.create') && <CreateButton onClick={() => abrir(null)}>Nueva sucursal</CreateButton>
+                }
             />
 
-            <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-                <Table>
-                    <THead>
-                        <tr>
-                            <TH>Nombre</TH>
-                            <TH>Dirección</TH>
-                            <TH>Teléfono</TH>
-                            <TH className="text-right">Impuesto</TH>
-                            <TH className="text-right">Usuarios</TH>
-                            <TH>Estado</TH>
-                            <TH className="w-24" />
-                        </tr>
-                    </THead>
-                    <TBody>
-                        {sucursales.length === 0 && <TableEmpty colSpan={7} message="Aún no hay sucursales" />}
-                        {sucursales.map((s) => (
-                            <TR key={s.id}>
-                                <TD className="font-medium text-warm-900">{s.nombre}</TD>
-                                <TD>{s.direccion}</TD>
-                                <TD>{s.telefono ?? '—'}</TD>
-                                <TD className="text-right">{s.impuesto}%</TD>
-                                <TD className="text-right">{s.users_count ?? 0}</TD>
-                                <TD>
-                                    <Badge variant={s.activo ? 'green' : 'gray'}>{s.activo ? 'Activa' : 'Inactiva'}</Badge>
-                                </TD>
-                                <TD>
-                                    <div className="flex justify-end gap-1">
-                                        {puede('sucursal.edit') && (
-                                            <Button variant="ghost" size="sm" onClick={() => abrir(s)} aria-label="Editar">
-                                                <Pencil className="h-4 w-4" />
-                                            </Button>
-                                        )}
-                                        {puede('sucursal.delete') && (
-                                            <Button variant="ghost" size="sm" onClick={() => setEliminando(s)} aria-label="Eliminar">
-                                                <Trash2 className="h-4 w-4 text-red-600" />
-                                            </Button>
-                                        )}
-                                    </div>
-                                </TD>
-                            </TR>
-                        ))}
-                    </TBody>
-                </Table>
-            </div>
+            <ConResumen cifras={cifrasDe.sucursales(sucursales)}>
+                <DataTable columns={columnas} rows={sucursales} searchPlaceholder="Buscar sucursales..." />
+            </ConResumen>
 
             <Modal
                 open={abierto}
@@ -139,19 +153,19 @@ export default function Index({ sucursales }: { sucursales: Sucursal[] }) {
                 }
             >
                 <form id="form-sucursal" onSubmit={guardar} className="space-y-3">
-                    <Input label="Nombre" {...campo('nombre')} autoFocus />
-                    <Input label="Dirección" {...campo('direccion')} />
+                    <Input label="Nombre" icon={Building2} {...campo('nombre')} autoFocus />
+                    <Input label="Dirección" icon={MapPin} {...campo('direccion')} />
                     <div className="grid gap-3 sm:grid-cols-2">
-                        <Input label="Teléfono" {...campo('telefono')} />
-                        <Input label="Impuesto (%)" inputMode="decimal" {...campo('impuesto')} />
+                        <Input label="Teléfono" icon={Phone} {...campo('telefono')} />
+                        <Input label="Impuesto (%)" icon={Percent} inputMode="decimal" {...campo('impuesto')} />
                     </div>
-                    <Input label="Horarios" placeholder="Lun–Dom 12:00–23:00" {...campo('horarios')} />
+                    <Input label="Horarios" icon={Clock} placeholder="Lun–Dom 12:00–23:00" {...campo('horarios')} />
                     <label className="flex items-center gap-2 text-sm text-gray-700">
                         <input
                             type="checkbox"
                             checked={form.data.activo}
                             onChange={(e) => form.setData('activo', e.target.checked)}
-                            className="h-4 w-4 rounded border-gray-300"
+                            className="h-4 w-4 rounded border-gray-300 accent-primary-600"
                         />
                         Sucursal activa
                     </label>

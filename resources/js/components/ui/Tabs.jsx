@@ -30,11 +30,7 @@ export default function Tabs({ items = [], value, onChange, color = 'primary' })
                                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-800',
                         )}
                     >
-                        {Icon && (
-                            <Icon
-                                className={cn('h-4 w-4', active && 'text-current')}
-                            />
-                        )}
+                        {Icon && <Icon className={cn('h-4 w-4', active && 'text-current')} />}
                         {item.label}
                     </button>
                 );

@@ -2,10 +2,7 @@
 
 /** Texto comparable: sin acentos y en minúsculas, para que "razon" encuentre "Razón". */
 export const comoTexto = (valor) =>
-    (valor == null ? '' : String(valor))
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .toLowerCase();
+    (valor == null ? '' : String(valor)).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Texto plano de lo que una columna pinta, para que una celda con `render` también se pueda buscar. */
 function textoPlano(nodo, profundidad = 0) {
@@ -36,11 +33,9 @@ function valorDeCelda(fila, col) {
     return col.render ? textoPlano(col.render(fila)) : (crudo ?? '');
 }
 
-export const valorDeBusqueda = (fila, col) =>
-    col.getSearchValue ? col.getSearchValue(fila) : valorDeCelda(fila, col);
+export const valorDeBusqueda = (fila, col) => (col.getSearchValue ? col.getSearchValue(fila) : valorDeCelda(fila, col));
 
-export const valorDeOrden = (fila, col) =>
-    col.getSortValue ? col.getSortValue(fila) : valorDeCelda(fila, col);
+export const valorDeOrden = (fila, col) => (col.getSortValue ? col.getSortValue(fila) : valorDeCelda(fila, col));
 
 const colador = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 

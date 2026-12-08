@@ -42,9 +42,7 @@ export function useAltoLlenaPantalla({ activo, cuerpo, pie, filas, paginas }) {
             const finPie = pie.current?.getBoundingClientRect().bottom ?? 0;
             const fondo = Math.max(ultimo.getBoundingClientRect().bottom, finPie);
             const debajo =
-                Math.max(0, fondo - caja.bottom) +
-                (parseFloat(getComputedStyle(ultimo).marginBottom) || 0) +
-                relleno;
+                Math.max(0, fondo - caja.bottom) + (parseFloat(getComputedStyle(ultimo).marginBottom) || 0) + relleno;
 
             let bajar = 0;
             const barra = document.querySelector('[data-barra-inferior]');

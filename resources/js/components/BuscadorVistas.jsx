@@ -65,7 +65,9 @@ export default function BuscadorVistas({ onIr }) {
 
     useEffect(() => {
         const atajo = (e) => {
-            const escribiendo = /input|textarea|select/i.test(document.activeElement?.tagName ?? '') || document.activeElement?.isContentEditable;
+            const escribiendo =
+                /input|textarea|select/i.test(document.activeElement?.tagName ?? '') ||
+                document.activeElement?.isContentEditable;
             if ((e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !escribiendo)) {
                 e.preventDefault();
                 setEnCelular(true);
@@ -154,11 +156,18 @@ export default function BuscadorVistas({ onIr }) {
                     className="w-full min-w-0 bg-transparent text-xs text-slate-900 outline-none placeholder:text-slate-400 sm:w-40 lg:w-52 [&::-webkit-search-cancel-button]:hidden"
                 />
                 {enCelular ? (
-                    <button type="button" aria-label="Cerrar búsqueda" onClick={cerrar} className="cursor-pointer p-0.5 text-slate-400 sm:hidden">
+                    <button
+                        type="button"
+                        aria-label="Cerrar búsqueda"
+                        onClick={cerrar}
+                        className="cursor-pointer p-0.5 text-slate-400 sm:hidden"
+                    >
                         <X size={14} />
                     </button>
                 ) : (
-                    <kbd className="hidden shrink-0 rounded border border-slate-200 px-1 font-sans text-[10px] text-slate-400 lg:block">Ctrl K</kbd>
+                    <kbd className="hidden shrink-0 rounded border border-slate-200 px-1 font-sans text-[10px] text-slate-400 lg:block">
+                        Ctrl K
+                    </kbd>
                 )}
             </div>
 
@@ -169,7 +178,9 @@ export default function BuscadorVistas({ onIr }) {
                     aria-label="Pantallas"
                     className={cn(
                         'z-50 max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-[0_18px_45px_-18px_rgb(15_23_42/0.3)]',
-                        enCelular ? 'fixed inset-x-3 top-12 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72' : 'absolute right-0 top-full mt-2 w-72',
+                        enCelular
+                            ? 'fixed inset-x-3 top-12 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72'
+                            : 'absolute right-0 top-full mt-2 w-72',
                     )}
                 >
                     {resultados.length === 0 ? (
@@ -194,7 +205,9 @@ export default function BuscadorVistas({ onIr }) {
                                     <v.icon size={16} aria-hidden="true" />
                                 </span>
                                 <span className="min-w-0">
-                                    <span className="block truncate text-sm font-semibold text-slate-900">{v.label}</span>
+                                    <span className="block truncate text-sm font-semibold text-slate-900">
+                                        {v.label}
+                                    </span>
                                     <span className="block truncate text-[11px] text-slate-500">{v.modulo}</span>
                                 </span>
                             </li>

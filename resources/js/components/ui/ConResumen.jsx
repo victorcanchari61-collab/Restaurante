@@ -124,7 +124,9 @@ export function TarjetaResumen({
                             {cargando ? '—' : valor}
                         </span>
                         {pct !== null && (
-                            <span className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold', estilo.chip)}>
+                            <span
+                                className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold', estilo.chip)}
+                            >
                                 {pct}%
                             </span>
                         )}

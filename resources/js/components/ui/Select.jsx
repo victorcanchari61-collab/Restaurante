@@ -3,10 +3,7 @@ import { cn } from './cn';
 import CampoIcono from './CampoIcono';
 import { iconoDe } from './iconoCampo';
 
-const Select = forwardRef(function Select(
-    { label, icon, error, options = [], className, id: idProp, ...props },
-    ref,
-) {
+const Select = forwardRef(function Select({ label, icon, error, options = [], className, id: idProp, ...props }, ref) {
     const autoId = useId();
     const id = idProp ?? autoId;
     // `icon` manda; `icon={null}` lo quita; si no se dice nada, sale de la etiqueta.
@@ -15,10 +12,7 @@ const Select = forwardRef(function Select(
     return (
         <div className="w-full">
             {label && (
-                <label
-                    htmlFor={id}
-                    className="mb-1 block text-sm font-medium text-gray-700"
-                >
+                <label htmlFor={id} className="mb-1 block text-sm font-medium text-gray-700">
                     {label}
                 </label>
             )}

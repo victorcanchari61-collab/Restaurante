@@ -27,7 +27,7 @@ const ICONOS = {
     Pago: Wallet,
     Entrega: Truck,
     Estado: CircleDot,
-    'Almacén': Store,
+    Almacén: Store,
     'Stock base': Package,
     Reservado: Lock,
     Disponible: PackageCheck,
@@ -41,7 +41,7 @@ const ICONOS = {
     'Me prestó': Handshake,
     'Doc.': FileText,
     'Tel.': Phone,
-    'Registró': UserCheck,
+    Registró: UserCheck,
     'Devuelto el': CalendarCheck,
     'Obs.': StickyNote,
 };

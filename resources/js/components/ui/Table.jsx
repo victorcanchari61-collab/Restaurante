@@ -3,19 +3,13 @@ import { cn } from './cn';
 export function Table({ className, children }) {
     return (
         <div className="overflow-x-auto">
-            <table className={cn('w-full text-left text-sm', className)}>
-                {children}
-            </table>
+            <table className={cn('w-full text-left text-sm', className)}>{children}</table>
         </div>
     );
 }
 
 export function THead({ className, children }) {
-    return (
-        <thead className={cn('border-b border-gray-200', className)}>
-            {children}
-        </thead>
-    );
+    return <thead className={cn('border-b border-gray-200', className)}>{children}</thead>;
 }
 
 export function TBody({ className, children }) {

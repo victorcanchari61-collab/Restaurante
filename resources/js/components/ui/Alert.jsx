@@ -11,11 +11,7 @@ export default function Alert({ variant = 'info', className, children }) {
     return (
         <div
             role="alert"
-            className={cn(
-                'rounded-md px-3 py-2 text-sm ring-1 ring-inset',
-                variants[variant],
-                className,
-            )}
+            className={cn('rounded-md px-3 py-2 text-sm ring-1 ring-inset', variants[variant], className)}
         >
             {children}
         </div>

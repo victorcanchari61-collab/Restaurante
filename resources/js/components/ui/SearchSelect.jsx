@@ -93,7 +93,12 @@ const SearchSelect = function SearchSelect({
         if (disabled) return;
         setAbierto(true);
         setBusqueda('');
-        setActivo(Math.max(0, options.findIndex((o) => String(o.value) === String(value))));
+        setActivo(
+            Math.max(
+                0,
+                options.findIndex((o) => String(o.value) === String(value)),
+            ),
+        );
     }, [disabled, options, value]);
 
     const cerrar = useCallback(() => {
@@ -127,9 +132,7 @@ const SearchSelect = function SearchSelect({
         setMenuStyle({
             left: r.left,
             width: r.width,
-            ...(haciaArriba
-                ? { bottom: window.innerHeight - r.top + 4 }
-                : { top: r.bottom + 4 }),
+            ...(haciaArriba ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }),
             maxHeight: Math.max(140, Math.min(MENU_MAX_HEIGHT, (haciaArriba ? r.top : abajo) - 12)),
         });
     }, []);
@@ -233,9 +236,7 @@ const SearchSelect = function SearchSelect({
                       style={{ position: 'fixed', ...menuStyle, zIndex: 200 }}
                       className="overflow-y-auto rounded-lg border border-edge bg-white py-1 shadow-lg"
                   >
-                      {filtradas.length === 0 && (
-                          <p className="px-3 py-2.5 text-sm text-warm-500">{emptyText}</p>
-                      )}
+                      {filtradas.length === 0 && <p className="px-3 py-2.5 text-sm text-warm-500">{emptyText}</p>}
 
                       {filtradas.map((opcion, i) => {
                           const esActiva = i === activo;

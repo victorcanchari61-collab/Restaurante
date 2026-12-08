@@ -240,7 +240,10 @@ export function BuscadorColumna({ columna, ancla, valor, onCambiar, onCerrar }) 
             className="fixed z-[120] w-[min(14rem,calc(100vw-2rem))] animate-[dropdown-in_0.15s_ease-out] rounded-lg bg-white p-2 shadow-xl ring-1 ring-slate-200"
         >
             <div className="relative">
-                <Search size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search
+                    size={13}
+                    className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"
+                />
                 <input
                     autoFocus
                     value={valor}

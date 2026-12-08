@@ -344,7 +344,9 @@ export default function DataTable({
                                         className="inline-flex items-center gap-1.5 rounded-full border border-primary-600/30 bg-primary-600/10 py-1 pl-2.5 pr-1.5 text-[11px] text-primary-700"
                                     >
                                         <span className="font-medium">{campo?.label}</span>
-                                        <span className="opacity-70">{campo?.opciones ? 'es igual a' : 'contiene'}</span>
+                                        <span className="opacity-70">
+                                            {campo?.opciones ? 'es igual a' : 'contiene'}
+                                        </span>
                                         <b>{campo?.opciones?.find((o) => o.value === valor)?.label ?? valor}</b>
                                         <button
                                             type="button"

@@ -1,600 +1,830 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Restaurante — Iniciar sesión</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <style>
-    body {
-      font-family: 'Inter', sans-serif;
-    }
-    h1, h2, h3, .font-display {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-    }
-    .dot-pattern {
-      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-      background-size: 24px 24px;
-    }
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      20%, 60% { transform: translateX(-5px); }
-      40%, 80% { transform: translateX(5px); }
-    }
-    .animate-shake {
-      animation: shake 0.35s ease-in-out;
-    }
-    @keyframes drawLine {
-      from { stroke-dashoffset: 300; }
-      to { stroke-dashoffset: 0; }
-    }
-    .sparkline-path {
-      stroke-dasharray: 300;
-      stroke-dashoffset: 0;
-      animation: drawLine 1.2s ease-out forwards;
-    }
-  </style>
-</head>
-<body class="bg-[#FAFAFA] text-zinc-900 min-h-screen flex flex-col lg:flex-row antialiased selection:bg-amber-500/20 selection:text-amber-900 overflow-x-hidden">
-
-  <!-- PANEL IZQUIERDO (45%): Formulario Editorial Light UI -->
-  <div class="w-full lg:w-[45%] min-h-screen bg-[#FAFAFA] flex flex-col justify-between p-6 sm:p-10 xl:p-14 relative z-10">
-    
-    <!-- Header / Marca -->
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-md shadow-orange-500/20 text-white">
-          <i data-lucide="utensils" class="w-5 h-5"></i>
-        </div>
-        <div>
-          <span class="font-display text-lg font-extrabold tracking-tight text-zinc-900 block leading-none">Restaurante</span>
-          <span class="text-[11px] font-medium text-zinc-500 tracking-wide">SUITE GASTRONÓMICA</span>
-        </div>
-      </div>
-
-      <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-200/60 text-zinc-600 text-[11px] font-medium">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-        <span>v4.2 Cloud</span>
-      </div>
-    </div>
-
-    <!-- Contenedor Central del Formulario -->
-    <div class="w-full max-w-[390px] mx-auto my-auto py-10">
-      
-      <!-- Vista Activa: Login / PIN -->
-      <div id="auth-wrapper" class="space-y-6">
-        
-        <div class="space-y-2">
-          <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900">
-            Iniciar sesión
-          </h1>
-          <p class="text-sm text-zinc-500 leading-relaxed">
-            Ingresa con tus credenciales para administrar tus sucursales, cocina y reportes.
-          </p>
-        </div>
-
-        <!-- Switcher de Perfil (Administración vs Caja POS) -->
-        <div class="grid grid-cols-2 p-1 bg-zinc-200/70 rounded-xl border border-zinc-200/80">
-          <button
-            type="button"
-            id="btn-mode-admin"
-            onclick="setAuthMode('admin')"
-            class="py-2 px-3 rounded-lg text-xs font-semibold transition-all bg-white text-zinc-900 shadow-sm flex items-center justify-center gap-1.5"
-          >
-            <i data-lucide="briefcase" class="w-3.5 h-3.5 text-amber-600"></i>
-            <span>Administración</span>
-          </button>
-          <button
-            type="button"
-            id="btn-mode-pin"
-            onclick="setAuthMode('pin')"
-            class="py-2 px-3 rounded-lg text-xs font-medium transition-all text-zinc-600 hover:text-zinc-900 flex items-center justify-center gap-1.5"
-          >
-            <i data-lucide="grid" class="w-3.5 h-3.5"></i>
-            <span>Caja / Salón (PIN)</span>
-          </button>
-        </div>
-
-        <!-- FORMULARIO CORREO Y CONTRASEÑA -->
-        <form id="form-admin" onsubmit="submitAdmin(event)" class="space-y-4" novalidate>
-          
-          <!-- Alerta de validación -->
-          <div id="error-banner" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-            <i data-lucide="alert-circle" class="w-4 h-4 text-red-500 shrink-0"></i>
-            <span id="error-message">Verifica tus datos e intenta nuevamente.</span>
-          </div>
-
-          <!-- Input Correo -->
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <label for="input-email" class="text-xs font-semibold text-zinc-700">Correo electrónico</label>
-              <button
-                type="button"
-                onclick="autofillAdmin()"
-                class="text-[11px] font-medium text-amber-600 hover:text-amber-700 transition cursor-pointer"
-              >
-                Llenar demo
-              </button>
-            </div>
-            <div class="relative">
-              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
-                <i data-lucide="mail" class="w-4 h-4"></i>
-              </div>
-              <input
-                type="email"
-                id="input-email"
-                placeholder="gerencia@restaurante.pe"
-                class="w-full pl-10 pr-4 py-2.5 bg-white border border-zinc-300 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 shadow-xs focus:outline-none focus:border-zinc-900 focus:ring-3 focus:ring-zinc-900/10 transition-all"
-              />
-            </div>
-          </div>
-
-          <!-- Input Contraseña -->
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between">
-              <label for="input-password" class="text-xs font-semibold text-zinc-700">Contraseña</label>
-              <button
-                type="button"
-                onclick="triggerToast('Te enviamos un enlace para restablecer tu clave.')"
-                class="text-xs font-medium text-zinc-500 hover:text-zinc-900 transition"
-              >
-                ¿Olvidaste tu contraseña?
-              </button>
-            </div>
-            <div class="relative">
-              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
-                <i data-lucide="key-round" class="w-4 h-4"></i>
-              </div>
-              <input
-                type="password"
-                id="input-password"
-                placeholder="••••••••••••"
-                class="w-full pl-10 pr-10 py-2.5 bg-white border border-zinc-300 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 shadow-xs focus:outline-none focus:border-zinc-900 focus:ring-3 focus:ring-zinc-900/10 transition-all"
-              />
-              <button
-                type="button"
-                onclick="togglePassVisibility()"
-                class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-400 hover:text-zinc-700 transition"
-                aria-label="Mostrar u ocultar contraseña"
-              >
-                <i id="pass-eye" data-lucide="eye" class="w-4 h-4"></i>
-              </button>
-            </div>
-          </div>
-
-          <!-- Recordarme -->
-          <div class="flex items-center justify-between pt-1">
-            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked
-                class="w-4 h-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900/20 accent-zinc-900"
-              />
-              <span class="text-xs text-zinc-600 font-medium">Recordarme en este dispositivo</span>
-            </label>
-          </div>
-
-          <!-- Botón Principal -->
-          <button
-            type="submit"
-            id="btn-submit-admin"
-            class="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm rounded-xl shadow-md shadow-zinc-900/15 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
-          >
-            <span>Ingresar</span>
-            <i data-lucide="arrow-right" class="w-4 h-4"></i>
-          </button>
-        </form>
-
-        <!-- MODO PIN RÁPIDO (CAJEROS / MESEROS) -->
-        <div id="form-pin" class="hidden space-y-5 pt-1">
-          <div class="text-center space-y-2">
-            <p class="text-xs text-zinc-500">Digita tu código de operador de 4 dígitos (Demo: <strong class="text-zinc-800">2026</strong>)</p>
-            <div class="flex justify-center gap-3 py-2">
-              <div class="pin-box w-12 h-13 rounded-xl bg-white border border-zinc-300 shadow-xs flex items-center justify-center text-xl font-bold text-zinc-900 transition-all"></div>
-              <div class="pin-box w-12 h-13 rounded-xl bg-white border border-zinc-300 shadow-xs flex items-center justify-center text-xl font-bold text-zinc-900 transition-all"></div>
-              <div class="pin-box w-12 h-13 rounded-xl bg-white border border-zinc-300 shadow-xs flex items-center justify-center text-xl font-bold text-zinc-900 transition-all"></div>
-              <div class="pin-box w-12 h-13 rounded-xl bg-white border border-zinc-300 shadow-xs flex items-center justify-center text-xl font-bold text-zinc-900 transition-all"></div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2.5 max-w-[276px] mx-auto">
-            <button type="button" onclick="addPin('1')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">1</button>
-            <button type="button" onclick="addPin('2')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">2</button>
-            <button type="button" onclick="addPin('3')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">3</button>
-            <button type="button" onclick="addPin('4')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">4</button>
-            <button type="button" onclick="addPin('5')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">5</button>
-            <button type="button" onclick="addPin('6')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">6</button>
-            <button type="button" onclick="addPin('7')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">7</button>
-            <button type="button" onclick="addPin('8')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">8</button>
-            <button type="button" onclick="addPin('9')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">9</button>
-            <button type="button" onclick="resetPin()" class="h-12 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200 text-zinc-500 font-medium text-xs active:scale-95 transition">Borrar</button>
-            <button type="button" onclick="addPin('0')" class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition">0</button>
-            <button type="button" onclick="popPin()" class="h-12 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200 text-zinc-600 flex items-center justify-center active:scale-95 transition" aria-label="Retroceder">
-              <i data-lucide="delete" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- PANTALLA DE BIENVENIDA SIMULADA -->
-      <div id="logged-in-card" class="hidden bg-white border border-zinc-200 rounded-2xl p-6 shadow-sm space-y-5">
-        <div class="flex items-center gap-3.5">
-          <div class="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
-            <i data-lucide="check-circle-2" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <span id="role-pill" class="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Sesión Activa</span>
-            <h2 class="font-display text-lg font-bold text-zinc-900">Bienvenido al sistema</h2>
-          </div>
-        </div>
-
-        <p id="welcome-detail" class="text-xs text-zinc-600 leading-relaxed bg-zinc-50 p-3 rounded-xl border border-zinc-200/70">
-          Has ingresado correctamente al panel central.
-        </p>
-
-        <button
-          type="button"
-          onclick="logoutDemo()"
-          class="w-full py-2.5 px-4 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Restaurante — Iniciar sesión</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script src="https://unpkg.com/lucide@latest"></script>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+            rel="stylesheet"
+        />
+        <style>
+            body {
+                font-family: 'Inter', sans-serif;
+            }
+            h1,
+            h2,
+            h3,
+            .font-display {
+                font-family: 'Plus Jakarta Sans', sans-serif;
+            }
+            .dot-pattern {
+                background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+                background-size: 24px 24px;
+            }
+            @keyframes shake {
+                0%,
+                100% {
+                    transform: translateX(0);
+                }
+                20%,
+                60% {
+                    transform: translateX(-5px);
+                }
+                40%,
+                80% {
+                    transform: translateX(5px);
+                }
+            }
+            .animate-shake {
+                animation: shake 0.35s ease-in-out;
+            }
+            @keyframes drawLine {
+                from {
+                    stroke-dashoffset: 300;
+                }
+                to {
+                    stroke-dashoffset: 0;
+                }
+            }
+            .sparkline-path {
+                stroke-dasharray: 300;
+                stroke-dashoffset: 0;
+                animation: drawLine 1.2s ease-out forwards;
+            }
+        </style>
+    </head>
+    <body
+        class="bg-[#FAFAFA] text-zinc-900 min-h-screen flex flex-col lg:flex-row antialiased selection:bg-amber-500/20 selection:text-amber-900 overflow-x-hidden"
+    >
+        <!-- PANEL IZQUIERDO (45%): Formulario Editorial Light UI -->
+        <div
+            class="w-full lg:w-[45%] min-h-screen bg-[#FAFAFA] flex flex-col justify-between p-6 sm:p-10 xl:p-14 relative z-10"
         >
-          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-          <span>Cerrar sesión de prueba</span>
-        </button>
-      </div>
+            <!-- Header / Marca -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-md shadow-orange-500/20 text-white"
+                    >
+                        <i data-lucide="utensils" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span
+                            class="font-display text-lg font-extrabold tracking-tight text-zinc-900 block leading-none"
+                            >Restaurante</span
+                        >
+                        <span class="text-[11px] font-medium text-zinc-500 tracking-wide">SUITE GASTRONÓMICA</span>
+                    </div>
+                </div>
 
-    </div>
-
-    <!-- Footer Izquierdo -->
-    <div class="flex items-center justify-between text-xs text-zinc-400">
-      <span>© 2026 Restaurante</span>
-      <button type="button" onclick="triggerToast('Conexión cifrada TLS 1.3 activa')" class="hover:text-zinc-700 transition flex items-center gap-1">
-        <i data-lucide="lock" class="w-3 h-3"></i>
-        <span>Acceso seguro</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- PANEL DERECHO (55%): Showcase Bento Dark & Warmth -->
-  <div class="w-full lg:w-[55%] bg-[#0C0E12] text-white relative overflow-hidden flex flex-col justify-between p-8 sm:p-12 xl:p-16">
-    
-    <!-- Textura de puntos + Luces ambientales cálidas -->
-    <div class="absolute inset-0 dot-pattern pointer-events-none"></div>
-    <div class="absolute top-[-10%] right-[-5%] w-[440px] h-[440px] bg-amber-500/15 rounded-full blur-[110px] pointer-events-none"></div>
-    <div class="absolute bottom-[-10%] left-[5%] w-[380px] h-[380px] bg-orange-600/10 rounded-full blur-[100px] pointer-events-none"></div>
-
-    <!-- Top Bar: Selector Interactivo de Sucursal en Vivo -->
-    <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
-      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.05] border border-white/10 text-xs text-zinc-300">
-        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-        <span>Vista consolidada en tiempo real</span>
-      </div>
-
-      <!-- Selector de Locales -->
-      <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10 backdrop-blur-md">
-        <button type="button" onclick="selectBranch('all')" id="branch-all" class="branch-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500 text-zinc-950 transition">Cadena (3)</button>
-        <button type="button" onclick="selectBranch('miraflores')" id="branch-miraflores" class="branch-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white transition">Miraflores</button>
-        <button type="button" onclick="selectBranch('sanisidro')" id="branch-sanisidro" class="branch-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white transition">San Isidro</button>
-      </div>
-    </div>
-
-    <!-- Contenido Principal: Copy + Bento Grid -->
-    <div class="relative z-10 my-auto py-10 space-y-8 max-w-2xl mx-auto w-full">
-      
-      <div class="space-y-3">
-        <h2 class="font-display text-3xl sm:text-4xl xl:text-[42px] font-extrabold tracking-tight leading-[1.12] text-white">
-          Toda tu cadena,<br />
-          <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-300 to-amber-500">
-            en un solo lugar.
-          </span>
-        </h2>
-        <p class="text-zinc-400 text-sm sm:text-base max-w-lg leading-relaxed">
-          Sucursales, pedidos, cocina, caja e inventario con información consolidada para la administración.
-        </p>
-      </div>
-
-      <!-- BENTO GRID INTERACTIVO -->
-      <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
-        
-        <!-- Tarjeta 1: Ventas del día + Sparkline (7 cols) -->
-        <div class="sm:col-span-7 p-5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex flex-col justify-between space-y-4 hover:border-white/20 transition">
-          <div class="flex items-start justify-between">
-            <div>
-              <span class="text-xs text-zinc-400 block">Ventas del turno</span>
-              <span id="metric-revenue" class="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight mt-0.5 block">S/ 24,890.00</span>
+                <div
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-200/60 text-zinc-600 text-[11px] font-medium"
+                >
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>v4.2 Cloud</span>
+                </div>
             </div>
-            <span id="metric-growth" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-semibold">
-              <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
-              +18.4%
-            </span>
-          </div>
 
-          <!-- Gráfico Sparkline SVG -->
-          <div class="pt-1">
-            <svg viewBox="0 0 260 54" class="w-full h-12 overflow-visible">
-              <defs>
-                <linearGradient id="amberGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.35"/>
-                  <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
-                </linearGradient>
-              </defs>
-              <path d="M0,45 Q35,38 65,32 T130,22 T195,14 T260,4 L260,54 L0,54 Z" fill="url(#amberGrad)" />
-              <path id="spark-line" d="M0,45 Q35,38 65,32 T130,22 T195,14 T260,4" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" class="sparkline-path" />
-              <circle cx="260" cy="4" r="4" fill="#fbbf24" />
-            </svg>
-          </div>
+            <!-- Contenedor Central del Formulario -->
+            <div class="w-full max-w-[390px] mx-auto my-auto py-10">
+                <!-- Vista Activa: Login / PIN -->
+                <div id="auth-wrapper" class="space-y-6">
+                    <div class="space-y-2">
+                        <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900">
+                            Iniciar sesión
+                        </h1>
+                        <p class="text-sm text-zinc-500 leading-relaxed">
+                            Ingresa con tus credenciales para administrar tus sucursales, cocina y reportes.
+                        </p>
+                    </div>
+
+                    <!-- Switcher de Perfil (Administración vs Caja POS) -->
+                    <div class="grid grid-cols-2 p-1 bg-zinc-200/70 rounded-xl border border-zinc-200/80">
+                        <button
+                            type="button"
+                            id="btn-mode-admin"
+                            onclick="setAuthMode('admin')"
+                            class="py-2 px-3 rounded-lg text-xs font-semibold transition-all bg-white text-zinc-900 shadow-sm flex items-center justify-center gap-1.5"
+                        >
+                            <i data-lucide="briefcase" class="w-3.5 h-3.5 text-amber-600"></i>
+                            <span>Administración</span>
+                        </button>
+                        <button
+                            type="button"
+                            id="btn-mode-pin"
+                            onclick="setAuthMode('pin')"
+                            class="py-2 px-3 rounded-lg text-xs font-medium transition-all text-zinc-600 hover:text-zinc-900 flex items-center justify-center gap-1.5"
+                        >
+                            <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+                            <span>Caja / Salón (PIN)</span>
+                        </button>
+                    </div>
+
+                    <!-- FORMULARIO CORREO Y CONTRASEÑA -->
+                    <form id="form-admin" onsubmit="submitAdmin(event)" class="space-y-4" novalidate>
+                        <!-- Alerta de validación -->
+                        <div
+                            id="error-banner"
+                            class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2"
+                        >
+                            <i data-lucide="alert-circle" class="w-4 h-4 text-red-500 shrink-0"></i>
+                            <span id="error-message">Verifica tus datos e intenta nuevamente.</span>
+                        </div>
+
+                        <!-- Input Correo -->
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <label for="input-email" class="text-xs font-semibold text-zinc-700"
+                                    >Correo electrónico</label
+                                >
+                                <button
+                                    type="button"
+                                    onclick="autofillAdmin()"
+                                    class="text-[11px] font-medium text-amber-600 hover:text-amber-700 transition cursor-pointer"
+                                >
+                                    Llenar demo
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <div
+                                    class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400"
+                                >
+                                    <i data-lucide="mail" class="w-4 h-4"></i>
+                                </div>
+                                <input
+                                    type="email"
+                                    id="input-email"
+                                    placeholder="gerencia@restaurante.pe"
+                                    class="w-full pl-10 pr-4 py-2.5 bg-white border border-zinc-300 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 shadow-xs focus:outline-none focus:border-zinc-900 focus:ring-3 focus:ring-zinc-900/10 transition-all"
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Input Contraseña -->
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <label for="input-password" class="text-xs font-semibold text-zinc-700"
+                                    >Contraseña</label
+                                >
+                                <button
+                                    type="button"
+                                    onclick="triggerToast('Te enviamos un enlace para restablecer tu clave.')"
+                                    class="text-xs font-medium text-zinc-500 hover:text-zinc-900 transition"
+                                >
+                                    ¿Olvidaste tu contraseña?
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <div
+                                    class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400"
+                                >
+                                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                                </div>
+                                <input
+                                    type="password"
+                                    id="input-password"
+                                    placeholder="••••••••••••"
+                                    class="w-full pl-10 pr-10 py-2.5 bg-white border border-zinc-300 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 shadow-xs focus:outline-none focus:border-zinc-900 focus:ring-3 focus:ring-zinc-900/10 transition-all"
+                                />
+                                <button
+                                    type="button"
+                                    onclick="togglePassVisibility()"
+                                    class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-400 hover:text-zinc-700 transition"
+                                    aria-label="Mostrar u ocultar contraseña"
+                                >
+                                    <i id="pass-eye" data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Recordarme -->
+                        <div class="flex items-center justify-between pt-1">
+                            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    checked
+                                    class="w-4 h-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900/20 accent-zinc-900"
+                                />
+                                <span class="text-xs text-zinc-600 font-medium">Recordarme en este dispositivo</span>
+                            </label>
+                        </div>
+
+                        <!-- Botón Principal -->
+                        <button
+                            type="submit"
+                            id="btn-submit-admin"
+                            class="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm rounded-xl shadow-md shadow-zinc-900/15 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+                        >
+                            <span>Ingresar</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+
+                    <!-- MODO PIN RÁPIDO (CAJEROS / MESEROS) -->
+                    <div id="form-pin" class="hidden space-y-5 pt-1">
+                        <div class="text-center space-y-2">
+                            <p class="text-xs text-zinc-500">
+                                Digita tu código de operador de 4 dígitos (Demo:
+                                <strong class="text-zinc-800">2026</strong>)
+                            </p>
+                            <div class="flex justify-center gap-3 py-2">
+                                <div
+                                    class="pin-box w-12 h-13 rounded-xl bg-white border border-zinc-300 shadow-xs flex items-center justify-center text-xl font-bold text-zinc-900 transition-all"
+                                ></div>
+                                <div
+                                    class="pin-box w-12 h-13 rounded-xl bg-white border border-zinc-300 shadow-xs flex items-center justify-center text-xl font-bold text-zinc-900 transition-all"
+                                ></div>
+                                <div
+                                    class="pin-box w-12 h-13 rounded-xl bg-white border border-zinc-300 shadow-xs flex items-center justify-center text-xl font-bold text-zinc-900 transition-all"
+                                ></div>
+                                <div
+                                    class="pin-box w-12 h-13 rounded-xl bg-white border border-zinc-300 shadow-xs flex items-center justify-center text-xl font-bold text-zinc-900 transition-all"
+                                ></div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2.5 max-w-[276px] mx-auto">
+                            <button
+                                type="button"
+                                onclick="addPin('1')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                1
+                            </button>
+                            <button
+                                type="button"
+                                onclick="addPin('2')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                2
+                            </button>
+                            <button
+                                type="button"
+                                onclick="addPin('3')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                3
+                            </button>
+                            <button
+                                type="button"
+                                onclick="addPin('4')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                4
+                            </button>
+                            <button
+                                type="button"
+                                onclick="addPin('5')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                5
+                            </button>
+                            <button
+                                type="button"
+                                onclick="addPin('6')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                6
+                            </button>
+                            <button
+                                type="button"
+                                onclick="addPin('7')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                7
+                            </button>
+                            <button
+                                type="button"
+                                onclick="addPin('8')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                8
+                            </button>
+                            <button
+                                type="button"
+                                onclick="addPin('9')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                9
+                            </button>
+                            <button
+                                type="button"
+                                onclick="resetPin()"
+                                class="h-12 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200 text-zinc-500 font-medium text-xs active:scale-95 transition"
+                            >
+                                Borrar
+                            </button>
+                            <button
+                                type="button"
+                                onclick="addPin('0')"
+                                class="h-12 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/90 shadow-2xs text-zinc-900 font-display font-bold text-base active:scale-95 transition"
+                            >
+                                0
+                            </button>
+                            <button
+                                type="button"
+                                onclick="popPin()"
+                                class="h-12 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200 text-zinc-600 flex items-center justify-center active:scale-95 transition"
+                                aria-label="Retroceder"
+                            >
+                                <i data-lucide="delete" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANTALLA DE BIENVENIDA SIMULADA -->
+                <div
+                    id="logged-in-card"
+                    class="hidden bg-white border border-zinc-200 rounded-2xl p-6 shadow-sm space-y-5"
+                >
+                    <div class="flex items-center gap-3.5">
+                        <div
+                            class="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0"
+                        >
+                            <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <span
+                                id="role-pill"
+                                class="text-[11px] font-semibold uppercase tracking-wider text-amber-600"
+                                >Sesión Activa</span
+                            >
+                            <h2 class="font-display text-lg font-bold text-zinc-900">Bienvenido al sistema</h2>
+                        </div>
+                    </div>
+
+                    <p
+                        id="welcome-detail"
+                        class="text-xs text-zinc-600 leading-relaxed bg-zinc-50 p-3 rounded-xl border border-zinc-200/70"
+                    >
+                        Has ingresado correctamente al panel central.
+                    </p>
+
+                    <button
+                        type="button"
+                        onclick="logoutDemo()"
+                        class="w-full py-2.5 px-4 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        <span>Cerrar sesión de prueba</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Footer Izquierdo -->
+            <div class="flex items-center justify-between text-xs text-zinc-400">
+                <span>© 2026 Restaurante</span>
+                <button
+                    type="button"
+                    onclick="triggerToast('Conexión cifrada TLS 1.3 activa')"
+                    class="hover:text-zinc-700 transition flex items-center gap-1"
+                >
+                    <i data-lucide="lock" class="w-3 h-3"></i>
+                    <span>Acceso seguro</span>
+                </button>
+            </div>
         </div>
 
-        <!-- Tarjeta 2: Estado de Cocina KDS (5 cols) -->
-        <div class="sm:col-span-5 p-5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex flex-col justify-between space-y-4 hover:border-white/20 transition">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-zinc-400">Cocina (KDS)</span>
-            <div class="w-8 h-8 rounded-lg bg-orange-500/15 text-orange-400 flex items-center justify-center">
-              <i data-lucide="flame" class="w-4 h-4"></i>
+        <!-- PANEL DERECHO (55%): Showcase Bento Dark & Warmth -->
+        <div
+            class="w-full lg:w-[55%] bg-[#0C0E12] text-white relative overflow-hidden flex flex-col justify-between p-8 sm:p-12 xl:p-16"
+        >
+            <!-- Textura de puntos + Luces ambientales cálidas -->
+            <div class="absolute inset-0 dot-pattern pointer-events-none"></div>
+            <div
+                class="absolute top-[-10%] right-[-5%] w-[440px] h-[440px] bg-amber-500/15 rounded-full blur-[110px] pointer-events-none"
+            ></div>
+            <div
+                class="absolute bottom-[-10%] left-[5%] w-[380px] h-[380px] bg-orange-600/10 rounded-full blur-[100px] pointer-events-none"
+            ></div>
+
+            <!-- Top Bar: Selector Interactivo de Sucursal en Vivo -->
+            <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
+                <div
+                    class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.05] border border-white/10 text-xs text-zinc-300"
+                >
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span>Vista consolidada en tiempo real</span>
+                </div>
+
+                <!-- Selector de Locales -->
+                <div
+                    class="inline-flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/10 backdrop-blur-md"
+                >
+                    <button
+                        type="button"
+                        onclick="selectBranch('all')"
+                        id="branch-all"
+                        class="branch-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500 text-zinc-950 transition"
+                    >
+                        Cadena (3)
+                    </button>
+                    <button
+                        type="button"
+                        onclick="selectBranch('miraflores')"
+                        id="branch-miraflores"
+                        class="branch-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white transition"
+                    >
+                        Miraflores
+                    </button>
+                    <button
+                        type="button"
+                        onclick="selectBranch('sanisidro')"
+                        id="branch-sanisidro"
+                        class="branch-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white transition"
+                    >
+                        San Isidro
+                    </button>
+                </div>
             </div>
-          </div>
 
-          <div>
-            <div id="metric-kds-time" class="font-display text-2xl font-bold text-white">09m 40s</div>
-            <p class="text-xs text-zinc-400 mt-0.5">Tiempo promedio despacho</p>
-          </div>
+            <!-- Contenido Principal: Copy + Bento Grid -->
+            <div class="relative z-10 my-auto py-10 space-y-8 max-w-2xl mx-auto w-full">
+                <div class="space-y-3">
+                    <h2
+                        class="font-display text-3xl sm:text-4xl xl:text-[42px] font-extrabold tracking-tight leading-[1.12] text-white"
+                    >
+                        Toda tu cadena,<br />
+                        <span
+                            class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-300 to-amber-500"
+                        >
+                            en un solo lugar.
+                        </span>
+                    </h2>
+                    <p class="text-zinc-400 text-sm sm:text-base max-w-lg leading-relaxed">
+                        Sucursales, pedidos, cocina, caja e inventario con información consolidada para la
+                        administración.
+                    </p>
+                </div>
 
-          <div class="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
-            <div id="metric-kds-bar" class="bg-gradient-to-r from-amber-400 to-orange-500 h-full rounded-full transition-all duration-500" style="width: 78%"></div>
-          </div>
+                <!-- BENTO GRID INTERACTIVO -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                    <!-- Tarjeta 1: Ventas del día + Sparkline (7 cols) -->
+                    <div
+                        class="sm:col-span-7 p-5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex flex-col justify-between space-y-4 hover:border-white/20 transition"
+                    >
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <span class="text-xs text-zinc-400 block">Ventas del turno</span>
+                                <span
+                                    id="metric-revenue"
+                                    class="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight mt-0.5 block"
+                                    >S/ 24,890.00</span
+                                >
+                            </div>
+                            <span
+                                id="metric-growth"
+                                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-semibold"
+                            >
+                                <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+                                +18.4%
+                            </span>
+                        </div>
+
+                        <!-- Gráfico Sparkline SVG -->
+                        <div class="pt-1">
+                            <svg viewBox="0 0 260 54" class="w-full h-12 overflow-visible">
+                                <defs>
+                                    <linearGradient id="amberGrad" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.35" />
+                                        <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+                                    </linearGradient>
+                                </defs>
+                                <path
+                                    d="M0,45 Q35,38 65,32 T130,22 T195,14 T260,4 L260,54 L0,54 Z"
+                                    fill="url(#amberGrad)"
+                                />
+                                <path
+                                    id="spark-line"
+                                    d="M0,45 Q35,38 65,32 T130,22 T195,14 T260,4"
+                                    fill="none"
+                                    stroke="#fbbf24"
+                                    stroke-width="2.5"
+                                    stroke-linecap="round"
+                                    class="sparkline-path"
+                                />
+                                <circle cx="260" cy="4" r="4" fill="#fbbf24" />
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Tarjeta 2: Estado de Cocina KDS (5 cols) -->
+                    <div
+                        class="sm:col-span-5 p-5 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex flex-col justify-between space-y-4 hover:border-white/20 transition"
+                    >
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-zinc-400">Cocina (KDS)</span>
+                            <div
+                                class="w-8 h-8 rounded-lg bg-orange-500/15 text-orange-400 flex items-center justify-center"
+                            >
+                                <i data-lucide="flame" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div id="metric-kds-time" class="font-display text-2xl font-bold text-white">09m 40s</div>
+                            <p class="text-xs text-zinc-400 mt-0.5">Tiempo promedio despacho</p>
+                        </div>
+
+                        <div class="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
+                            <div
+                                id="metric-kds-bar"
+                                class="bg-gradient-to-r from-amber-400 to-orange-500 h-full rounded-full transition-all duration-500"
+                                style="width: 78%"
+                            ></div>
+                        </div>
+                    </div>
+
+                    <!-- Tarjeta 3: Ocupación de Salón (6 cols) -->
+                    <div
+                        class="sm:col-span-6 p-4 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex items-center justify-between hover:border-white/20 transition"
+                    >
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0"
+                            >
+                                <i data-lucide="armchair" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="text-xs text-zinc-400">Ocupación de salón</div>
+                                <div id="metric-tables" class="font-display text-sm font-bold text-white">
+                                    42 / 54 mesas activas
+                                </div>
+                            </div>
+                        </div>
+                        <span
+                            id="metric-tables-pct"
+                            class="text-xs font-semibold text-amber-300 bg-amber-500/10 px-2.5 py-1 rounded-lg"
+                            >78%</span
+                        >
+                    </div>
+
+                    <!-- Tarjeta 4: Inventario & Caja (6 cols) -->
+                    <div
+                        class="sm:col-span-6 p-4 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex items-center justify-between hover:border-white/20 transition"
+                    >
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0"
+                            >
+                                <i data-lucide="package-check" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="text-xs text-zinc-400">Inventario crítico</div>
+                                <div id="metric-stock" class="font-display text-sm font-bold text-white">
+                                    98.4% abastecido
+                                </div>
+                            </div>
+                        </div>
+                        <span class="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg"
+                            >Óptimo</span
+                        >
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer Derecho -->
+            <div
+                class="relative z-10 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500 pt-4 border-t border-white/10"
+            >
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>Facturación electrónica SUNAT & POS operativos</span>
+                </div>
+                <span>Lima, Perú</span>
+            </div>
         </div>
 
-        <!-- Tarjeta 3: Ocupación de Salón (6 cols) -->
-        <div class="sm:col-span-6 p-4 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex items-center justify-between hover:border-white/20 transition">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
-              <i data-lucide="armchair" class="w-5 h-5"></i>
+        <!-- Toast Flotante -->
+        <div
+            id="toast-box"
+            class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 transform translate-y-16 opacity-0 transition-all duration-300 pointer-events-none"
+        >
+            <div
+                class="bg-zinc-900 text-white border border-zinc-700 text-xs font-medium px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2"
+            >
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span id="toast-msg">Notificación</span>
             </div>
-            <div>
-              <div class="text-xs text-zinc-400">Ocupación de salón</div>
-              <div id="metric-tables" class="font-display text-sm font-bold text-white">42 / 54 mesas activas</div>
-            </div>
-          </div>
-          <span id="metric-tables-pct" class="text-xs font-semibold text-amber-300 bg-amber-500/10 px-2.5 py-1 rounded-lg">78%</span>
         </div>
 
-        <!-- Tarjeta 4: Inventario & Caja (6 cols) -->
-        <div class="sm:col-span-6 p-4 rounded-2xl bg-white/[0.04] border border-white/10 backdrop-blur-md flex items-center justify-between hover:border-white/20 transition">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
-              <i data-lucide="package-check" class="w-5 h-5"></i>
-            </div>
-            <div>
-              <div class="text-xs text-zinc-400">Inventario crítico</div>
-              <div id="metric-stock" class="font-display text-sm font-bold text-white">98.4% abastecido</div>
-            </div>
-          </div>
-          <span class="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg">Óptimo</span>
-        </div>
+        <script>
+            lucide.createIcons();
 
-      </div>
-    </div>
+            let mode = 'admin';
+            let pinValue = '';
 
-    <!-- Footer Derecho -->
-    <div class="relative z-10 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500 pt-4 border-t border-white/10">
-      <div class="flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-        <span>Facturación electrónica SUNAT & POS operativos</span>
-      </div>
-      <span>Lima, Perú</span>
-    </div>
-  </div>
+            // Datos dinámicos por sucursal para el Bento Grid
+            const branchData = {
+                all: {
+                    revenue: 'S/ 24,890.00',
+                    growth: '+18.4%',
+                    kdsTime: '09m 40s',
+                    kdsBar: '78%',
+                    tables: '42 / 54 mesas activas',
+                    tablesPct: '78%',
+                    stock: '98.4% abastecido',
+                },
+                miraflores: {
+                    revenue: 'S/ 11,320.00',
+                    growth: '+22.1%',
+                    kdsTime: '08m 15s',
+                    kdsBar: '85%',
+                    tables: '19 / 22 mesas activas',
+                    tablesPct: '86%',
+                    stock: '99.1% abastecido',
+                },
+                sanisidro: {
+                    revenue: 'S/ 8,940.00',
+                    growth: '+14.7%',
+                    kdsTime: '10m 20s',
+                    kdsBar: '70%',
+                    tables: '14 / 18 mesas activas',
+                    tablesPct: '77%',
+                    stock: '97.8% abastecido',
+                },
+            };
 
-  <!-- Toast Flotante -->
-  <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 transform translate-y-16 opacity-0 transition-all duration-300 pointer-events-none">
-    <div class="bg-zinc-900 text-white border border-zinc-700 text-xs font-medium px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2">
-      <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
-      <span id="toast-msg">Notificación</span>
-    </div>
-  </div>
+            function selectBranch(key) {
+                document.querySelectorAll('.branch-btn').forEach((btn) => {
+                    btn.className =
+                        'branch-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white transition';
+                });
+                const activeBtn = document.getElementById('branch-' + key);
+                activeBtn.className =
+                    'branch-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500 text-zinc-950 transition';
 
-  <script>
-    lucide.createIcons();
+                const data = branchData[key];
+                document.getElementById('metric-revenue').textContent = data.revenue;
+                document.getElementById('metric-growth').innerHTML =
+                    `<i data-lucide="trending-up" class="w-3.5 h-3.5"></i> ${data.growth}`;
+                document.getElementById('metric-kds-time').textContent = data.kdsTime;
+                document.getElementById('metric-kds-bar').style.width = data.kdsBar;
+                document.getElementById('metric-tables').textContent = data.tables;
+                document.getElementById('metric-tables-pct').textContent = data.tablesPct;
+                document.getElementById('metric-stock').textContent = data.stock;
+                lucide.createIcons();
+            }
 
-    let mode = 'admin';
-    let pinValue = '';
+            function setAuthMode(newMode) {
+                mode = newMode;
+                const btnAdmin = document.getElementById('btn-mode-admin');
+                const btnPin = document.getElementById('btn-mode-pin');
+                const formAdmin = document.getElementById('form-admin');
+                const formPin = document.getElementById('form-pin');
 
-    // Datos dinámicos por sucursal para el Bento Grid
-    const branchData = {
-      all: {
-        revenue: 'S/ 24,890.00',
-        growth: '+18.4%',
-        kdsTime: '09m 40s',
-        kdsBar: '78%',
-        tables: '42 / 54 mesas activas',
-        tablesPct: '78%',
-        stock: '98.4% abastecido'
-      },
-      miraflores: {
-        revenue: 'S/ 11,320.00',
-        growth: '+22.1%',
-        kdsTime: '08m 15s',
-        kdsBar: '85%',
-        tables: '19 / 22 mesas activas',
-        tablesPct: '86%',
-        stock: '99.1% abastecido'
-      },
-      sanisidro: {
-        revenue: 'S/ 8,940.00',
-        growth: '+14.7%',
-        kdsTime: '10m 20s',
-        kdsBar: '70%',
-        tables: '14 / 18 mesas activas',
-        tablesPct: '77%',
-        stock: '97.8% abastecido'
-      }
-    };
+                if (newMode === 'admin') {
+                    btnAdmin.className =
+                        'py-2 px-3 rounded-lg text-xs font-semibold transition-all bg-white text-zinc-900 shadow-sm flex items-center justify-center gap-1.5';
+                    btnPin.className =
+                        'py-2 px-3 rounded-lg text-xs font-medium transition-all text-zinc-600 hover:text-zinc-900 flex items-center justify-center gap-1.5';
+                    formAdmin.classList.remove('hidden');
+                    formPin.classList.add('hidden');
+                } else {
+                    btnPin.className =
+                        'py-2 px-3 rounded-lg text-xs font-semibold transition-all bg-white text-zinc-900 shadow-sm flex items-center justify-center gap-1.5';
+                    btnAdmin.className =
+                        'py-2 px-3 rounded-lg text-xs font-medium transition-all text-zinc-600 hover:text-zinc-900 flex items-center justify-center gap-1.5';
+                    formPin.classList.remove('hidden');
+                    formAdmin.classList.add('hidden');
+                    resetPin();
+                }
+            }
 
-    function selectBranch(key) {
-      document.querySelectorAll('.branch-btn').forEach(btn => {
-        btn.className = 'branch-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-white transition';
-      });
-      const activeBtn = document.getElementById('branch-' + key);
-      activeBtn.className = 'branch-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500 text-zinc-950 transition';
+            function autofillAdmin() {
+                document.getElementById('input-email').value = 'gerencia@restaurante.pe';
+                document.getElementById('input-password').value = 'Cadena2026*';
+                document.getElementById('error-banner').classList.add('hidden');
+            }
 
-      const data = branchData[key];
-      document.getElementById('metric-revenue').textContent = data.revenue;
-      document.getElementById('metric-growth').innerHTML = `<i data-lucide="trending-up" class="w-3.5 h-3.5"></i> ${data.growth}`;
-      document.getElementById('metric-kds-time').textContent = data.kdsTime;
-      document.getElementById('metric-kds-bar').style.width = data.kdsBar;
-      document.getElementById('metric-tables').textContent = data.tables;
-      document.getElementById('metric-tables-pct').textContent = data.tablesPct;
-      document.getElementById('metric-stock').textContent = data.stock;
-      lucide.createIcons();
-    }
+            function togglePassVisibility() {
+                const inp = document.getElementById('input-password');
+                const eye = document.getElementById('pass-eye');
+                if (inp.type === 'password') {
+                    inp.type = 'text';
+                    eye.setAttribute('data-lucide', 'eye-off');
+                } else {
+                    inp.type = 'password';
+                    eye.setAttribute('data-lucide', 'eye');
+                }
+                lucide.createIcons();
+            }
 
-    function setAuthMode(newMode) {
-      mode = newMode;
-      const btnAdmin = document.getElementById('btn-mode-admin');
-      const btnPin = document.getElementById('btn-mode-pin');
-      const formAdmin = document.getElementById('form-admin');
-      const formPin = document.getElementById('form-pin');
+            function submitAdmin(e) {
+                e.preventDefault();
+                const email = document.getElementById('input-email').value.trim();
+                const pass = document.getElementById('input-password').value.trim();
+                const banner = document.getElementById('error-banner');
+                const msg = document.getElementById('error-message');
+                const btn = document.getElementById('btn-submit-admin');
 
-      if (newMode === 'admin') {
-        btnAdmin.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition-all bg-white text-zinc-900 shadow-sm flex items-center justify-center gap-1.5';
-        btnPin.className = 'py-2 px-3 rounded-lg text-xs font-medium transition-all text-zinc-600 hover:text-zinc-900 flex items-center justify-center gap-1.5';
-        formAdmin.classList.remove('hidden');
-        formPin.classList.add('hidden');
-      } else {
-        btnPin.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition-all bg-white text-zinc-900 shadow-sm flex items-center justify-center gap-1.5';
-        btnAdmin.className = 'py-2 px-3 rounded-lg text-xs font-medium transition-all text-zinc-600 hover:text-zinc-900 flex items-center justify-center gap-1.5';
-        formPin.classList.remove('hidden');
-        formAdmin.classList.add('hidden');
-        resetPin();
-      }
-    }
+                if (!email || !email.includes('@')) {
+                    msg.textContent = 'Ingresa un correo electrónico válido.';
+                    banner.classList.remove('hidden');
+                    banner.classList.add('animate-shake');
+                    setTimeout(() => banner.classList.remove('animate-shake'), 350);
+                    return;
+                }
+                if (pass.length < 4) {
+                    msg.textContent = 'Ingresa tu contraseña (mínimo 4 caracteres).';
+                    banner.classList.remove('hidden');
+                    banner.classList.add('animate-shake');
+                    setTimeout(() => banner.classList.remove('animate-shake'), 350);
+                    return;
+                }
 
-    function autofillAdmin() {
-      document.getElementById('input-email').value = 'gerencia@restaurante.pe';
-      document.getElementById('input-password').value = 'Cadena2026*';
-      document.getElementById('error-banner').classList.add('hidden');
-    }
+                banner.classList.add('hidden');
+                btn.disabled = true;
+                btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>Autenticando...</span>`;
 
-    function togglePassVisibility() {
-      const inp = document.getElementById('input-password');
-      const eye = document.getElementById('pass-eye');
-      if (inp.type === 'password') {
-        inp.type = 'text';
-        eye.setAttribute('data-lucide', 'eye-off');
-      } else {
-        inp.type = 'password';
-        eye.setAttribute('data-lucide', 'eye');
-      }
-      lucide.createIcons();
-    }
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = `<span>Ingresar</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+                    lucide.createIcons();
+                    completeLogin(
+                        'Administración Central',
+                        `Sesión iniciada como <strong>${email}</strong> con acceso global a las 3 sucursales.`,
+                    );
+                }, 800);
+            }
 
-    function submitAdmin(e) {
-      e.preventDefault();
-      const email = document.getElementById('input-email').value.trim();
-      const pass = document.getElementById('input-password').value.trim();
-      const banner = document.getElementById('error-banner');
-      const msg = document.getElementById('error-message');
-      const btn = document.getElementById('btn-submit-admin');
+            // Funciones PIN
+            function addPin(num) {
+                if (pinValue.length >= 4) return;
+                pinValue += num;
+                renderPinBoxes();
+                if (pinValue.length === 4) {
+                    setTimeout(() => {
+                        completeLogin(
+                            'Terminal POS • Caja #02',
+                            'Operador verificado: <strong>Lucía Paredes</strong> (Turno Tarde — Sede Miraflores).',
+                        );
+                    }, 200);
+                }
+            }
 
-      if (!email || !email.includes('@')) {
-        msg.textContent = 'Ingresa un correo electrónico válido.';
-        banner.classList.remove('hidden');
-        banner.classList.add('animate-shake');
-        setTimeout(() => banner.classList.remove('animate-shake'), 350);
-        return;
-      }
-      if (pass.length < 4) {
-        msg.textContent = 'Ingresa tu contraseña (mínimo 4 caracteres).';
-        banner.classList.remove('hidden');
-        banner.classList.add('animate-shake');
-        setTimeout(() => banner.classList.remove('animate-shake'), 350);
-        return;
-      }
+            function popPin() {
+                pinValue = pinValue.slice(0, -1);
+                renderPinBoxes();
+            }
 
-      banner.classList.add('hidden');
-      btn.disabled = true;
-      btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>Autenticando...</span>`;
+            function resetPin() {
+                pinValue = '';
+                renderPinBoxes();
+            }
 
-      setTimeout(() => {
-        btn.disabled = false;
-        btn.innerHTML = `<span>Ingresar</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
-        lucide.createIcons();
-        completeLogin('Administración Central', `Sesión iniciada como <strong>${email}</strong> con acceso global a las 3 sucursales.`);
-      }, 800);
-    }
+            function renderPinBoxes() {
+                const boxes = document.querySelectorAll('.pin-box');
+                boxes.forEach((box, i) => {
+                    if (i < pinValue.length) {
+                        box.textContent = '•';
+                        box.classList.add('border-zinc-900', 'bg-zinc-900', 'text-white');
+                        box.classList.remove('bg-white', 'border-zinc-300', 'text-zinc-900');
+                    } else {
+                        box.textContent = '';
+                        box.classList.remove('border-zinc-900', 'bg-zinc-900', 'text-white');
+                        box.classList.add('bg-white', 'border-zinc-300', 'text-zinc-900');
+                    }
+                });
+            }
 
-    // Funciones PIN
-    function addPin(num) {
-      if (pinValue.length >= 4) return;
-      pinValue += num;
-      renderPinBoxes();
-      if (pinValue.length === 4) {
-        setTimeout(() => {
-          completeLogin('Terminal POS • Caja #02', 'Operador verificado: <strong>Lucía Paredes</strong> (Turno Tarde — Sede Miraflores).');
-        }, 200);
-      }
-    }
+            function completeLogin(badgeText, detailHtml) {
+                document.getElementById('auth-wrapper').classList.add('hidden');
+                document.getElementById('role-pill').textContent = badgeText;
+                document.getElementById('welcome-detail').innerHTML = detailHtml;
+                document.getElementById('logged-in-card').classList.remove('hidden');
+                lucide.createIcons();
+            }
 
-    function popPin() {
-      pinValue = pinValue.slice(0, -1);
-      renderPinBoxes();
-    }
+            function logoutDemo() {
+                document.getElementById('logged-in-card').classList.add('hidden');
+                document.getElementById('auth-wrapper').classList.remove('hidden');
+                resetPin();
+            }
 
-    function resetPin() {
-      pinValue = '';
-      renderPinBoxes();
-    }
+            let toastTimer;
+            function triggerToast(text) {
+                const box = document.getElementById('toast-box');
+                document.getElementById('toast-msg').textContent = text;
+                box.classList.remove('translate-y-16', 'opacity-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    box.classList.add('translate-y-16', 'opacity-0');
+                }, 3000);
+            }
 
-    function renderPinBoxes() {
-      const boxes = document.querySelectorAll('.pin-box');
-      boxes.forEach((box, i) => {
-        if (i < pinValue.length) {
-          box.textContent = '•';
-          box.classList.add('border-zinc-900', 'bg-zinc-900', 'text-white');
-          box.classList.remove('bg-white', 'border-zinc-300', 'text-zinc-900');
-        } else {
-          box.textContent = '';
-          box.classList.remove('border-zinc-900', 'bg-zinc-900', 'text-white');
-          box.classList.add('bg-white', 'border-zinc-300', 'text-zinc-900');
-        }
-      });
-    }
-
-    function completeLogin(badgeText, detailHtml) {
-      document.getElementById('auth-wrapper').classList.add('hidden');
-      document.getElementById('role-pill').textContent = badgeText;
-      document.getElementById('welcome-detail').innerHTML = detailHtml;
-      document.getElementById('logged-in-card').classList.remove('hidden');
-      lucide.createIcons();
-    }
-
-    function logoutDemo() {
-      document.getElementById('logged-in-card').classList.add('hidden');
-      document.getElementById('auth-wrapper').classList.remove('hidden');
-      resetPin();
-    }
-
-    let toastTimer;
-    function triggerToast(text) {
-      const box = document.getElementById('toast-box');
-      document.getElementById('toast-msg').textContent = text;
-      box.classList.remove('translate-y-16', 'opacity-0');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        box.classList.add('translate-y-16', 'opacity-0');
-      }, 3000);
-    }
-
-    document.addEventListener('keydown', (e) => {
-      if (mode !== 'pin' || !document.getElementById('logged-in-card').classList.contains('hidden')) return;
-      if (e.key >= '0' && e.key <= '9') addPin(e.key);
-      if (e.key === 'Backspace') popPin();
-      if (e.key === 'Escape') resetPin();
-    });
-  </script>
-</body>
+            document.addEventListener('keydown', (e) => {
+                if (mode !== 'pin' || !document.getElementById('logged-in-card').classList.contains('hidden')) return;
+                if (e.key >= '0' && e.key <= '9') addPin(e.key);
+                if (e.key === 'Backspace') popPin();
+                if (e.key === 'Escape') resetPin();
+            });
+        </script>
+    </body>
 </html>

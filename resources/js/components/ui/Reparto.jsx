@@ -49,7 +49,9 @@ export default function Reparto({ titulo, partes, formato = String, cargando = f
                             <span className="min-w-0 flex-1 truncate text-warm-500" title={p.nombre}>
                                 {p.nombre}
                             </span>
-                            <span className="shrink-0 font-semibold tabular-nums text-warm-900">{formato(p.valor)}</span>
+                            <span className="shrink-0 font-semibold tabular-nums text-warm-900">
+                                {formato(p.valor)}
+                            </span>
                             <span className="w-9 shrink-0 text-right tabular-nums text-warm-500">
                                 {porcentaje(p.valor)}%
                             </span>

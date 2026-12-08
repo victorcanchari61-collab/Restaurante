@@ -34,7 +34,10 @@ export default function Paginacion({ pagina, total, onIr }) {
 
             {numerosDePagina(pagina, total).map((n, i) =>
                 n === '...' ? (
-                    <span key={`puntos-${i}`} className="inline-flex h-8 min-w-6 items-end justify-center pb-1.5 text-slate-400">
+                    <span
+                        key={`puntos-${i}`}
+                        className="inline-flex h-8 min-w-6 items-end justify-center pb-1.5 text-slate-400"
+                    >
                         …
                     </span>
                 ) : (

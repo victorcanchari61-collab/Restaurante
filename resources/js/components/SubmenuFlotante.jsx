@@ -101,13 +101,7 @@ export default function SubmenuFlotante({
                 style={{ top: pos.top, bottom: pos.bottom, left: pos.left }}
                 className={cn(
                     'fixed z-50 max-h-[70vh] w-56 overflow-y-auto rounded-[20px] border border-slate-200 bg-white p-1.5 shadow-[0_18px_45px_-18px_rgb(15_23_42/0.25)] transition-all duration-150',
-                    arriba
-                        ? 'origin-bottom'
-                        : costado
-                          ? siderDerecha
-                              ? 'origin-right'
-                              : 'origin-left'
-                          : 'origin-top',
+                    arriba ? 'origin-bottom' : costado ? (siderDerecha ? 'origin-right' : 'origin-left') : 'origin-top',
                     visible
                         ? 'translate-x-0 translate-y-0 scale-100 opacity-100'
                         : arriba
@@ -135,7 +129,8 @@ export default function SubmenuFlotante({
                             onClick={() => onSelect(item.to)}
                             onMouseEnter={(e) => {
                                 const lista = ref.current?.getBoundingClientRect();
-                                if (lista) accesos.entrar(item, group.sys, e.currentTarget.getBoundingClientRect(), lista);
+                                if (lista)
+                                    accesos.entrar(item, group.sys, e.currentTarget.getBoundingClientRect(), lista);
                             }}
                             className={cn(
                                 // Todas llevan el borde (transparente) para que el texto no salte
@@ -155,7 +150,10 @@ export default function SubmenuFlotante({
                                 <ChevronRight
                                     size={14}
                                     aria-hidden="true"
-                                    className={cn('shrink-0 transition-opacity', mostrando ? 'opacity-100' : 'opacity-40')}
+                                    className={cn(
+                                        'shrink-0 transition-opacity',
+                                        mostrando ? 'opacity-100' : 'opacity-40',
+                                    )}
                                 />
                             )}
                         </button>

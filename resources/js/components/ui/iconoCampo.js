@@ -36,11 +36,7 @@ import {
 } from 'lucide-react';
 
 /** Minúsculas y sin tildes. */
-const normalizar = (texto) =>
-    texto
-        .normalize('NFD')
-        .replace(/\p{M}/gu, '')
-        .toLowerCase();
+const normalizar = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /**
  * Qué icono lleva un campo según lo que dice su etiqueta. Manda la primera regla
