@@ -17,21 +17,6 @@ var All = []laravel.Seeder{
 	{Name: "facturacion", Run: facturacion},
 }
 
-var permissions = []string{
-	"user.list", "user.create", "user.edit", "user.delete",
-	"role.list", "role.create", "role.edit", "role.delete",
-	"permission.list", "permission.create", "permission.edit", "permission.delete",
-	"sucursal.list", "sucursal.create", "sucursal.edit", "sucursal.delete",
-	"area.create", "area.edit", "area.delete",
-	"mesa.list", "mesa.create", "mesa.edit", "mesa.delete", "mesa.estado",
-	"estacion.list", "estacion.create", "estacion.edit", "estacion.delete",
-	"categoria.create", "categoria.edit", "categoria.delete",
-	"producto.list", "producto.create", "producto.edit", "producto.delete",
-	"pedido.list", "pedido.create", "pedido.cuenta", "pedido.cobrar",
-	"caja.list", "caja.abrir", "caja.cerrar", "caja.movimiento",
-	"comprobante.list", "comprobante.enviar", "comprobante.nota", "facturacion.config",
-}
-
 // Permisos de partida de cada rol operativo; el Admin recibe todos.
 var permisosPorRol = map[string][]string{
 	models.RoleMesero: {"mesa.list", "mesa.estado", "producto.list", "pedido.list", "pedido.create", "pedido.cuenta"},
@@ -40,14 +25,6 @@ var permisosPorRol = map[string][]string{
 		"caja.list", "caja.abrir", "caja.cerrar", "caja.movimiento",
 		"comprobante.list", "comprobante.enviar",
 	},
-}
-
-var roles = []string{
-	models.RoleSuperAdmin,
-	models.RoleAdmin,
-	models.RoleCajero,
-	models.RoleCocinero,
-	models.RoleMesero,
 }
 
 func database(ctx context.Context) error {
@@ -62,7 +39,10 @@ func database(ctx context.Context) error {
 	return cajeroDemo(ctx)
 }
 
+// Los permisos salen del catálogo; los que ya no están en él se borran. Los permisos de partida
+// de cada rol se ponen solo al crearlo, para no pisar lo que se configuró en Accesos.
 func rolesAndPermissions(ctx context.Context) error {
+	permissions := models.Permisos()
 	ids := make([]int64, 0, len(permissions))
 	for _, name := range permissions {
 		permission, _, err := model.FirstOrCreate[models.Permission](ctx, db.Values{"name": name}, nil)
@@ -72,8 +52,12 @@ func rolesAndPermissions(ctx context.Context) error {
 		ids = append(ids, permission.ID)
 	}
 
-	for _, name := range roles {
-		role, _, err := model.FirstOrCreate[models.Role](ctx, db.Values{"name": name}, nil)
+	if _, err := model.Query[models.Permission]().WhereNotIn("name", permissions).Delete(ctx); err != nil {
+		return err
+	}
+
+	for _, name := range models.RolesDelSistema {
+		role, creado, err := model.FirstOrCreate[models.Role](ctx, db.Values{"name": name}, nil)
 		if err != nil {
 			return err
 		}
@@ -84,7 +68,7 @@ func rolesAndPermissions(ctx context.Context) error {
 			}
 		}
 
-		if nombres, ok := permisosPorRol[name]; ok {
+		if nombres, ok := permisosPorRol[name]; ok && creado {
 			delRol, err := model.Query[models.Permission]().WhereIn("name", nombres).Pluck[int64](ctx, "id")
 			if err != nil {
 				return err

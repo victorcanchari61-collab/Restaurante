@@ -1,0 +1,69 @@
+package models
+
+import "slices"
+
+// Una pantalla del sistema y las acciones que admite. El permiso guardado es "clave.accion"
+// (por ejemplo "mesa.edit").
+type Pantalla struct {
+	Clave    string   `json:"clave"`
+	Nombre   string   `json:"nombre"`
+	Modulo   string   `json:"modulo"`
+	Acciones []string `json:"acciones"`
+}
+
+// Catálogo es la fuente de verdad de los permisos: el seeder crea estos y solo estos,
+// y la pantalla de Accesos dibuja su matriz con él. Cada pantalla declara solo las
+// acciones que tienen sentido en ella; las demás no existen, no es que estén prohibidas.
+// El módulo es el mismo grupo del menú.
+var Catalogo = []Pantalla{
+	{"pedido", "Salón (POS)", "Ventas", []string{"list", "create", "cuenta", "cobrar"}},
+	{"caja", "Caja", "Ventas", []string{"list", "abrir", "cerrar", "movimiento"}},
+	{"comprobante", "Comprobantes", "Ventas", []string{"list", "enviar", "nota"}},
+
+	{"producto", "Productos", "Carta", []string{"list", "create", "edit", "delete"}},
+	{"categoria", "Categorías", "Carta", []string{"create", "edit", "delete"}},
+	{"estacion", "Estaciones", "Carta", []string{"list", "create", "edit", "delete"}},
+
+	{"sucursal", "Sucursales", "Configuración", []string{"list", "create", "edit", "delete"}},
+	{"mesa", "Mesas", "Configuración", []string{"list", "create", "edit", "delete", "estado"}},
+	{"area", "Áreas", "Configuración", []string{"create", "edit", "delete"}},
+	{"facturacion", "Facturación", "Configuración", []string{"config"}},
+	{"user", "Usuarios", "Configuración", []string{"list", "create", "edit", "delete"}},
+	{"role", "Roles", "Configuración", []string{"list", "create", "edit", "delete"}},
+	{"acceso", "Accesos", "Configuración", []string{"list", "edit"}},
+}
+
+// Cómo se nombra cada acción en pantalla, en el orden en que se leen las columnas.
+var Acciones = []struct {
+	Clave  string `json:"clave"`
+	Nombre string `json:"nombre"`
+}{
+	{"list", "Ver"},
+	{"create", "Crear"},
+	{"edit", "Editar"},
+	{"delete", "Eliminar"},
+	{"estado", "Cambiar estado"},
+	{"cuenta", "Pre-cuenta"},
+	{"cobrar", "Cobrar"},
+	{"abrir", "Abrir"},
+	{"cerrar", "Cerrar"},
+	{"movimiento", "Movimientos"},
+	{"enviar", "Enviar a SUNAT"},
+	{"nota", "Notas"},
+	{"config", "Configurar"},
+}
+
+func Permisos() []string {
+	var nombres []string
+	for _, p := range Catalogo {
+		for _, a := range p.Acciones {
+			nombres = append(nombres, p.Clave+"."+a)
+		}
+	}
+
+	return nombres
+}
+
+func PermisoValido(nombre string) bool {
+	return slices.Contains(Permisos(), nombre)
+}

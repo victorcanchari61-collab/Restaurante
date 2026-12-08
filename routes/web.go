@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/accesos"
 	"app/handlers/areas"
 	"app/handlers/cajacierres"
 	"app/handlers/cajamovimientos"
@@ -33,10 +34,12 @@ import (
 	"app/handlers/pinsessions"
 	"app/handlers/pos"
 	"app/handlers/productos"
+	"app/handlers/roles"
 	"app/handlers/series"
 	"app/handlers/sessions"
 	"app/handlers/sucursalactiva"
 	"app/handlers/sucursales"
+	"app/handlers/usuarios"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -58,6 +61,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales", sucursales.Store).Name("sucursales.store")
 		route.Put("/sucursales/{sucursal}", sucursales.Update).Name("sucursales.update")
 		route.Delete("/sucursales/{sucursal}", sucursales.Destroy).Name("sucursales.destroy")
+
+		route.Get("/usuarios", usuarios.Index).Name("usuarios.index")
+		route.Post("/usuarios", usuarios.Store).Name("usuarios.store")
+		route.Put("/usuarios/{usuario}", usuarios.Update).Name("usuarios.update")
+		route.Delete("/usuarios/{usuario}", usuarios.Destroy).Name("usuarios.destroy")
+
+		route.Get("/roles", roles.Index).Name("roles.index")
+		route.Post("/roles", roles.Store).Name("roles.store")
+		route.Put("/roles/{role}", roles.Update).Name("roles.update")
+		route.Delete("/roles/{role}", roles.Destroy).Name("roles.destroy")
+
+		route.Get("/accesos", accesos.Index).Name("accesos.index")
+		route.Put("/accesos/{role}", accesos.Update).Name("accesos.update")
 
 		route.Get("/mesas", mesas.Index).Name("mesas")
 		route.Get("/sucursales/{sucursal}/mesas", areas.Index).Name("mesas.index")

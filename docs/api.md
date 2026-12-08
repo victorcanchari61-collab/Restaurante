@@ -51,6 +51,36 @@ Tras 5 intentos fallidos por minuto, el login responde `422` con
 Campos: `nombre` (obligatorio), `direccion` (obligatorio), `telefono`, `horarios`,
 `impuesto` (obligatorio, de 0 a 100, enviado como texto, por ejemplo `"18.00"`) y `activo` (booleano).
 
+## Usuarios, roles y accesos
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/usuarios` | `user.list` | `200` `{ "data": [ ...usuario con "roles" y "sucursal" ] }` |
+| POST | `/usuarios` | `user.create` | `201` `{ "data": { ... } }` |
+| PUT | `/usuarios/{id}` | `user.edit` | `200` `{ "data": { ... } }` |
+| DELETE | `/usuarios/{id}` | `user.delete` | `204`; `422` si es uno mismo o ya registró pedidos, cobros o cajas (desactívalo) |
+| GET | `/roles` | `role.list` | `200`, cada rol con `permissions` y `users_count` |
+| POST | `/roles` | `role.create` | `201` |
+| PUT | `/roles/{id}` | `role.edit` | `200` |
+| DELETE | `/roles/{id}` | `role.delete` | `204`; `422` si es del sistema o tiene usuarios |
+| GET | `/accesos` | `acceso.list` | `200` `{ "data": roles, "catalogo": [...], "acciones": [...] }` |
+| PUT | `/accesos/{rolId}` | `acceso.edit` | `200`, el rol con sus `permissions` |
+
+Usuario: `name`, `email` (únicos), `username` (opcional, único), `password` (obligatoria al crear,
+6 a 72 caracteres; al editar, omitirla la conserva), `pin` (opcional, 4 dígitos, único; omitirlo lo
+conserva), `quitar_pin` (booleano), `sucursal_id` (`null` = toda la cadena), `activo` y `roles`
+(lista de ids, al menos uno). La respuesta trae `tiene_pin`, nunca el PIN ni la contraseña.
+Solo un Super Admin asigna el rol Super Admin o modifica a otro Super Admin (`403`/`422`), y nadie
+se desactiva a sí mismo.
+
+Rol: `name` (único) y `descripcion`. Los roles del sistema (Super Admin, Admin, Cajero, Cocinero,
+Mesero) no se renombran ni se eliminan.
+
+Accesos: el cuerpo es `{ "permisos": ["mesa.list", "mesa.edit", ...] }` y reemplaza todos los
+permisos del rol. Cada permiso es `pantalla.accion` y debe existir en el `catalogo`, que lista
+cada pantalla (`clave`, `nombre`, `modulo`) con las `acciones` que admite. Nadie puede dar un
+permiso que él mismo no tiene (`422`). Super Admin tiene todos y no se configura.
+
 ## Áreas y mesas
 
 Cada sucursal se divide en **áreas** (pisos o zonas: Primer piso, Terraza, VIP…) y cada área tiene sus **mesas**.

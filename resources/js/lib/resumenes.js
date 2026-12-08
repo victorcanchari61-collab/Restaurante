@@ -14,6 +14,8 @@ import {
     Clock,
     CookingPot,
     FileText,
+    IdCard,
+    KeyRound,
     Tags,
     Users,
     UtensilsCrossed,
@@ -121,5 +123,26 @@ export const cifrasDe = {
             grupo('Rechazados', comprobantes, (c) => c.estado === 'rechazado', CircleX, 'rojo'),
         ],
         reparto: porGrupo('Por tipo', comprobantes, (c) => nombreTipo(c.tipo)),
+    }),
+
+    usuarios: (usuarios) => ({
+        tarjetas: [
+            ...catalogo('Usuarios', Users, usuarios),
+            grupo('Con PIN', usuarios, (u) => u.tiene_pin, KeyRound, 'ambar'),
+        ],
+        reparto: porGrupo('Usuarios por rol', usuarios, (u) => u.roles?.map((r) => r.name).join(', ')),
+    }),
+
+    roles: (roles) => ({
+        tarjetas: [
+            todas('Roles', roles.length, IdCard),
+            grupo('Con usuarios', roles, (r) => (r.users_count ?? 0) > 0, Users, 'verde'),
+            grupo('Sin permisos', roles, (r) => !r.permissions?.length && r.name !== 'Super Admin', CircleX, 'ambar'),
+        ],
+        reparto: porGrupo(
+            'Usuarios por rol',
+            roles.flatMap((r) => Array.from({ length: r.users_count ?? 0 }, () => r)),
+            (r) => r.name,
+        ),
     }),
 };

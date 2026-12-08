@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"time"
 
 	"go.laravel.com/auth"
@@ -28,6 +29,15 @@ type User struct {
 
 	Sucursal *Sucursal `json:"sucursal,omitzero" model:"belongs_to"`
 	Roles    []Role    `json:"roles,omitzero" model:"belongs_to_many"`
+}
+
+// MarshalJSON dice si tiene PIN para el acceso rápido, sin exponer el hash.
+func (u User) MarshalJSON() ([]byte, error) {
+	type user User
+	return json.Marshal(struct {
+		user
+		TienePin bool `json:"tiene_pin"`
+	}{user(u), u.PinHash != nil})
 }
 
 func CurrentUser(ctx context.Context) *User {

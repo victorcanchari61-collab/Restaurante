@@ -6,10 +6,13 @@ import {
     ConciergeBell,
     FileText,
     Flame,
+    IdCard,
+    KeyRound,
     LayoutDashboard,
     Receipt,
     ShoppingBag,
     SlidersHorizontal,
+    Users,
     Wallet,
 } from 'lucide-react';
 
@@ -77,6 +80,9 @@ export const navigation = [
                 coincide: /^\/mesas$|^\/sucursales\/\d+\/mesas$/,
             },
             { label: 'Facturación', icon: Receipt, to: '/facturacion', permiso: 'facturacion.config' },
+            { label: 'Usuarios', icon: Users, to: '/usuarios', permiso: 'user.list' },
+            { label: 'Roles', icon: IdCard, to: '/roles', permiso: 'role.list' },
+            { label: 'Accesos', icon: KeyRound, to: '/accesos', permiso: 'acceso.list' },
         ],
     },
 ];

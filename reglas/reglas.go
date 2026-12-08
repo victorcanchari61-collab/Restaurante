@@ -19,6 +19,10 @@ func MaxTexto(n int) rule.Check {
 	return rule.Max(n).Message("El campo :attribute no debe tener más de :max caracteres.")
 }
 
+func MinTexto(n int) rule.Check {
+	return rule.Min(n).Message("El campo :attribute debe tener al menos :min caracteres.")
+}
+
 func MinNumero(n int) rule.Check {
 	return rule.Min(n).Message("El campo :attribute debe ser al menos :min.")
 }
