@@ -181,9 +181,6 @@ export default function Login({ status }: { status: string | null }) {
                             <h1 className={cn(jakarta, 'text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl')}>
                                 Iniciar sesión
                             </h1>
-                            <p className="text-sm leading-relaxed text-zinc-500">
-                                Ingresa con tus credenciales para administrar tus sucursales, cocina y reportes.
-                            </p>
                         </div>
 
                         <div className="grid grid-cols-2 rounded-xl border border-zinc-200/80 bg-zinc-200/70 p-1">
