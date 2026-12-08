@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardList, Grip, Home, ReceiptText, Search, Warehouse, X } from 'lucide-react';
+import { Armchair, ChefHat, ConciergeBell, Grip, Home, Search, X } from 'lucide-react';
 import { coincideRuta, gruposPara } from '../config/navigation';
 import { useAuth } from '../lib/auth';
 import { IconoModulo } from './iconos';
@@ -8,9 +8,9 @@ import { cn } from './ui';
 /** Los accesos que siempre están a mano en el celular. */
 const FIJOS = [
     { to: '/dashboard', label: 'Inicio', icon: Home, sys: 'brand' },
-    { to: '/notas-venta', label: 'Ventas', icon: ReceiptText, sys: 'ventas' },
-    { to: '/pedidos', label: 'Pedidos', icon: ClipboardList, sys: 'ventas' },
-    { to: '/existencias', label: 'Stock', icon: Warehouse, sys: 'inventario' },
+    { to: '/pos', label: 'Salón', icon: ConciergeBell, sys: 'ventas', permiso: 'pedido.list' },
+    { to: '/productos', label: 'Carta', icon: ChefHat, sys: 'catalogo', permiso: 'producto.list' },
+    { to: '/mesas', label: 'Mesas', icon: Armchair, sys: 'gestion', permiso: 'mesa.list' },
 ];
 
 const normalizar = (texto) =>
@@ -31,12 +31,18 @@ export default function NavegacionMovil({ ruta, onIr }) {
     const entrada = useRef(null);
 
     const grupos = useMemo(() => gruposPara(user), [user]);
-    const enFijo = FIJOS.find((f) => coincideRuta(ruta, f.to));
+    const fijos = FIJOS.filter((f) => !f.permiso || user?.permisos?.includes(f.permiso));
+    const enFijo = fijos.find((f) => coincideRuta(ruta, f.to));
 
     const secciones = useMemo(() => {
         const q = normalizar(busqueda.trim());
         const todas = [
-            { id: 'inicio', label: 'General', sys: 'brand', items: [{ to: '/dashboard', label: 'Inicio', icon: Home }] },
+            {
+                id: 'inicio',
+                label: 'General',
+                sys: 'brand',
+                items: [{ to: '/dashboard', label: 'Inicio', icon: Home }],
+            },
             ...grupos,
         ];
         if (!q) return todas;
@@ -74,7 +80,7 @@ export default function NavegacionMovil({ ruta, onIr }) {
                 className="fixed inset-x-0 bottom-0 z-40 border-t border-edge bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(15_23_42/0.35)] backdrop-blur lg:hidden"
             >
                 <ul className="mx-auto grid max-w-md grid-cols-5">
-                    {FIJOS.map((f) => {
+                    {fijos.map((f) => {
                         const activo = !abierto && enFijo?.to === f.to;
                         return (
                             <li key={f.to} data-sys={f.sys}>
@@ -90,9 +96,19 @@ export default function NavegacionMovil({ ruta, onIr }) {
                                             activo && 'bg-primary-600/15',
                                         )}
                                     >
-                                        <IconoModulo icon={f.icon} sys={f.sys} size={20} strokeWidth={activo ? 2.4 : 2} />
+                                        <IconoModulo
+                                            icon={f.icon}
+                                            sys={f.sys}
+                                            size={20}
+                                            strokeWidth={activo ? 2.4 : 2}
+                                        />
                                     </span>
-                                    <span className={cn('text-[11px]', activo ? 'font-bold text-primary-700' : 'font-medium text-slate-500')}>
+                                    <span
+                                        className={cn(
+                                            'text-[11px]',
+                                            activo ? 'font-bold text-primary-700' : 'font-medium text-slate-500',
+                                        )}
+                                    >
                                         {f.label}
                                     </span>
                                 </button>
@@ -117,7 +133,12 @@ export default function NavegacionMovil({ ruta, onIr }) {
                             >
                                 {abierto ? <X size={18} /> : <Grip size={18} />}
                             </span>
-                            <span className={cn('text-[11px]', abierto || !enFijo ? 'font-bold text-primary-700' : 'font-medium text-slate-500')}>
+                            <span
+                                className={cn(
+                                    'text-[11px]',
+                                    abierto || !enFijo ? 'font-bold text-primary-700' : 'font-medium text-slate-500',
+                                )}
+                            >
                                 Más
                             </span>
                         </button>
@@ -158,10 +179,14 @@ export default function NavegacionMovil({ ruta, onIr }) {
                     </div>
 
                     <div className="flex-1 space-y-5 overflow-y-auto px-4 pb-6">
-                        {secciones.length === 0 && <p className="py-10 text-center text-sm text-warm-500">Ninguna pantalla se llama así</p>}
+                        {secciones.length === 0 && (
+                            <p className="py-10 text-center text-sm text-warm-500">Ninguna pantalla se llama así</p>
+                        )}
                         {secciones.map((g) => (
                             <section key={g.id} data-sys={g.sys} aria-label={g.label}>
-                                <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">{g.label}</h3>
+                                <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                    {g.label}
+                                </h3>
                                 <ul className="grid grid-cols-4 gap-x-2 gap-y-4">
                                     {g.items.map((item, i) => {
                                         const actual = coincideRuta(ruta, item.to);
@@ -177,7 +202,8 @@ export default function NavegacionMovil({ ruta, onIr }) {
                                                     <span
                                                         className={cn(
                                                             'sys-gradient grid size-14 place-items-center rounded-2xl text-white shadow-[0_8px_18px_-8px_var(--grad-start)] transition-transform group-active:scale-95',
-                                                            actual && 'ring-2 ring-primary-600 ring-offset-2 ring-offset-cream',
+                                                            actual &&
+                                                                'ring-2 ring-primary-600 ring-offset-2 ring-offset-cream',
                                                         )}
                                                     >
                                                         <item.icon size={26} strokeWidth={1.9} aria-hidden="true" />

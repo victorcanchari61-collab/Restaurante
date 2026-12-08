@@ -2,31 +2,13 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Move, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
+import { ALTO, ANCHO, LADO, LeyendaEstados, MesaEnPlano, estadosMesa, type Area, type EstadoMesa, type Mesa } from '@/components/Salon';
 import { Button, Input, Modal, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
 
-type Estado = 'libre' | 'ocupada' | 'reservada';
-
-interface Mesa {
-    id: number;
-    area_id: number;
-    numero: string;
-    capacidad: number;
-    forma: 'cuadrada' | 'redonda';
-    posicion_x: number;
-    posicion_y: number;
-    estado: Estado;
-}
-
-interface Area {
-    id: number;
-    nombre: string;
-    orden: number;
-    activo: boolean;
-    mesas: Mesa[] | null;
-}
+type Estado = EstadoMesa;
 
 interface Sucursal {
     id: number;
@@ -39,16 +21,7 @@ interface Props {
     areas: Area[];
 }
 
-// Mismas medidas que el servidor (mesaposiciones.AnchoPlano / AltoPlano).
-const ANCHO = 1000;
-const ALTO = 600;
-const LADO = 90;
-
-const estados: Record<Estado, { label: string; mesa: string; punto: string }> = {
-    libre: { label: 'Libre', mesa: 'bg-emerald-50 border-emerald-400 text-emerald-800', punto: 'bg-emerald-500' },
-    ocupada: { label: 'Ocupada', mesa: 'bg-rose-50 border-rose-400 text-rose-800', punto: 'bg-rose-500' },
-    reservada: { label: 'Reservada', mesa: 'bg-amber-50 border-amber-400 text-amber-800', punto: 'bg-amber-500' },
-};
+const estados = estadosMesa;
 
 const areaVacia = { nombre: '', orden: 0, activo: true };
 const mesaVacia = { numero: '', capacidad: 4, forma: 'cuadrada' };
@@ -193,7 +166,6 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
         }
     }
 
-    const conteo = (estado: Estado) => mesas.filter((m) => m.estado === estado).length;
     const asientos = mesas.reduce((total, m) => total + m.capacidad, 0);
 
     return (
@@ -290,12 +262,7 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                     </div>
 
                     <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-warm-700">
-                        {(Object.keys(estados) as Estado[]).map((estado) => (
-                            <span key={estado} className="flex items-center gap-1.5">
-                                <span className={cn('h-2.5 w-2.5 rounded-full', estados[estado].punto)} />
-                                {estados[estado].label}: <strong>{conteo(estado)}</strong>
-                            </span>
-                        ))}
+                        <LeyendaEstados mesas={mesas} />
                         <span className="flex items-center gap-1.5">
                             <Users className="h-4 w-4" /> {asientos} asientos
                         </span>
@@ -329,33 +296,19 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                             const x = enArrastre ? arrastre.x : m.posicion_x;
                             const y = enArrastre ? arrastre.y : m.posicion_y;
                             return (
-                                <button
+                                <MesaEnPlano
                                     key={m.id}
-                                    type="button"
+                                    mesa={m}
+                                    x={x}
+                                    y={y}
                                     onPointerDown={(e) => empezar(e, m)}
                                     onPointerMove={(e) => mover(e, m)}
                                     onPointerUp={() => soltar(m)}
                                     className={cn(
-                                        'absolute flex flex-col items-center justify-center border-2 font-semibold shadow-sm transition-shadow',
-                                        m.forma === 'redonda' ? 'rounded-full' : 'rounded-xl',
-                                        estados[m.estado].mesa,
-                                        editarPlano
-                                            ? 'cursor-grab active:cursor-grabbing'
-                                            : 'cursor-pointer hover:shadow-md',
+                                        editarPlano ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer hover:shadow-md',
                                         enArrastre && 'z-10 shadow-lg',
                                     )}
-                                    style={{
-                                        left: `${(x / ANCHO) * 100}%`,
-                                        top: `${(y / ALTO) * 100}%`,
-                                        width: `${(LADO / ANCHO) * 100}%`,
-                                        height: `${(LADO / ALTO) * 100}%`,
-                                    }}
-                                >
-                                    <span className="text-base leading-none sm:text-lg">{m.numero}</span>
-                                    <span className="mt-1 flex items-center gap-0.5 text-[10px] font-medium opacity-75 sm:text-xs">
-                                        <Users className="h-3 w-3" /> {m.capacidad}
-                                    </span>
-                                </button>
+                                />
                             );
                         })}
                     </div>

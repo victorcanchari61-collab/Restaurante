@@ -88,6 +88,11 @@ export default function Login({ status }: { status: string | null }) {
     const [sede, setSede] = useState<Sede>('all');
     const [toast, setToast] = useState<string | null>(null);
     const [shake, setShake] = useState(false);
+
+    // El ingreso tiene su propio diseño claro; el tema elegido rige ya dentro del sistema.
+    useEffect(() => {
+        document.documentElement.dataset.tema = 'claro';
+    }, []);
     const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     const form = useForm({ email: '', password: '', remember: true });

@@ -29,10 +29,30 @@ export const ALTO = 600;
 export const LADO = 90;
 
 export const estadosMesa: Record<EstadoMesa, { label: string; mesa: string; punto: string; silla: string }> = {
-    libre: { label: 'Libre', mesa: 'bg-emerald-50 border-emerald-400 text-emerald-800', punto: 'bg-emerald-500', silla: 'bg-emerald-200' },
-    ocupada: { label: 'Ocupada', mesa: 'bg-rose-50 border-rose-400 text-rose-800', punto: 'bg-rose-500', silla: 'bg-rose-300' },
-    reservada: { label: 'Reservada', mesa: 'bg-amber-50 border-amber-400 text-amber-800', punto: 'bg-amber-500', silla: 'bg-amber-200' },
-    por_cobrar: { label: 'Por cobrar', mesa: 'bg-sky-50 border-sky-400 text-sky-800', punto: 'bg-sky-500', silla: 'bg-sky-200' },
+    libre: {
+        label: 'Libre',
+        mesa: 'bg-emerald-50 border-emerald-400 text-emerald-800',
+        punto: 'bg-emerald-500',
+        silla: 'bg-emerald-200',
+    },
+    ocupada: {
+        label: 'Ocupada',
+        mesa: 'bg-rose-50 border-rose-400 text-rose-800',
+        punto: 'bg-rose-500',
+        silla: 'bg-rose-300',
+    },
+    reservada: {
+        label: 'Reservada',
+        mesa: 'bg-amber-50 border-amber-400 text-amber-800',
+        punto: 'bg-amber-500',
+        silla: 'bg-amber-200',
+    },
+    por_cobrar: {
+        label: 'Por cobrar',
+        mesa: 'bg-sky-50 border-sky-400 text-sky-800',
+        punto: 'bg-sky-500',
+        silla: 'bg-sky-200',
+    },
 };
 
 const MAX_SILLAS = 12;
@@ -124,7 +144,13 @@ export function MesaEnPlano({ mesa, x = mesa.posicion_x, y = mesa.posicion_y, de
     );
 }
 
-export function LeyendaEstados({ mesas, estados = Object.keys(estadosMesa) as EstadoMesa[] }: { mesas: Mesa[]; estados?: EstadoMesa[] }) {
+export function LeyendaEstados({
+    mesas,
+    estados = Object.keys(estadosMesa) as EstadoMesa[],
+}: {
+    mesas: Mesa[];
+    estados?: EstadoMesa[];
+}) {
     return (
         <>
             {estados.map((estado) => (

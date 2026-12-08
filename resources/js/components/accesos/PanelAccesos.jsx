@@ -7,7 +7,7 @@ const ANCHO = 208; // w-52
 function IconoAcceso({ etiqueta }) {
     const props = { size: 12, strokeWidth: 2.5 };
     if (/^(Nuev|Crear|Agregar)/.test(etiqueta)) return <Plus {...props} />;
-    if (/^Importar/.test(etiqueta)) return <Upload {...props} />;
+    if (etiqueta.startsWith('Importar')) return <Upload {...props} />;
     if (/^(Exportar|Descargar)/.test(etiqueta)) return <Download {...props} />;
     return <ArrowUpRight {...props} />;
 }

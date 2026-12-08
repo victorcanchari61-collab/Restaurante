@@ -1,5 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, LogOut, Monitor, Moon, PanelBottom, PanelLeft, PanelRight, PanelTop, Sun } from 'lucide-react';
+import { router, usePage } from '@inertiajs/react';
+import {
+    Check,
+    ChevronDown,
+    EyeOff,
+    Home,
+    LogOut,
+    Monitor,
+    Moon,
+    PanelBottom,
+    PanelLeft,
+    PanelRight,
+    PanelTop,
+    Settings,
+    Store,
+    Sun,
+} from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useTema } from '../lib/tema';
 import { cn } from './ui';
@@ -26,8 +42,12 @@ const LADOS = [
  * correo. Al tocarla se elige la navegación y se cierra la sesión. En el
  * celular solo va la inicial.
  */
-export default function UserMenu({ formato, onFormato, lado, onLado }) {
+export default function UserMenu({ formato, onFormato, lado, onLado, ocultarBarra, onOcultarBarra, onIr }) {
     const { user, logout } = useAuth();
+    const { props, url } = usePage();
+    const sucursales = props.sucursales ?? [];
+    const activa = sucursales.find((s) => s.id === props.sucursal_activa);
+    const puedeConfigurar = user?.permisos?.includes('sucursal.list');
     const [tema, setTema] = useTema();
     const [abierto, setAbierto] = useState(false);
     const ref = useRef(null);
@@ -67,6 +87,12 @@ export default function UserMenu({ formato, onFormato, lado, onLado }) {
                         {user?.email}
                     </span>
                 </span>
+                {activa && (
+                    <span className="hidden items-center gap-1 rounded-full bg-primary-600/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700 md:inline-flex">
+                        <Store size={11} />
+                        <span className="max-w-32 truncate">{activa.nombre}</span>
+                    </span>
+                )}
                 <ChevronDown
                     size={13}
                     className={cn('shrink-0 text-slate-400 transition-transform', abierto && 'rotate-180')}
@@ -76,13 +102,60 @@ export default function UserMenu({ formato, onFormato, lado, onLado }) {
             {abierto && (
                 <div
                     role="menu"
-                    className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-[20px] border border-slate-200 bg-white py-1 shadow-[0_18px_45px_-18px_rgb(15_23_42/0.25)]"
+                    className="absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-[20px] border border-slate-200 bg-white py-1 shadow-[0_18px_45px_-18px_rgb(15_23_42/0.25)]"
                 >
-                    {/* En el celular la pastilla no dice quién es: el menú sí. */}
-                    <div className="border-b border-slate-200 px-4 py-2 sm:hidden">
+                    <div className="border-b border-slate-200 px-4 py-2.5">
                         <p className="truncate text-sm font-semibold text-slate-900">{user?.name}</p>
                         <p className="truncate text-[11px] text-slate-500">{user?.email}</p>
+                        {activa && (
+                            <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-primary-600/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-700">
+                                <Store size={11} className="shrink-0" />
+                                <span className="truncate">{activa.nombre}</span>
+                            </span>
+                        )}
                     </div>
+
+                    <div className="border-b border-slate-200 py-1">
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => elegir(() => onIr('/dashboard'))}
+                            className="flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm text-slate-900 hover:bg-slate-50"
+                        >
+                            <Home size={16} className="text-slate-400" />
+                            Inicio
+                        </button>
+                    </div>
+
+                    {sucursales.length > 0 && (
+                        <div className="max-h-56 overflow-y-auto border-b border-slate-200 py-1">
+                            <p className="px-4 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                                Sucursales
+                            </p>
+                            {sucursales.map((s) => (
+                                <button
+                                    key={s.id}
+                                    type="button"
+                                    role="menuitemradio"
+                                    aria-checked={activa?.id === s.id}
+                                    onClick={() => elegir(() => cambiarSucursal(s.id, url))}
+                                    className={cn(
+                                        'flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm hover:bg-slate-50',
+                                        activa?.id === s.id
+                                            ? 'bg-primary-600/5 font-semibold text-primary-700'
+                                            : 'text-slate-900',
+                                    )}
+                                >
+                                    <Store
+                                        size={16}
+                                        className={activa?.id === s.id ? 'text-primary-600' : 'text-slate-400'}
+                                    />
+                                    <span className="flex-1 truncate">{s.nombre}</span>
+                                    {activa?.id === s.id && <Check size={15} className="text-primary-600" />}
+                                </button>
+                            ))}
+                        </div>
+                    )}
 
                     <div className="border-b border-slate-200 py-1">
                         <p className="px-4 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
@@ -100,11 +173,41 @@ export default function UserMenu({ formato, onFormato, lado, onLado }) {
                                     formato === f.id ? 'font-semibold text-primary-700' : 'text-slate-900',
                                 )}
                             >
-                                <f.icono size={16} className={formato === f.id ? 'text-primary-600' : 'text-slate-400'} />
+                                <f.icono
+                                    size={16}
+                                    className={formato === f.id ? 'text-primary-600' : 'text-slate-400'}
+                                />
                                 <span className="flex-1">{f.etiqueta}</span>
                                 {formato === f.id && <Check size={15} className="text-primary-600" />}
                             </button>
                         ))}
+
+                        {formato === 'barra' && (
+                            <button
+                                type="button"
+                                role="menuitemcheckbox"
+                                aria-checked={ocultarBarra}
+                                onClick={() => onOcultarBarra(!ocultarBarra)}
+                                className="mt-1 flex w-full cursor-pointer items-center gap-2 border-t border-slate-200 px-4 pb-1.5 pt-2 text-left text-sm text-slate-900 hover:bg-slate-50"
+                            >
+                                <EyeOff size={16} className={ocultarBarra ? 'text-primary-600' : 'text-slate-400'} />
+                                <span className="flex-1">Ocultar automáticamente</span>
+                                <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                        'relative h-4 w-7 shrink-0 rounded-full transition-colors',
+                                        ocultarBarra ? 'bg-primary-600' : 'bg-slate-300',
+                                    )}
+                                >
+                                    <span
+                                        className={cn(
+                                            'absolute top-0.5 size-3 rounded-full bg-white shadow transition-[left]',
+                                            ocultarBarra ? 'left-3.5' : 'left-0.5',
+                                        )}
+                                    />
+                                </span>
+                            </button>
+                        )}
 
                         {formato === 'lateral' && (
                             <div className="mt-1 border-t border-slate-200 pt-1">
@@ -158,17 +261,47 @@ export default function UserMenu({ formato, onFormato, lado, onLado }) {
                         ))}
                     </div>
 
+                    {puedeConfigurar && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => elegir(() => onIr('/sucursales'))}
+                            className="flex w-full cursor-pointer items-center gap-2 border-b border-slate-200 px-4 py-2.5 text-left text-sm text-slate-900 hover:bg-slate-50"
+                        >
+                            <Settings size={16} className="text-slate-400" />
+                            Configuraciones
+                        </button>
+                    )}
+
                     <button
                         type="button"
                         role="menuitem"
                         onClick={() => elegir(logout)}
-                        className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm text-slate-900 hover:bg-slate-50"
+                        className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-red-600 hover:bg-red-50"
                     >
-                        <LogOut size={16} className="text-slate-400" />
+                        <LogOut size={16} />
                         Cerrar sesión
                     </button>
                 </div>
             )}
         </div>
+    );
+}
+
+/**
+ * Cambia la sucursal con la que se trabaja. Si la vista abierta es el plano de otra
+ * sucursal (mesas o salón), se abre el de la nueva.
+ */
+function cambiarSucursal(id, url) {
+    const plano = url.match(/^\/sucursales\/\d+\/(mesas|pedidos)/);
+    router.put(
+        '/sucursal-activa',
+        { sucursal_id: id },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (plano) router.visit(`/sucursales/${id}/${plano[1]}`);
+            },
+        },
     );
 }

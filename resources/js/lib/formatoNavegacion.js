@@ -68,3 +68,26 @@ export function useLadoNavegacion(clave) {
 
     return [estado.lado, cambiar];
 }
+
+/** Si la barra inferior se esconde sola y vuelve al acercar el mouse al borde de abajo. */
+export function useOcultarBarra(clave) {
+    const [estado, setEstado] = useState(() => ({ clave, ocultar: leer(clave, ['si', 'no'], 'no') === 'si' }));
+
+    if (estado.clave !== clave) {
+        setEstado({ clave, ocultar: leer(clave, ['si', 'no'], 'no') === 'si' });
+    }
+
+    const cambiar = useCallback(
+        (ocultar) => {
+            setEstado({ clave, ocultar });
+            try {
+                localStorage.setItem(clave, ocultar ? 'si' : 'no');
+            } catch {
+                // Modo privado: rige en esta sesión, solo no se recuerda.
+            }
+        },
+        [clave],
+    );
+
+    return [estado.ocultar, cambiar];
+}

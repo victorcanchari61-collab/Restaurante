@@ -4,6 +4,16 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="icon" href="/favicon.ico">
+        <script>
+            (function () {
+                try {
+                    var t = localStorage.getItem('tema') || 'sistema';
+                    if (location.pathname === '/login') t = 'claro';
+                    var oscuro = t === 'oscuro' || (t === 'sistema' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                    document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
+                } catch (e) {}
+            })();
+        </script>
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family=manrope:600,700,800|inter:400,500,600|plus-jakarta-sans:600,700,800">
         {{viteReactRefresh}}

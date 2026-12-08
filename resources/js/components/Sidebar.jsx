@@ -1,3 +1,5 @@
+import { usePage } from '@inertiajs/react';
+import { UtensilsCrossed } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
     ChevronDown,
@@ -190,11 +192,7 @@ export default function Sidebar({
                             {derecha ? <ChevronsLeft size={20} /> : <ChevronsRight size={20} />}
                         </button>
                     ) : (
-                        <img
-                            src="/images/brava-horizontal.png"
-                            alt="BRAVA"
-                            className="h-10 w-auto"
-                        />
+                        <Marca />
                     )}
 
                     <button
@@ -208,10 +206,7 @@ export default function Sidebar({
                 </div>
 
                 {/* Navegación */}
-                <nav
-                    onMouseLeave={accesos.salir}
-                    className="flex-1 space-y-1 overflow-x-hidden overflow-y-auto p-2"
-                >
+                <nav onMouseLeave={accesos.salir} className="flex-1 space-y-1 overflow-x-hidden overflow-y-auto p-2">
                     <div data-sys="brand">
                         <NavButton
                             icon={<IconoModulo icon={Home} size={18} />}
@@ -446,5 +441,18 @@ function NavButton({
                 <ChevronRight size={13} aria-hidden="true" className="shrink-0 opacity-0 group-hover:opacity-70" />
             )}
         </button>
+    );
+}
+
+/** El nombre del sistema con su logo, arriba del menú. */
+function Marca() {
+    const { props } = usePage();
+    return (
+        <span className="flex items-center gap-2">
+            <span className="sys-gradient flex h-8 w-8 items-center justify-center rounded-lg text-white">
+                <UtensilsCrossed size={16} />
+            </span>
+            <span className="font-display text-lg font-extrabold text-grad">{props.name}</span>
+        </span>
     );
 }

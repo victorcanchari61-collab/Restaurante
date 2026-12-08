@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '../lib/rutas';
 import { ChevronDown, ChevronUp, Home } from 'lucide-react';
 import { coincideRuta, gruposPara } from '../config/navigation';
 import { useAuth } from '../lib/auth';
@@ -24,7 +24,10 @@ const INACTIVO = 'text-slate-500 hover:bg-primary-600/10 hover:text-primary-700'
  * activo. `inferior` es la píldora fija abajo: solo el módulo activo muestra
  * su nombre, los demás quedan como iconos.
  */
-export default function BarraNavegacion({ colocacion = 'superior', active, onSelect }) {
+// Pausa antes de esconderla: evita que parpadee si el cursor se desvía un instante.
+const PAUSA_OCULTAR = 400;
+
+export default function BarraNavegacion({ colocacion = 'superior', active, onSelect, autoOcultar = false }) {
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const superior = colocacion === 'superior';
@@ -36,6 +39,23 @@ export default function BarraNavegacion({ colocacion = 'superior', active, onSel
     const grupos = useMemo(() => gruposPara(user), [user]);
     const grupoActivo = grupos.find((grupo) => grupo.items.some((item) => coincideRuta(ruta, item.to)));
     const grupoAbierto = grupos.find((grupo) => grupo.id === abierto?.id);
+
+    // Abajo y con auto-ocultar: con mouse se esconde y vuelve al acercar el cursor al
+    // borde inferior; sigue a la vista con un panel abierto o al navegar con teclado.
+    // En pantallas táctiles, sin cursor que la despierte, siempre está a la vista.
+    const ocultable = autoOcultar && colocacion !== 'superior';
+    const [cerca, setCerca] = useState(false);
+    const pausa = useRef(undefined);
+    const visible = !ocultable || cerca || abierto !== null;
+    const mostrar = () => {
+        window.clearTimeout(pausa.current);
+        setCerca(true);
+    };
+    const ocultar = () => {
+        window.clearTimeout(pausa.current);
+        pausa.current = window.setTimeout(() => setCerca(false), PAUSA_OCULTAR);
+    };
+    useEffect(() => () => window.clearTimeout(pausa.current), []);
 
     // Al cambiar de vista se cierra el panel que hubiera abierto.
     useEffect(() => {
@@ -85,13 +105,36 @@ export default function BarraNavegacion({ colocacion = 'superior', active, onSel
                 superior ? 'relative min-w-0 flex-1 self-stretch' : 'fixed inset-x-0 bottom-0 justify-center px-3 pb-2',
             )}
         >
+            {ocultable && (
+                <div
+                    aria-hidden="true"
+                    onMouseEnter={mostrar}
+                    onMouseLeave={ocultar}
+                    className="pointer-events-auto absolute inset-x-0 bottom-0 hidden h-3 [@media(hover:hover)]:block"
+                >
+                    <span
+                        className={cn(
+                            'absolute bottom-1 left-1/2 h-1 w-24 -translate-x-1/2 rounded-full bg-slate-300 transition-opacity duration-200',
+                            visible && 'opacity-0',
+                        )}
+                    />
+                </div>
+            )}
             <div
                 ref={visor}
+                onMouseEnter={ocultable ? mostrar : undefined}
+                onMouseLeave={ocultable ? ocultar : undefined}
+                onFocus={ocultable ? (e) => e.target.matches(':focus-visible') && mostrar() : undefined}
+                onBlur={ocultable ? ocultar : undefined}
                 // La tabla aparta su paginación de la barra fija de abajo.
                 data-barra-inferior={superior ? undefined : true}
                 className={cn(
                     'pointer-events-auto flex max-w-full items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-                    superior ? 'min-w-0 flex-1' : 'rounded-full border border-slate-200 bg-white p-1 shadow-[0_18px_45px_-18px_rgb(15_23_42/0.25)]',
+                    superior
+                        ? 'min-w-0 flex-1'
+                        : 'rounded-full border border-slate-200 bg-white p-1 shadow-[0_18px_45px_-18px_rgb(15_23_42/0.25)]',
+                    'transition-transform duration-200 ease-out',
+                    !visible && '[@media(hover:hover)]:translate-y-[calc(100%+1.5rem)]',
                 )}
             >
                 <div ref={fila} className={cn('flex shrink-0 items-center', superior ? 'gap-0.5' : 'gap-1')}>
@@ -125,9 +168,7 @@ export default function BarraNavegacion({ colocacion = 'superior', active, onSel
                                 title={grupo.label}
                                 onClick={(e) => {
                                     const ancla = e.currentTarget;
-                                    setAbierto((previo) =>
-                                        previo?.id === grupo.id ? null : { id: grupo.id, ancla },
-                                    );
+                                    setAbierto((previo) => (previo?.id === grupo.id ? null : { id: grupo.id, ancla }));
                                 }}
                                 className={cn(boton, 'group', tieneActiva || desplegado ? activo : INACTIVO)}
                             >

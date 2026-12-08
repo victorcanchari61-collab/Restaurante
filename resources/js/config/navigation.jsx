@@ -1,0 +1,121 @@
+import {
+    Armchair,
+    BookOpen,
+    Building2,
+    ChefHat,
+    ConciergeBell,
+    Flame,
+    LayoutDashboard,
+    ShoppingBag,
+    SlidersHorizontal,
+} from 'lucide-react';
+
+/**
+ * Los módulos y sus vistas. `permiso` oculta la vista a quien no lo tiene; `coincide`
+ * dice qué URLs son de la vista cuando no basta con empezar por `to`
+ * (por ejemplo, el plano de mesas vive en /sucursales/{id}/mesas).
+ */
+export const navigation = [
+    { label: 'Dashboard', icon: LayoutDashboard, to: '/dashboard' },
+    {
+        label: 'Ventas',
+        sys: 'ventas',
+        icon: ShoppingBag,
+        children: [
+            {
+                label: 'Salón (POS)',
+                icon: ConciergeBell,
+                to: '/pos',
+                permiso: 'pedido.list',
+                coincide: /^\/pos$|^\/sucursales\/\d+\/pedidos$|^\/pedidos\//,
+            },
+        ],
+    },
+    {
+        label: 'Carta',
+        sys: 'catalogo',
+        icon: BookOpen,
+        children: [
+            { label: 'Productos', icon: ChefHat, to: '/productos', permiso: 'producto.list' },
+            { label: 'Estaciones', icon: Flame, to: '/estaciones', permiso: 'estacion.list' },
+        ],
+    },
+    {
+        label: 'Configuración',
+        sys: 'gestion',
+        icon: SlidersHorizontal,
+        children: [
+            {
+                label: 'Sucursales',
+                icon: Building2,
+                to: '/sucursales',
+                permiso: 'sucursal.list',
+                coincide: /^\/sucursales$/,
+            },
+            {
+                label: 'Áreas y mesas',
+                icon: Armchair,
+                to: '/mesas',
+                permiso: 'mesa.list',
+                coincide: /^\/mesas$|^\/sucursales\/\d+\/mesas$/,
+            },
+        ],
+    },
+];
+
+const vistas = new Map(navigation.flatMap((item) => item.children ?? [item]).map((item) => [item.to, item]));
+
+/**
+ * Una ruta es de la vista `to` si es la suya o cuelga de ella (p. ej. /productos/5),
+ * salvo que la vista diga sus URLs con `coincide`.
+ */
+export const coincideRuta = (pathname, to) => {
+    const coincide = vistas.get(to)?.coincide;
+    return coincide ? coincide.test(pathname) : pathname === to || pathname.startsWith(`${to}/`);
+};
+
+const esDeLaVista = (pathname, item) => coincideRuta(pathname, item.to);
+
+/**
+ * Los módulos del menú, sin el escritorio (que va aparte como "Inicio").
+ * Cada uno con sus vistas; un módulo sin hijos se representa como una sola.
+ */
+export const navGroups = navigation
+    .filter((item) => item.to !== '/dashboard')
+    .map((item) => ({
+        id: item.label,
+        label: item.label,
+        icon: item.icon,
+        sys: item.sys,
+        items: item.children ?? [{ label: item.label, icon: item.icon, to: item.to, permiso: item.permiso }],
+    }));
+
+/** Los módulos que le corresponde ver a una persona: solo las vistas que su rol permite. */
+export const gruposPara = (user) => {
+    const permisos = user?.permisos ?? [];
+    return navGroups
+        .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => !item.permiso || permisos.includes(item.permiso)),
+        }))
+        .filter((group) => group.items.length > 0);
+};
+
+/** Busca el módulo y la vista a la que pertenece una ruta. */
+export function resolverRuta(pathname) {
+    for (const group of navGroups) {
+        for (const item of group.items) {
+            if (esDeLaVista(pathname, item)) return { group, item };
+        }
+    }
+    return { group: null, item: null };
+}
+
+/** El color (data-sys) de la vista abierta. */
+export const sistemaDeRuta = (pathname) => resolverRuta(pathname).group?.sys ?? 'brand';
+
+/** La clave de pestaña de una ruta: la vista del menú a la que pertenece. */
+export function claveDeRuta(pathname) {
+    if (pathname === '/dashboard') return '/dashboard';
+    return resolverRuta(pathname).item?.to ?? pathname;
+}
