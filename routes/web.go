@@ -10,6 +10,7 @@ import (
 
 	"app/handlers/areas"
 	"app/handlers/categorias"
+	"app/handlers/comensales"
 	"app/handlers/cuentas"
 	"app/handlers/dashboard"
 	"app/handlers/envios"
@@ -80,6 +81,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/pedidos/{pedido}", pedidos.Destroy).Name("pedidos.destroy")
 		route.Post("/pedidos/{pedido}/envios", envios.Store).Name("envios.store")
 		route.Post("/pedidos/{pedido}/cuenta", cuentas.Store).Name("cuentas.store")
+		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("comensales.update")
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

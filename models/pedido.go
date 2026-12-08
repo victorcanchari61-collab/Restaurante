@@ -24,6 +24,7 @@ type Pedido struct {
 	Tipo       string          `json:"tipo"`
 	Estado     string          `json:"estado"`
 	Personas   int             `json:"personas"`
+	Ninos      int             `json:"ninos"`
 	Total      numeric.Decimal `json:"total"`
 	Rondas     int             `json:"rondas"`
 	CreatedAt  time.Time       `json:"created_at"`
@@ -54,6 +55,7 @@ type PedidoItem struct {
 	Precio     numeric.Decimal `json:"precio"`
 	Cantidad   int             `json:"cantidad"`
 	Nota       *string         `json:"nota"`
+	Comensal   *int            `json:"comensal"`
 	Ronda      int             `json:"ronda"`
 	Estado     string          `json:"estado"`
 	CreatedAt  time.Time       `json:"created_at"`

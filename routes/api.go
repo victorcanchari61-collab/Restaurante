@@ -9,6 +9,7 @@ import (
 
 	"app/handlers/api/areas"
 	"app/handlers/api/categorias"
+	"app/handlers/api/comensales"
 	"app/handlers/api/cuentas"
 	"app/handlers/api/envios"
 	"app/handlers/api/estaciones"
@@ -75,6 +76,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Delete("/pedidos/{pedido}", pedidos.Destroy).Name("api.pedidos.destroy")
 		route.Post("/pedidos/{pedido}/envios", envios.Store).Name("api.envios.store")
 		route.Post("/pedidos/{pedido}/cuenta", cuentas.Store).Name("api.cuentas.store")
+		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("api.comensales.update")
 	})
 }
 

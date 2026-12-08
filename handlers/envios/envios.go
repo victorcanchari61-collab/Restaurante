@@ -35,6 +35,7 @@ type EnvioItem struct {
 	ProductoID int64   `json:"producto_id"`
 	Cantidad   int     `json:"cantidad"`
 	Nota       *string `json:"nota"`
+	Comensal   *int    `json:"comensal"`
 }
 
 func (i *EnvioItem) Rules() validation.Rules {
@@ -43,6 +44,7 @@ func (i *EnvioItem) Rules() validation.Rules {
 		rule.Field(&i.Cantidad, reglas.Requerido, reglas.MinNumero(1), reglas.MaxNumero(99)).
 			Label("cantidad").Invalid(reglas.NoEsNumero),
 		rule.Field(&i.Nota, reglas.MaxTexto(255)).Label("nota"),
+		rule.Field(&i.Comensal, reglas.MinNumero(1)).Label("comensal").Invalid(reglas.NoEsNumero),
 	)
 }
 
@@ -83,6 +85,9 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 		if _, ok := productos[item.ProductoID]; !ok {
 			invalidos.Add(fmt.Sprintf("items.%d.producto_id", i), "Este producto ya no está a la venta.")
 		}
+		if item.Comensal != nil && *item.Comensal > pedido.Personas {
+			invalidos.Add(fmt.Sprintf("items.%d.comensal", i), "Ese comensal no está en la mesa.")
+		}
 	}
 	if len(invalidos) > 0 {
 		return pedido, web.InvalidErrors(invalidos)
@@ -108,6 +113,7 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 				Precio:     producto.Precio,
 				Cantidad:   envio.Cantidad,
 				Nota:       envio.Nota,
+				Comensal:   envio.Comensal,
 				Ronda:      ronda,
 				Estado:     models.ItemEnviado,
 			}

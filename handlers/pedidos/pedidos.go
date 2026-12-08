@@ -22,14 +22,19 @@ import (
 
 var abiertos = []any{models.PedidoAbierto, models.PedidoPorCobrar}
 
-type AbrirForm struct {
+// ComensalesForm dice cuántas personas se sientan a la mesa (niños incluidos) y cuántas son niños.
+// Pueden ser más que la capacidad de la mesa: se agregan sillas.
+type ComensalesForm struct {
 	Personas int `json:"personas"`
+	Ninos    int `json:"ninos"`
 }
 
-func (f *AbrirForm) Rules() validation.Rules {
+func (f *ComensalesForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Personas, reglas.Requerido, reglas.MinNumero(1), reglas.MaxNumero(50)).
 			Label("personas").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Ninos, reglas.MinNumero(0), reglas.MaxNumero(f.Personas)).
+			Label("niños").Invalid(reglas.NoEsNumero),
 	)
 }
 
@@ -82,7 +87,7 @@ func Abrir(r *web.Request) (pedido models.Pedido, creado bool, fail *web.Respons
 		return pedido, false, fail
 	}
 
-	form, err := r.Validate[AbrirForm]()
+	form, err := r.Validate[ComensalesForm]()
 	if err != nil {
 		return pedido, false, web.Fail(err)
 	}
@@ -108,6 +113,7 @@ func Abrir(r *web.Request) (pedido models.Pedido, creado bool, fail *web.Respons
 			Tipo:       models.PedidoEnMesa,
 			Estado:     models.PedidoAbierto,
 			Personas:   form.Personas,
+			Ninos:      form.Ninos,
 		}
 		if err := model.Create(ctx, &pedido); err != nil {
 			return err
