@@ -7,8 +7,18 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/api/areas"
+	"app/handlers/api/categorias"
+	"app/handlers/api/cuentas"
+	"app/handlers/api/envios"
+	"app/handlers/api/estaciones"
 	"app/handlers/api/me"
+	"app/handlers/api/mesaestados"
+	"app/handlers/api/mesaposiciones"
+	"app/handlers/api/mesas"
+	"app/handlers/api/pedidos"
 	"app/handlers/api/pintokens"
+	"app/handlers/api/productos"
 	"app/handlers/api/sucursales"
 	"app/handlers/api/tokens"
 	"app/handlers/apitokens"
@@ -29,6 +39,39 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/sucursales/{sucursal}", sucursales.Show).Name("api.sucursales.show")
 		route.Put("/sucursales/{sucursal}", sucursales.Update).Name("api.sucursales.update")
 		route.Delete("/sucursales/{sucursal}", sucursales.Destroy).Name("api.sucursales.destroy")
+
+		route.Get("/sucursales/{sucursal}/areas", areas.Index).Name("api.areas.index")
+		route.Post("/sucursales/{sucursal}/areas", areas.Store).Name("api.areas.store")
+		route.Put("/areas/{area}", areas.Update).Name("api.areas.update")
+		route.Delete("/areas/{area}", areas.Destroy).Name("api.areas.destroy")
+		route.Post("/areas/{area}/mesas", mesas.Store).Name("api.mesas.store")
+		route.Put("/mesas/{mesa}", mesas.Update).Name("api.mesas.update")
+		route.Delete("/mesas/{mesa}", mesas.Destroy).Name("api.mesas.destroy")
+		route.Put("/mesas/{mesa}/estado", mesaestados.Update).Name("api.mesas.estado")
+		route.Put("/mesas/{mesa}/posicion", mesaposiciones.Update).Name("api.mesas.posicion")
+
+		route.Get("/estaciones", estaciones.Index).Name("api.estaciones.index")
+		route.Post("/estaciones", estaciones.Store).Name("api.estaciones.store")
+		route.Put("/estaciones/{estacion}", estaciones.Update).Name("api.estaciones.update")
+		route.Delete("/estaciones/{estacion}", estaciones.Destroy).Name("api.estaciones.destroy")
+
+		route.Get("/categorias", categorias.Index).Name("api.categorias.index")
+		route.Post("/categorias", categorias.Store).Name("api.categorias.store")
+		route.Put("/categorias/{categoria}", categorias.Update).Name("api.categorias.update")
+		route.Delete("/categorias/{categoria}", categorias.Destroy).Name("api.categorias.destroy")
+
+		route.Get("/productos", productos.Index).Name("api.productos.index")
+		route.Post("/productos", productos.Store).Name("api.productos.store")
+		route.Get("/productos/{producto}", productos.Show).Name("api.productos.show")
+		route.Put("/productos/{producto}", productos.Update).Name("api.productos.update")
+		route.Delete("/productos/{producto}", productos.Destroy).Name("api.productos.destroy")
+
+		route.Get("/sucursales/{sucursal}/pedidos", pedidos.Index).Name("api.pedidos.index")
+		route.Post("/mesas/{mesa}/pedidos", pedidos.Store).Name("api.pedidos.store")
+		route.Get("/pedidos/{pedido}", pedidos.Show).Name("api.pedidos.show")
+		route.Delete("/pedidos/{pedido}", pedidos.Destroy).Name("api.pedidos.destroy")
+		route.Post("/pedidos/{pedido}/envios", envios.Store).Name("api.envios.store")
+		route.Post("/pedidos/{pedido}/cuenta", cuentas.Store).Name("api.cuentas.store")
 	})
 }
 

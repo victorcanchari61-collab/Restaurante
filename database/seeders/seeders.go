@@ -20,6 +20,17 @@ var permissions = []string{
 	"role.list", "role.create", "role.edit", "role.delete",
 	"permission.list", "permission.create", "permission.edit", "permission.delete",
 	"sucursal.list", "sucursal.create", "sucursal.edit", "sucursal.delete",
+	"area.create", "area.edit", "area.delete",
+	"mesa.list", "mesa.create", "mesa.edit", "mesa.delete", "mesa.estado",
+	"estacion.list", "estacion.create", "estacion.edit", "estacion.delete",
+	"categoria.create", "categoria.edit", "categoria.delete",
+	"producto.list", "producto.create", "producto.edit", "producto.delete",
+	"pedido.list", "pedido.create", "pedido.cuenta",
+}
+
+// Permisos de partida de cada rol operativo; el Admin recibe todos.
+var permisosPorRol = map[string][]string{
+	models.RoleMesero: {"mesa.list", "mesa.estado", "producto.list", "pedido.list", "pedido.create", "pedido.cuenta"},
 }
 
 var roles = []string{
@@ -60,6 +71,16 @@ func rolesAndPermissions(ctx context.Context) error {
 
 		if name == models.RoleAdmin {
 			if _, err := model.Sync(ctx, &role, "permissions", ids); err != nil {
+				return err
+			}
+		}
+
+		if nombres, ok := permisosPorRol[name]; ok {
+			delRol, err := model.Query[models.Permission]().WhereIn("name", nombres).Pluck[int64](ctx, "id")
+			if err != nil {
+				return err
+			}
+			if _, err := model.Sync(ctx, &role, "permissions", delRol); err != nil {
 				return err
 			}
 		}

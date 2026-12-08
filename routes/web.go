@@ -8,9 +8,21 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/areas"
+	"app/handlers/categorias"
+	"app/handlers/cuentas"
 	"app/handlers/dashboard"
+	"app/handlers/envios"
+	"app/handlers/estaciones"
+	"app/handlers/mesaestados"
+	"app/handlers/mesaposiciones"
+	"app/handlers/mesas"
+	"app/handlers/pedidos"
 	"app/handlers/pinsessions"
+	"app/handlers/pos"
+	"app/handlers/productos"
 	"app/handlers/sessions"
+	"app/handlers/sucursalactiva"
 	"app/handlers/sucursales"
 )
 
@@ -27,11 +39,44 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Post("/logout", sessions.Destroy).Name("logout")
+		route.Put("/sucursal-activa", sucursalactiva.Update).Name("sucursal-activa")
 
 		route.Get("/sucursales", sucursales.Index).Name("sucursales.index")
 		route.Post("/sucursales", sucursales.Store).Name("sucursales.store")
 		route.Put("/sucursales/{sucursal}", sucursales.Update).Name("sucursales.update")
 		route.Delete("/sucursales/{sucursal}", sucursales.Destroy).Name("sucursales.destroy")
+
+		route.Get("/mesas", mesas.Index).Name("mesas")
+		route.Get("/sucursales/{sucursal}/mesas", areas.Index).Name("mesas.index")
+		route.Post("/sucursales/{sucursal}/areas", areas.Store).Name("areas.store")
+		route.Put("/areas/{area}", areas.Update).Name("areas.update")
+		route.Delete("/areas/{area}", areas.Destroy).Name("areas.destroy")
+		route.Post("/areas/{area}/mesas", mesas.Store).Name("mesas.store")
+		route.Put("/mesas/{mesa}", mesas.Update).Name("mesas.update")
+		route.Delete("/mesas/{mesa}", mesas.Destroy).Name("mesas.destroy")
+		route.Put("/mesas/{mesa}/estado", mesaestados.Update).Name("mesas.estado")
+		route.Put("/mesas/{mesa}/posicion", mesaposiciones.Update).Name("mesas.posicion")
+
+		route.Get("/estaciones", estaciones.Index).Name("estaciones.index")
+		route.Post("/estaciones", estaciones.Store).Name("estaciones.store")
+		route.Put("/estaciones/{estacion}", estaciones.Update).Name("estaciones.update")
+		route.Delete("/estaciones/{estacion}", estaciones.Destroy).Name("estaciones.destroy")
+
+		route.Get("/productos", productos.Index).Name("productos.index")
+		route.Post("/productos", productos.Store).Name("productos.store")
+		route.Put("/productos/{producto}", productos.Update).Name("productos.update")
+		route.Delete("/productos/{producto}", productos.Destroy).Name("productos.destroy")
+		route.Post("/categorias", categorias.Store).Name("categorias.store")
+		route.Put("/categorias/{categoria}", categorias.Update).Name("categorias.update")
+		route.Delete("/categorias/{categoria}", categorias.Destroy).Name("categorias.destroy")
+
+		route.Get("/pos", pos.Index).Name("pos")
+		route.Get("/sucursales/{sucursal}/pedidos", pedidos.Index).Name("pedidos.index")
+		route.Post("/mesas/{mesa}/pedidos", pedidos.Store).Name("pedidos.store")
+		route.Get("/pedidos/{pedido}", pedidos.Show).Name("pedidos.show")
+		route.Delete("/pedidos/{pedido}", pedidos.Destroy).Name("pedidos.destroy")
+		route.Post("/pedidos/{pedido}/envios", envios.Store).Name("envios.store")
+		route.Post("/pedidos/{pedido}/cuenta", cuentas.Store).Name("cuentas.store")
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

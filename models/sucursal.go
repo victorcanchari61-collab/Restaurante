@@ -19,6 +19,7 @@ type Sucursal struct {
 
 	Users      []User `json:"users,omitzero" model:"has_many"`
 	UsersCount *int   `json:"users_count,omitzero" model:"count"`
+	Areas      []Area `json:"areas,omitzero" model:"has_many"`
 }
 
 func (Sucursal) TableName() string {

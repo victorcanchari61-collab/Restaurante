@@ -88,3 +88,21 @@ func TestOperatorsGetATokenWithTheirPin(t *testing.T) {
 	client.PostJSON("/api/login/pin", map[string]any{"pin": "1111", "device_name": "caja-01"}).
 		AssertInvalid("pin")
 }
+
+func TestValidationMessagesAreInSpanish(t *testing.T) {
+	client := tests.New(t)
+	mesero := userWithRole(t, client, models.RoleMesero)
+	admin := userWithRole(t, client, models.RoleAdmin, "sucursal.create")
+
+	client.PostJSON("/api/login", map[string]any{"email": "x"}).
+		AssertInvalidMessage("email", "El campo correo electrónico debe ser un correo electrónico válido.").
+		AssertInvalidMessage("password", "El campo contraseña es obligatorio.")
+
+	client.ActingAs(&admin).PostJSON("/api/sucursales", map[string]any{"impuesto": "abc"}).
+		AssertInvalidMessage("direccion", "El campo dirección es obligatorio.").
+		AssertInvalidMessage("impuesto", "El campo impuesto debe ser un número.")
+
+	client.ActingAs(&mesero).GetJSON("/api/sucursales").
+		AssertForbidden().
+		AssertJSONPath("message", "No tienes permiso para realizar esta acción.")
+}

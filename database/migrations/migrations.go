@@ -14,4 +14,11 @@ var All = []db.Migration{
 	{Name: "2026_12_07_023833_create_role_user_table", Run: createRoleUserTable},
 	{Name: "2026_12_08_052131_add_pin_to_users_table", Run: addPinToUsersTable},
 	{Name: "2026_12_08_053248_create_api_tokens_table", Run: createApiTokensTable},
+	{Name: "2026_12_08_143935_create_areas_table", Run: createAreasTable},
+	{Name: "2026_12_08_143941_create_mesas_table", Run: createMesasTable},
+	{Name: "2026_12_08_152318_create_estaciones_table", Run: createEstacionesTable},
+	{Name: "2026_12_08_152324_create_categorias_table", Run: createCategoriasTable},
+	{Name: "2026_12_08_152329_create_productos_table", Run: createProductosTable},
+	{Name: "2026_12_08_154607_create_pedidos_table", Run: createPedidosTable},
+	{Name: "2026_12_08_154612_create_pedido_items_table", Run: createPedidoItemsTable},
 }

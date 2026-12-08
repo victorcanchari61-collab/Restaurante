@@ -10,6 +10,7 @@ import (
 
 	"app/handlers/api/tokens"
 	"app/models"
+	"app/reglas"
 )
 
 type PinLogin struct {
@@ -19,8 +20,8 @@ type PinLogin struct {
 
 func (f *PinLogin) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Pin, rule.Required, rule.Regex(`^[0-9]{4}$`)),
-		rule.Field(&f.DeviceName, rule.Required, rule.Max(255)),
+		rule.Field(&f.Pin, reglas.Requerido, reglas.Formato(`^[0-9]{4}$`, "El PIN debe tener 4 dígitos.")).Label("PIN"),
+		rule.Field(&f.DeviceName, reglas.Requerido, reglas.MaxTexto(255)).Label("nombre del dispositivo"),
 	)
 }
 

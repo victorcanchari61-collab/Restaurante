@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/reglas"
 )
 
 type SucursalForm struct {
@@ -23,11 +24,13 @@ type SucursalForm struct {
 
 func (f *SucursalForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Nombre, rule.Required, rule.Max(255)),
-		rule.Field(&f.Direccion, rule.Required, rule.Max(255)),
-		rule.Field(&f.Telefono, rule.Max(30)),
-		rule.Field(&f.Horarios, rule.Max(255)),
-		rule.Field(&f.Impuesto, rule.Required, rule.Min(0), rule.Max(100)),
+		rule.Field(&f.Nombre, reglas.Requerido, reglas.MaxTexto(255)).Label("nombre"),
+		rule.Field(&f.Direccion, reglas.Requerido, reglas.MaxTexto(255)).Label("dirección"),
+		rule.Field(&f.Telefono, reglas.MaxTexto(30)).Label("teléfono"),
+		rule.Field(&f.Horarios, reglas.MaxTexto(255)).Label("horarios"),
+		rule.Field(&f.Impuesto, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(100)).
+			Label("impuesto").
+			Invalid(reglas.NoEsNumero),
 	)
 }
 

@@ -1,0 +1,72 @@
+package models
+
+import (
+	"time"
+
+	"go.laravel.com/numeric"
+)
+
+const (
+	PedidoAbierto   = "abierto"
+	PedidoPorCobrar = "por_cobrar"
+	PedidoPagado    = "pagado"
+	PedidoAnulado   = "anulado"
+
+	PedidoEnMesa = "mesa"
+)
+
+// Pedido es la cuenta de una mesa: se abre al sentar a los clientes y recibe una o más rondas de platos.
+type Pedido struct {
+	ID         int64           `json:"id"`
+	SucursalID int64           `json:"sucursal_id"`
+	MesaID     *int64          `json:"mesa_id"`
+	UserID     int64           `json:"user_id"`
+	Tipo       string          `json:"tipo"`
+	Estado     string          `json:"estado"`
+	Personas   int             `json:"personas"`
+	Total      numeric.Decimal `json:"total"`
+	Rondas     int             `json:"rondas"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+
+	Mesa  *Mesa        `json:"mesa,omitzero" model:"belongs_to"`
+	User  *User        `json:"user,omitzero" model:"belongs_to"`
+	Items []PedidoItem `json:"items,omitzero" model:"has_many"`
+}
+
+func (Pedido) TableName() string {
+	return "pedidos"
+}
+
+const (
+	ItemEnviado   = "enviado"
+	ItemListo     = "listo"
+	ItemEntregado = "entregado"
+	ItemAnulado   = "anulado"
+)
+
+type PedidoItem struct {
+	ID         int64           `json:"id"`
+	PedidoID   int64           `json:"pedido_id"`
+	ProductoID int64           `json:"producto_id"`
+	EstacionID *int64          `json:"estacion_id"`
+	Nombre     string          `json:"nombre"`
+	Precio     numeric.Decimal `json:"precio"`
+	Cantidad   int             `json:"cantidad"`
+	Nota       *string         `json:"nota"`
+	Ronda      int             `json:"ronda"`
+	Estado     string          `json:"estado"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+
+	Pedido   *Pedido   `json:"pedido,omitzero" model:"belongs_to"`
+	Estacion *Estacion `json:"estacion,omitzero" model:"belongs_to"`
+}
+
+func (PedidoItem) TableName() string {
+	return "pedido_items"
+}
+
+func (i PedidoItem) Subtotal() numeric.Decimal {
+	return i.Precio.Mul(numeric.FromInt(int64(i.Cantidad)))
+}

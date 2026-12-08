@@ -15,6 +15,7 @@ import (
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/handlers/sucursalactiva"
 	"app/jobs"
 	"app/listeners"
 	"app/models"
@@ -61,12 +62,18 @@ func Options() laravel.Options {
 func share(r *web.Request) (inertia.Props, error) {
 	user := models.CurrentUser(r)
 	permissions := []string{}
+	sucursales := []models.Sucursal{}
+	var elegida int64
 
 	if user != nil {
 		var err error
 		if permissions, err = user.PermissionNames(r); err != nil {
 			return nil, err
 		}
+		if sucursales, err = sucursalactiva.Disponibles(r); err != nil {
+			return nil, err
+		}
+		elegida = sucursalactiva.Elegida(r, sucursales)
 	}
 
 	return inertia.Props{
@@ -74,5 +81,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"status":           r.Session().Get("status"),
 		"auth.user":        user,
 		"auth.permissions": permissions,
+		"sucursales":       sucursales,
+		"sucursal_activa":  elegida,
 	}, nil
 }

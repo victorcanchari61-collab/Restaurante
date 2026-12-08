@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/reglas"
 )
 
 type PinLogin struct {
@@ -18,7 +19,7 @@ type PinLogin struct {
 
 func (f *PinLogin) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Pin, rule.Required, rule.Regex(`^[0-9]{4}$`)),
+		rule.Field(&f.Pin, reglas.Requerido, reglas.Formato(`^[0-9]{4}$`, "El PIN debe tener 4 dígitos.")).Label("PIN"),
 	)
 }
 

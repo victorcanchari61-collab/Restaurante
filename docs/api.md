@@ -51,6 +51,60 @@ Tras 5 intentos fallidos por minuto, el login responde `422` con
 Campos: `nombre` (obligatorio), `direccion` (obligatorio), `telefono`, `horarios`,
 `impuesto` (obligatorio, de 0 a 100, enviado como texto, por ejemplo `"18.00"`) y `activo` (booleano).
 
+## Áreas y mesas
+
+Cada sucursal se divide en **áreas** (pisos o zonas: Primer piso, Terraza, VIP…) y cada área tiene sus **mesas**.
+Un usuario con sucursal asignada solo ve la suya; las demás responden `404`.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/areas` | `mesa.list` | `200` `{ "data": [ { ...área, "mesas": [ ... ] } ] }` |
+| POST | `/sucursales/{id}/areas` | `area.create` | `201` `{ "data": { ... } }` |
+| PUT | `/areas/{id}` | `area.edit` | `200` `{ "data": { ... } }` |
+| DELETE | `/areas/{id}` | `area.delete` | `204`; borra también sus mesas |
+| POST | `/areas/{id}/mesas` | `mesa.create` | `201` `{ "data": { ... } }` |
+| PUT | `/mesas/{id}` | `mesa.edit` | `200` `{ "data": { ... } }` |
+| DELETE | `/mesas/{id}` | `mesa.delete` | `204` |
+| PUT | `/mesas/{id}/estado` | `mesa.estado` | `200` `{ "data": { ... } }` |
+| PUT | `/mesas/{id}/posicion` | `mesa.edit` | `200` `{ "data": { ... } }` |
+
+Campos del área: `nombre` (obligatorio, único en la sucursal), `orden` (número) y `activo`.
+Campos de la mesa: `numero` (obligatorio, único en el área), `capacidad` (1 a 50) y `forma` (`cuadrada` o `redonda`).
+Una mesa nueva empieza `libre`. `estado` acepta `libre`, `ocupada` o `reservada`.
+`posicion_x` (0 a 1000) y `posicion_y` (0 a 600) ubican la mesa en un plano de 1000 × 600.
+
+## Carta: estaciones, categorías y productos
+
+La carta es la misma para todas las sucursales.
+- **Estación**: dónde se prepara un producto (Cocina caliente, Bar…).
+- **Categoría**: sección de la carta (Entradas, Bebidas…).
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/estaciones` | `estacion.list` | `200` `{ "data": [ { ..., "productos_count": 3 } ] }` |
+| POST | `/estaciones` | `estacion.create` | `201` |
+| PUT | `/estaciones/{id}` | `estacion.edit` | `200` |
+| DELETE | `/estaciones/{id}` | `estacion.delete` | `204`; sus productos quedan sin estación |
+| GET | `/categorias` | `producto.list` | `200`, categorías en orden, cada una con `productos` |
+| POST | `/categorias` | `categoria.create` | `201` |
+| PUT | `/categorias/{id}` | `categoria.edit` | `200` |
+| DELETE | `/categorias/{id}` | `categoria.delete` | `204`; `422` si aún tiene productos |
+| GET | `/productos` | `producto.list` | `200`, cada producto con su `categoria` y `estacion` |
+| GET | `/productos/{id}` | `producto.list` | `200` |
+| POST | `/productos` | `producto.create` | `201` |
+| PUT | `/productos/{id}` | `producto.edit` | `200` |
+| DELETE | `/productos/{id}` | `producto.delete` | `204` |
+
+Campos de la estación: `nombre` (obligatorio, único) y `activo`.
+Campos de la categoría: `nombre` (obligatorio, único), `orden` y `activo`.
+Campos del producto:
+- `categoria_id` (obligatorio).
+- `estacion_id` (`null` si no se prepara, como una gaseosa).
+- `nombre` (obligatorio, único).
+- `descripcion`.
+- `precio` (obligatorio, texto como `"38.50"`).
+- `activo`.
+
 ## Errores
 
 | Código | Significado |

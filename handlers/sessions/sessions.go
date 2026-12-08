@@ -10,6 +10,9 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/models"
+	"app/reglas"
 )
 
 type Login struct {
@@ -20,8 +23,8 @@ type Login struct {
 
 func (f *Login) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Email, rule.Required, rule.Email),
-		rule.Field(&f.Password, rule.Required),
+		rule.Field(&f.Email, reglas.Requerido, reglas.Email).Label("correo electrónico"),
+		rule.Field(&f.Password, reglas.Requerido).Label("contraseña"),
 	)
 }
 
@@ -46,13 +49,21 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
+	user, err := auth.Validate[models.User](r, form.Email, form.Password)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if user == nil {
 		_ = rate.Hit(r, key, limit)
 
-		return web.Fail(err)
+		return web.Invalid("email", "Las credenciales no son correctas.")
 	}
 
 	_ = rate.Clear(r, key)
+
+	if err := auth.Login(r, user, form.Remember); err != nil {
+		return web.Fail(err)
+	}
 
 	return auth.RedirectIntendedRoute("dashboard")
 }

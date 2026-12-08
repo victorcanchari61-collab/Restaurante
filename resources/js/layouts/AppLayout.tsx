@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Building2, LayoutDashboard, LogOut, Menu, UtensilsCrossed, X } from 'lucide-react';
+import { Armchair, Building2, ChefHat, Flame, LayoutDashboard, LogOut, Menu, UtensilsCrossed, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/components/ui/cn';
 import { usePermisos } from '@/lib/permisos';
@@ -10,11 +10,21 @@ interface NavItem {
     href: string;
     icon: typeof LayoutDashboard;
     permiso?: string;
+    activa?: RegExp;
 }
 
 const navegacion: NavItem[] = [
     { label: 'Inicio', href: '/dashboard', icon: LayoutDashboard },
-    { label: 'Sucursales', href: '/sucursales', icon: Building2, permiso: 'sucursal.list' },
+    {
+        label: 'Sucursales',
+        href: '/sucursales',
+        icon: Building2,
+        permiso: 'sucursal.list',
+        activa: /^\/sucursales(?!\/\d+\/mesas)/,
+    },
+    { label: 'Mesas', href: '/mesas', icon: Armchair, permiso: 'mesa.list', activa: /\/mesas/ },
+    { label: 'Productos', href: '/productos', icon: ChefHat, permiso: 'producto.list' },
+    { label: 'Estaciones', href: '/estaciones', icon: Flame, permiso: 'estacion.list' },
 ];
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
@@ -66,8 +76,8 @@ export default function AppLayout({ title, children }: { title: string; children
                 </div>
 
                 <nav className="flex-1 space-y-1 overflow-y-auto p-2">
-                    {items.map(({ label, href, icon: Icon }) => {
-                        const activo = url.startsWith(href);
+                    {items.map(({ label, href, icon: Icon, activa }) => {
+                        const activo = activa ? activa.test(url) : url.startsWith(href);
                         return (
                             <Link
                                 key={href}

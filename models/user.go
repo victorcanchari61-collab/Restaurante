@@ -52,6 +52,11 @@ func FindByPin(ctx context.Context, pin string) (*User, error) {
 	return auth.Found(&user, err)
 }
 
+// Un usuario con sucursal asignada solo opera en ella; sin sucursal, en toda la cadena.
+func (u *User) EnSucursal(sucursalID int64) bool {
+	return u.SucursalID == nil || *u.SucursalID == sucursalID
+}
+
 func (u *User) HasRole(ctx context.Context, role string) (bool, error) {
 	return model.Query[User]().
 		WhereEq("id", u.ID).
@@ -102,6 +107,10 @@ func Can(permission string) auth.Ability[User] {
 			return err
 		}
 
-		return auth.Allow(ok && user.Activo)
+		if !ok || !user.Activo {
+			return auth.Deny("No tienes permiso para realizar esta acción.")
+		}
+
+		return nil
 	}
 }
