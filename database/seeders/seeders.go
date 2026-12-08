@@ -35,7 +35,11 @@ func database(ctx context.Context) error {
 		return err
 	}
 
-	return superAdmin(ctx)
+	if err := superAdmin(ctx); err != nil {
+		return err
+	}
+
+	return cajeroDemo(ctx)
 }
 
 func rolesAndPermissions(ctx context.Context) error {
@@ -80,6 +84,34 @@ func superAdmin(ctx context.Context) error {
 	}
 
 	role, err := model.Query[models.Role]().WhereEq("name", models.RoleSuperAdmin).First(ctx)
+	if err != nil {
+		return err
+	}
+
+	_, err = model.Sync(ctx, &user, "roles", []int64{role.ID})
+	return err
+}
+
+// Usuario local de desarrollo para el acceso por PIN: cajero@restaurante.com / PIN 2026
+func cajeroDemo(ctx context.Context) error {
+	password, err := hash.Make(ctx, "password")
+	if err != nil {
+		return err
+	}
+
+	user, _, err := model.FirstOrCreate[models.User](ctx,
+		db.Values{"email": "cajero@restaurante.com"},
+		db.Values{"name": "Lucía Paredes", "username": "cajero", "password": password, "activo": true},
+	)
+	if err != nil {
+		return err
+	}
+
+	if err := model.Update(ctx, &user, db.Values{"pin_hash": models.HashPin(ctx, "2026")}); err != nil {
+		return err
+	}
+
+	role, err := model.Query[models.Role]().WhereEq("name", models.RoleCajero).First(ctx)
 	if err != nil {
 		return err
 	}

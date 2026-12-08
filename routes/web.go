@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/dashboard"
+	"app/handlers/pinsessions"
 	"app/handlers/sessions"
 	"app/handlers/sucursales"
 )
@@ -17,6 +18,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
+		route.Post("/login/pin", pinsessions.Store).Name("login.pin")
 	})
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {

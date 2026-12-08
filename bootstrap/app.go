@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"strings"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -33,9 +35,10 @@ func Options() laravel.Options {
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
-				Share:          share,
-				ErrorPage:      "Error",
-				EncryptHistory: true,
+				Share:     share,
+				ErrorPage: "Error",
+				// El navegador solo cifra el historial en un contexto seguro (HTTPS).
+				EncryptHistory: strings.HasPrefix(cfg.App.URL, "https://"),
 			})
 		},
 		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},

@@ -28,7 +28,7 @@ func TestUsersWithoutPermissionCannotManageSucursales(t *testing.T) {
 
 	client.ActingAs(&mesero).Get("/sucursales").AssertForbidden()
 	client.ActingAs(&mesero).Post("/sucursales", validSucursal()).AssertForbidden()
-	client.ActingAs(&mesero).Delete("/sucursales/"+itoa(sucursal.ID)).AssertForbidden()
+	client.ActingAs(&mesero).Delete("/sucursales/" + itoa(sucursal.ID)).AssertForbidden()
 	client.AssertDatabaseHas("sucursales", db.Values{"id": sucursal.ID})
 }
 
@@ -81,6 +81,6 @@ func TestSucursalesCanBeDeleted(t *testing.T) {
 	admin := userWithRole(t, client, models.RoleAdmin, "sucursal.delete")
 	sucursal := client.Create(factories.Sucursal)
 
-	client.ActingAs(&admin).Delete("/sucursales/"+itoa(sucursal.ID)).AssertRedirect("/sucursales")
+	client.ActingAs(&admin).Delete("/sucursales/" + itoa(sucursal.ID)).AssertRedirect("/sucursales")
 	client.AssertDatabaseMissing("sucursales", db.Values{"id": sucursal.ID})
 }

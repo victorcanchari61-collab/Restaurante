@@ -363,3 +363,38 @@
 :root[data-tema='oscuro'] .recharts-default-tooltip .recharts-tooltip-label {
     color: #e5e7eb;
 }
+
+/* Pantalla de ingreso */
+.dot-pattern {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+@keyframes shake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    20%,
+    60% {
+        transform: translateX(-5px);
+    }
+    40%,
+    80% {
+        transform: translateX(5px);
+    }
+}
+
+@keyframes draw-line {
+    from {
+        stroke-dashoffset: 300;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+.sparkline-path {
+    stroke-dasharray: 300;
+    animation: draw-line 1.2s ease-out forwards;
+}

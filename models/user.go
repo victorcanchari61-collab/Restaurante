@@ -2,9 +2,13 @@ package models
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/model"
 )
 
@@ -17,6 +21,7 @@ type User struct {
 	Activo          bool       `json:"activo"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	Password        string     `json:"-"`
+	PinHash         *string    `json:"-"`
 	RememberToken   *string    `json:"-"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
@@ -27,6 +32,24 @@ type User struct {
 
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
+}
+
+// Un PIN de 4 dígitos no resiste fuerza bruta con bcrypt por usuario, y además hay que
+// buscar al usuario por su PIN: se guarda un HMAC con APP_KEY, único por usuario.
+func HashPin(ctx context.Context, pin string) string {
+	mac := hmac.New(sha256.New, []byte(config.From(ctx).App.Key))
+	mac.Write([]byte(pin))
+
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func FindByPin(ctx context.Context, pin string) (*User, error) {
+	user, err := model.Query[User]().
+		WhereEq("activo", true).
+		WhereEq("pin_hash", HashPin(ctx, pin)).
+		First(ctx)
+
+	return auth.Found(&user, err)
 }
 
 func (u *User) HasRole(ctx context.Context, role string) (bool, error) {
