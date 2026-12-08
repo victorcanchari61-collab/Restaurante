@@ -119,57 +119,69 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
             { preserveScroll: true, onStart: () => setEnviando(c.id), onFinish: () => setEnviando(null) },
         );
 
+    const relacionado = (c: Comprobante) => {
+        const afectado = c.afectado_id ? porId.get(c.afectado_id) : undefined;
+        if (afectado) return `Modifica ${documento(afectado)}`;
+        return (notasDe.get(c.id) ?? []).map((n) => `${n.tipo === '07' ? 'NC' : 'ND'} ${documento(n)}`).join(', ');
+    };
+
     const columnas = [
         {
             key: 'serie',
             label: 'Comprobante',
+            getSearchValue: (c: Comprobante) => `${c.serie}-${c.numero}`,
             render: (c: Comprobante) => (
-                <span className="inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-2 font-semibold whitespace-nowrap text-warm-900">
                     <FileText className="h-4 w-4 text-primary-600" />
-                    <span>
-                        <span className="block font-semibold text-warm-900">
-                            {c.serie}-{c.numero}
-                        </span>
-                        <span className="block text-xs text-warm-500">
-                            {TIPOS[c.tipo]}
-                            {c.afectado_id && porId.get(c.afectado_id) && (
-                                <> · modifica {documento(porId.get(c.afectado_id)!)}</>
-                            )}
-                        </span>
-                        {(notasDe.get(c.id) ?? []).map((n) => (
-                            <span
-                                key={n.id}
-                                className={cn(
-                                    'mt-0.5 mr-1 inline-block rounded px-1.5 text-[10px] font-bold',
-                                    n.tipo === '07' ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700',
-                                )}
-                            >
-                                {n.tipo === '07' ? 'NC' : 'ND'} {documento(n)}
-                            </span>
-                        ))}
-                    </span>
+                    {c.serie}-{c.numero}
                 </span>
             ),
         },
-        { key: 'emitido_en', label: 'Fecha', render: (c: Comprobante) => fecha(c.emitido_en) },
         {
-            key: 'cliente_nombre',
-            label: 'Cliente',
-            render: (c: Comprobante) => (
-                <span>
-                    <span className="block">{c.cliente_nombre}</span>
-                    {c.cliente_num_doc !== '00000000' && (
-                        <span className="block text-xs text-warm-500">{c.cliente_num_doc}</span>
-                    )}
-                </span>
-            ),
+            key: 'tipo',
+            label: 'Tipo',
+            getSearchValue: (c: Comprobante) => TIPOS[c.tipo],
+            render: (c: Comprobante) => <span className="whitespace-nowrap">{TIPOS[c.tipo]}</span>,
         },
+        {
+            key: 'relacionado',
+            label: 'Relacionado',
+            getSearchValue: relacionado,
+            render: (c: Comprobante) => {
+                const texto = relacionado(c);
+                if (!texto) return <span className="text-warm-400">—</span>;
+                return (
+                    <span
+                        className={cn(
+                            'rounded px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap',
+                            c.tipo === '07' || texto.startsWith('NC')
+                                ? 'bg-rose-50 text-rose-700'
+                                : 'bg-indigo-50 text-indigo-700',
+                        )}
+                    >
+                        {texto}
+                    </span>
+                );
+            },
+        },
+        {
+            key: 'emitido_en',
+            label: 'Fecha',
+            render: (c: Comprobante) => <span className="whitespace-nowrap">{fecha(c.emitido_en)}</span>,
+        },
+        {
+            key: 'cliente_num_doc',
+            label: 'Documento',
+            render: (c: Comprobante) =>
+                c.cliente_num_doc === '00000000' ? <span className="text-warm-400">—</span> : c.cliente_num_doc,
+        },
+        { key: 'cliente_nombre', label: 'Cliente' },
         {
             key: 'total',
             label: 'Total',
             align: 'right',
             render: (c: Comprobante) => (
-                <span className={cn('font-semibold', c.tipo === '07' && 'text-rose-700')}>
+                <span className={cn('font-semibold whitespace-nowrap', c.tipo === '07' && 'text-rose-700')}>
                     {c.tipo === '07' && '− '}S/ {Number(c.total).toFixed(2)}
                 </span>
             ),
@@ -177,15 +189,16 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
         {
             key: 'estado',
             label: 'SUNAT',
+            getSearchValue: (c: Comprobante) => ESTADOS[c.estado].label,
             render: (c: Comprobante) => (
-                <span className="block max-w-xs">
+                <span
+                    title={
+                        c.sunat_mensaje && c.estado !== 'aceptado'
+                            ? `${c.sunat_codigo ? `${c.sunat_codigo} · ` : ''}${c.sunat_mensaje}`
+                            : undefined
+                    }
+                >
                     <Badge variant={ESTADOS[c.estado].variant}>{ESTADOS[c.estado].label}</Badge>
-                    {c.sunat_mensaje && c.estado !== 'aceptado' && (
-                        <span className="mt-0.5 block truncate text-xs text-warm-500" title={c.sunat_mensaje}>
-                            {c.sunat_codigo && `${c.sunat_codigo} · `}
-                            {c.sunat_mensaje}
-                        </span>
-                    )}
                 </span>
             ),
         },
