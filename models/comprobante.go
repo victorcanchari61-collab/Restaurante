@@ -1,0 +1,152 @@
+package models
+
+import (
+	"encoding/json"
+	"strconv"
+	"time"
+
+	"go.laravel.com/crypt"
+	"go.laravel.com/numeric"
+)
+
+// Tipos de comprobante: los de SUNAT (catálogo 01) y la nota de venta, que es interna.
+const (
+	TipoFactura   = "01"
+	TipoBoleta    = "03"
+	TipoNotaVenta = "NV"
+
+	ComprobantePendiente = "pendiente"
+	ComprobanteEnviando  = "enviando"
+	ComprobanteAceptado  = "aceptado"
+	ComprobanteObservado = "observado"
+	ComprobanteRechazado = "rechazado"
+	ComprobanteError     = "error"
+	ComprobanteEmitido   = "emitido"
+
+	EntornoInterno = "interno"
+)
+
+// Emisor es la empresa que emite boletas y facturas electrónicas.
+type Emisor struct {
+	ID                 int64                    `json:"id"`
+	RUC                string                   `json:"ruc" db:"ruc"`
+	RazonSocial        string                   `json:"razon_social"`
+	NombreComercial    *string                  `json:"nombre_comercial"`
+	Direccion          string                   `json:"direccion"`
+	Ubigeo             string                   `json:"ubigeo"`
+	Departamento       string                   `json:"departamento"`
+	Provincia          string                   `json:"provincia"`
+	Distrito           string                   `json:"distrito"`
+	TasaIGV            numeric.Decimal          `json:"tasa_igv" db:"tasa_igv"`
+	Entorno            string                   `json:"entorno"`
+	UsuarioSOL         *string                  `json:"usuario_sol" db:"usuario_sol"`
+	ClaveSOL           *crypt.Encrypted[string] `json:"-" db:"clave_sol"`
+	Certificado        *crypt.Encrypted[string] `json:"-"`
+	CertificadoTitular *string                  `json:"certificado_titular"`
+	CertificadoVence   *time.Time               `json:"certificado_vence"`
+	CreatedAt          time.Time                `json:"created_at"`
+	UpdatedAt          time.Time                `json:"updated_at"`
+}
+
+func (Emisor) TableName() string {
+	return "emisores"
+}
+
+// Listo dice si ya puede emitir boletas y facturas: tiene clave SOL y certificado.
+func (e Emisor) Listo() bool {
+	return e.UsuarioSOL != nil && *e.UsuarioSOL != "" && e.ClaveSOL != nil && e.Certificado != nil
+}
+
+type Serie struct {
+	ID         int64     `json:"id"`
+	SucursalID int64     `json:"sucursal_id"`
+	Tipo       string    `json:"tipo"`
+	Serie      string    `json:"serie"`
+	Ultimo     int       `json:"ultimo"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+func (Serie) TableName() string {
+	return "series"
+}
+
+type Comprobante struct {
+	ID               int64           `json:"id"`
+	PedidoID         *int64          `json:"pedido_id"`
+	SucursalID       int64           `json:"sucursal_id"`
+	UserID           int64           `json:"user_id"`
+	Tipo             string          `json:"tipo"`
+	Serie            string          `json:"serie"`
+	Numero           int             `json:"numero"`
+	Entorno          string          `json:"entorno"`
+	EmitidoEn        time.Time       `json:"emitido_en"`
+	Moneda           string          `json:"moneda"`
+	ClienteTipoDoc   string          `json:"cliente_tipo_doc"`
+	ClienteNumDoc    string          `json:"cliente_num_doc"`
+	ClienteNombre    string          `json:"cliente_nombre"`
+	ClienteDireccion *string         `json:"cliente_direccion"`
+	OpGravadas       numeric.Decimal `json:"op_gravadas"`
+	OpExoneradas     numeric.Decimal `json:"op_exoneradas"`
+	OpInafectas      numeric.Decimal `json:"op_inafectas"`
+	IGV              numeric.Decimal `json:"igv" db:"igv"`
+	Total            numeric.Decimal `json:"total"`
+	Estado           string          `json:"estado"`
+	Hash             *string         `json:"hash"`
+	XML              *string         `json:"-" db:"xml"`
+	CDR              *string         `json:"-" db:"cdr"`
+	SunatCodigo      *string         `json:"sunat_codigo"`
+	SunatMensaje     *string         `json:"sunat_mensaje"`
+	SunatNotas       *string         `json:"sunat_notas"`
+	EnviadoEn        *time.Time      `json:"enviado_en"`
+	CreatedAt        time.Time       `json:"created_at"`
+	UpdatedAt        time.Time       `json:"updated_at"`
+
+	Lineas []ComprobanteLinea `json:"lineas,omitzero" model:"has_many"`
+	Pedido *Pedido            `json:"pedido,omitzero" model:"belongs_to"`
+}
+
+func (Comprobante) TableName() string {
+	return "comprobantes"
+}
+
+// Documento es la serie y el número, como B001-25.
+func (c Comprobante) Documento() string {
+	return c.Serie + "-" + strconv.Itoa(c.Numero)
+}
+
+// MarshalJSON avisa si hay XML firmado y constancia de SUNAT para descargar, sin incluirlos.
+func (c Comprobante) MarshalJSON() ([]byte, error) {
+	type comprobante Comprobante
+	return json.Marshal(struct {
+		comprobante
+		TieneXML bool `json:"tiene_xml"`
+		TieneCDR bool `json:"tiene_cdr"`
+	}{comprobante(c), c.XML != nil, c.CDR != nil})
+}
+
+// Electronico dice si el comprobante va a SUNAT.
+func (c Comprobante) Electronico() bool {
+	return c.Tipo == TipoFactura || c.Tipo == TipoBoleta
+}
+
+type ComprobanteLinea struct {
+	ID             int64           `json:"id"`
+	ComprobanteID  int64           `json:"comprobante_id"`
+	Codigo         *string         `json:"codigo"`
+	Descripcion    string          `json:"descripcion"`
+	Unidad         string          `json:"unidad"`
+	Cantidad       numeric.Decimal `json:"cantidad"`
+	Afectacion     string          `json:"afectacion"`
+	PrecioUnitario numeric.Decimal `json:"precio_unitario"`
+	ValorUnitario  numeric.Decimal `json:"valor_unitario"`
+	ValorVenta     numeric.Decimal `json:"valor_venta"`
+	IGV            numeric.Decimal `json:"igv" db:"igv"`
+	Total          numeric.Decimal `json:"total"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
+}
+
+func (ComprobanteLinea) TableName() string {
+	return "comprobante_lineas"
+}

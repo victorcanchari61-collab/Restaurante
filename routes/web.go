@@ -13,12 +13,17 @@ import (
 	"app/handlers/cajamovimientos"
 	"app/handlers/cajas"
 	"app/handlers/categorias"
+	"app/handlers/certificados"
 	"app/handlers/cobros"
 	"app/handlers/comensales"
+	"app/handlers/comprobantearchivos"
+	"app/handlers/comprobanteenvios"
+	"app/handlers/comprobantes"
 	"app/handlers/cuentas"
 	"app/handlers/dashboard"
 	"app/handlers/envios"
 	"app/handlers/estaciones"
+	"app/handlers/facturacion"
 	"app/handlers/mesaestados"
 	"app/handlers/mesajuntas"
 	"app/handlers/mesaposiciones"
@@ -27,6 +32,7 @@ import (
 	"app/handlers/pinsessions"
 	"app/handlers/pos"
 	"app/handlers/productos"
+	"app/handlers/series"
 	"app/handlers/sessions"
 	"app/handlers/sucursalactiva"
 	"app/handlers/sucursales"
@@ -93,6 +99,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/caja", cajas.Store).Name("cajas.store")
 		route.Post("/cajas/{caja}/movimientos", cajamovimientos.Store).Name("cajamovimientos.store")
 		route.Post("/cajas/{caja}/cierre", cajacierres.Store).Name("cajacierres.store")
+
+		route.Get("/comprobantes", comprobantes.Index).Name("comprobantes")
+		route.Get("/sucursales/{sucursal}/comprobantes", comprobantes.Show).Name("comprobantes.show")
+		route.Post("/comprobantes/{comprobante}/envio", comprobanteenvios.Store).Name("comprobanteenvios.store")
+		route.Get("/comprobantes/{comprobante}/archivos/{archivo}", comprobantearchivos.Show).Name("comprobantearchivos.show")
+
+		route.Get("/facturacion", facturacion.Show).Name("facturacion.show")
+		route.Put("/facturacion", facturacion.Update).Name("facturacion.update")
+		route.Post("/facturacion/certificado", certificados.Store).Name("certificados.store")
+		route.Post("/sucursales/{sucursal}/series", series.Store).Name("series.store")
+		route.Delete("/series/{serie}", series.Destroy).Name("series.destroy")
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

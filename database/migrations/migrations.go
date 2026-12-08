@@ -27,4 +27,8 @@ var All = []db.Migration{
 	{Name: "2026_12_08_183552_create_caja_movimientos_table", Run: createCajaMovimientosTable},
 	{Name: "2026_12_08_183559_create_pagos_table", Run: createPagosTable},
 	{Name: "2026_12_08_183607_add_cobro_to_pedidos_table", Run: addCobroToPedidosTable},
+	{Name: "2026_12_08_195914_create_emisores_table", Run: createEmisoresTable},
+	{Name: "2026_12_08_195918_create_series_table", Run: createSeriesTable},
+	{Name: "2026_12_08_195923_create_comprobantes_table", Run: createComprobantesTable},
+	{Name: "2026_12_08_195928_create_comprobante_lineas_table", Run: createComprobanteLineasTable},
 }

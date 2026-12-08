@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/areas"
+	"app/handlers/comprobantes"
 	"app/handlers/pedidos"
 	"app/handlers/sucursalactiva"
 	"app/models"
@@ -197,10 +198,11 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	var (
-		turno      *Turno
-		ultima     []models.Caja
-		pendientes []models.Pedido
-		sucursales []models.Sucursal
+		turno       *Turno
+		ultima      []models.Caja
+		pendientes  []models.Pedido
+		sucursales  []models.Sucursal
+		facturacion comprobantes.Facturacion
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -221,6 +223,10 @@ func Show(r *web.Request) *web.Response {
 			sucursales, err = sucursalactiva.Disponibles(r)
 			return err
 		},
+		func(ctx context.Context) (err error) {
+			facturacion, err = comprobantes.FacturacionDe(ctx, sucursal.ID)
+			return err
+		},
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -234,12 +240,13 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Caja/Index", inertia.Props{
-		"sucursal":   sucursal,
-		"sucursales": sucursales,
-		"turno":      turno,
-		"ultima":     cerrada,
-		"pendientes": pendientes,
-		"metodos":    models.MetodosPago,
+		"sucursal":    sucursal,
+		"sucursales":  sucursales,
+		"turno":       turno,
+		"ultima":      cerrada,
+		"pendientes":  pendientes,
+		"metodos":     models.MetodosPago,
+		"facturacion": facturacion,
 	})
 }
 

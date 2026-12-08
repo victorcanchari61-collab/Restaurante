@@ -70,7 +70,7 @@ func TestCajaCobraCuentasYCuadraAlCerrar(t *testing.T) {
 		AssertInvalidMessage("monto", "El monto debe ser mayor que 0.")
 	caja.PostJSON(movimientos, map[string]any{"tipo": "egreso", "monto": "10", "concepto": "Hielo"}).AssertRedirect("/caja")
 
-	caja.GetJSON("/api" + abrir).
+	caja.GetJSON("/api"+abrir).
 		AssertOK().
 		AssertJSONPath("data.resumen.cuentas", 1)
 

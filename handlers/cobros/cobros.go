@@ -3,6 +3,7 @@ package cobros
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -16,15 +17,19 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/cajas"
+	"app/handlers/comprobantes"
 	"app/handlers/pedidos"
 	"app/models"
 	"app/reglas"
+	"app/sunat"
 )
 
 type CobroForm struct {
 	Descuento numeric.Decimal `json:"descuento"`
 	Propina   numeric.Decimal `json:"propina"`
 	Pagos     []PagoForm      `json:"pagos"`
+	// Sin tipo, la cuenta se cobra sin comprobante.
+	Comprobante comprobantes.ComprobanteForm `json:"comprobante"`
 }
 
 func (f *CobroForm) Rules() validation.Rules {
@@ -77,6 +82,8 @@ func pagosDe(form CobroForm) ([]models.Pago, numeric.Decimal, *web.Response) {
 	return pagos, suma, nil
 }
 
+var errSinComprobante = errors.New("comprobante no emitido")
+
 func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 	if err := auth.Authorize(r, models.Can("pedido.cobrar")); err != nil {
 		return models.Pedido{}, web.Fail(err)
@@ -95,6 +102,19 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 	if fail != nil {
 		return pedido, fail
 	}
+
+	var emisor *models.Emisor
+	if form.Comprobante.Tipo != "" {
+		emisor, fail, err = comprobantes.Puede(r, form.Comprobante.Tipo)
+		if err != nil {
+			return pedido, web.Fail(err)
+		}
+		if fail != nil {
+			return pedido, fail
+		}
+	}
+
+	var comprobante models.Comprobante
 
 	err = db.Transaction(r, func(ctx context.Context) error {
 		// Bloquea el pedido: la misma cuenta no se cobra dos veces.
@@ -131,6 +151,13 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 			return nil
 		}
 
+		var cliente sunat.Cliente
+		if form.Comprobante.Tipo != "" {
+			if cliente, fail = comprobantes.Cliente(form.Comprobante, pedido.Total.Sub(pedido.Descuento)); fail != nil {
+				return nil
+			}
+		}
+
 		cajero := models.CurrentUser(r).ID
 		for i := range pagos {
 			pagos[i].PedidoID, pagos[i].CajaID, pagos[i].UserID = pedido.ID, caja.ID, cajero
@@ -150,12 +177,35 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 			return err
 		}
 
+		if form.Comprobante.Tipo != "" {
+			if comprobante, fail, err = comprobantes.Crear(ctx, pedido, form.Comprobante, cliente, emisor, cajero); err != nil || fail != nil {
+				// El comprobante es parte del cobro: si no sale, no se cobra.
+				if fail != nil {
+					err = errSinComprobante
+				}
+				return err
+			}
+		}
+
 		return pedidos.CambiarMesa(ctx, pedido, models.MesaLibre)
 	})
+	if errors.Is(err, errSinComprobante) {
+		return pedido, fail
+	}
 	if err != nil {
 		return pedido, web.Fail(err)
 	}
 	pedido.Pagos = pagos
+
+	// Ya cobrado, se envía a SUNAT; si SUNAT no responde, queda para reenviar desde Comprobantes.
+	if comprobante.Electronico() {
+		if comprobante, err = comprobantes.Enviar(r, comprobante.ID); err != nil {
+			return pedido, web.Fail(err)
+		}
+	}
+	if comprobante.ID != 0 {
+		pedido.Comprobantes = []models.Comprobante{comprobante}
+	}
 
 	return pedido, fail
 }
@@ -170,11 +220,14 @@ func Store(r *web.Request) *web.Response {
 	for _, p := range pedido.Pagos {
 		vuelto = vuelto.Add(p.Vuelto)
 	}
+	mensaje := "Cuenta cobrada; la mesa quedó libre"
 	if vuelto.Sign() > 0 {
-		inertia.Flash(r, "toast", "Cuenta cobrada · vuelto S/ "+vuelto.Round(2).String())
-	} else {
-		inertia.Flash(r, "toast", "Cuenta cobrada; la mesa quedó libre")
+		mensaje = "Cuenta cobrada · vuelto S/ " + vuelto.Round(2).String()
 	}
+	if len(pedido.Comprobantes) > 0 {
+		mensaje += " · " + comprobantes.Resultado(pedido.Comprobantes[0])
+	}
+	inertia.Flash(r, "toast", mensaje)
 
 	return web.Back()
 }

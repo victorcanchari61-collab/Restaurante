@@ -103,7 +103,25 @@ interface Props {
     ultima: Caja | null;
     pendientes: Pedido[];
     metodos: Metodo[];
+    facturacion: Facturacion;
 }
+
+type TipoComprobante = 'NV' | '03' | '01';
+
+interface Facturacion {
+    tipos: TipoComprobante[];
+    entorno: string;
+}
+
+interface DatosComprobante {
+    tipo: TipoComprobante | '';
+    cliente_tipo_doc: string;
+    cliente_num_doc: string;
+    cliente_nombre: string;
+    cliente_direccion: string;
+}
+
+const TIPOS_COMPROBANTE: Record<TipoComprobante, string> = { NV: 'Nota de venta', '03': 'Boleta', '01': 'Factura' };
 
 const METODOS: Record<Metodo, { label: string; icono: LucideIcon; tono: string }> = {
     efectivo: { label: 'Efectivo', icono: Banknote, tono: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
@@ -132,7 +150,7 @@ function repartir(pesos: number[], total: number) {
     return base;
 }
 
-export default function CajaIndex({ sucursal, sucursales, turno, ultima, pendientes, metodos }: Props) {
+export default function CajaIndex({ sucursal, sucursales, turno, ultima, pendientes, metodos, facturacion }: Props) {
     const puede = usePermisos();
     const [cobrando, setCobrando] = useState<Pedido | null>(null);
     const [movimiento, setMovimiento] = useState(false);
@@ -222,7 +240,14 @@ export default function CajaIndex({ sucursal, sucursales, turno, ultima, pendien
                 <CajaCerrada sucursalId={sucursal.id} ultima={ultima} puedeAbrir={puede('caja.abrir')} />
             )}
 
-            {cobrando && turno && <CobroModal pedido={cobrando} metodos={metodos} onClose={() => setCobrando(null)} />}
+            {cobrando && turno && (
+                <CobroModal
+                    pedido={cobrando}
+                    metodos={metodos}
+                    facturacion={facturacion}
+                    onClose={() => setCobrando(null)}
+                />
+            )}
             {movimiento && turno && <MovimientoModal cajaId={turno.caja.id} onClose={() => setMovimiento(false)} />}
             {cerrando && turno && (
                 <CierreModal turno={turno} pendientes={porCobrar.length} onClose={() => setCerrando(false)} />
@@ -580,7 +605,17 @@ interface Parte {
 
 type Modo = 'uno' | 'comensal' | 'iguales';
 
-function CobroModal({ pedido, metodos, onClose }: { pedido: Pedido; metodos: Metodo[]; onClose: () => void }) {
+function CobroModal({
+    pedido,
+    metodos,
+    facturacion,
+    onClose,
+}: {
+    pedido: Pedido;
+    metodos: Metodo[];
+    facturacion: Facturacion;
+    onClose: () => void;
+}) {
     const platos = platosDe(pedido);
     const total = cent(pedido.total);
     const [descuento, setDescuento] = useState('');
@@ -590,6 +625,13 @@ function CobroModal({ pedido, metodos, onClose }: { pedido: Pedido; metodos: Met
     const [partes, setPartes] = useState<Parte[]>([]);
     const [error, setError] = useState<string>();
     const [enviando, setEnviando] = useState(false);
+    const [comprobante, setComprobante] = useState<DatosComprobante>({
+        tipo: facturacion.tipos.includes('03') ? '03' : (facturacion.tipos[0] ?? ''),
+        cliente_tipo_doc: '',
+        cliente_num_doc: '',
+        cliente_nombre: '',
+        cliente_direccion: '',
+    });
 
     const porPagar = Math.max(0, total - cent(descuento) + cent(propina));
 
@@ -656,6 +698,7 @@ function CobroModal({ pedido, metodos, onClose }: { pedido: Pedido; metodos: Met
                     monto: aTexto(cent(p.monto)),
                     recibido: p.metodo === 'efectivo' && p.recibido ? aTexto(cent(p.recibido)) : null,
                 })),
+                comprobante: { ...comprobante, cliente_direccion: comprobante.cliente_direccion || null },
             },
             {
                 preserveScroll: true,
@@ -829,9 +872,91 @@ function CobroModal({ pedido, metodos, onClose }: { pedido: Pedido; metodos: Met
                             <Plus className="h-3.5 w-3.5" /> Agregar pago por {soles(falta)}
                         </button>
                     )}
+
+                    {facturacion.tipos.length > 0 && (
+                        <CamposComprobante
+                            datos={comprobante}
+                            facturacion={facturacion}
+                            onCambiar={(c) => setComprobante((d) => ({ ...d, ...c }))}
+                        />
+                    )}
                 </div>
             </div>
         </Modal>
+    );
+}
+
+function CamposComprobante({
+    datos,
+    facturacion,
+    onCambiar,
+}: {
+    datos: DatosComprobante;
+    facturacion: Facturacion;
+    onCambiar: (c: Partial<DatosComprobante>) => void;
+}) {
+    const factura = datos.tipo === '01';
+
+    return (
+        <div className="space-y-2.5 rounded-xl border border-slate-200 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <Receipt className="h-3.5 w-3.5" /> Comprobante
+                    {facturacion.entorno === 'beta' && datos.tipo !== 'NV' && datos.tipo !== '' && (
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-800 normal-case">
+                            SUNAT beta (prueba)
+                        </span>
+                    )}
+                </span>
+                <div className="flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+                    {(['', ...facturacion.tipos] as (TipoComprobante | '')[]).map((t) => (
+                        <button
+                            key={t || 'ninguno'}
+                            type="button"
+                            onClick={() => onCambiar({ tipo: t })}
+                            className={cn(
+                                'cursor-pointer rounded-md px-2.5 py-1 transition',
+                                datos.tipo === t
+                                    ? 'bg-white text-slate-900 shadow-sm'
+                                    : 'text-slate-500 hover:text-slate-800',
+                            )}
+                        >
+                            {t ? TIPOS_COMPROBANTE[t] : 'Sin comprobante'}
+                        </button>
+                    ))}
+                </div>
+            </div>
+            {datos.tipo !== '' && (
+                <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
+                    <Input
+                        label={factura ? 'RUC' : 'DNI / RUC'}
+                        opcional={!factura}
+                        inputMode="numeric"
+                        maxLength={factura ? 11 : 12}
+                        placeholder={factura ? '20123456789' : 'Clientes varios'}
+                        value={datos.cliente_num_doc}
+                        onChange={(e) => onCambiar({ cliente_num_doc: e.target.value.trim() })}
+                    />
+                    <Input
+                        label={factura ? 'Razón social' : 'Nombre'}
+                        opcional={!factura}
+                        placeholder={factura ? 'Empresa S.A.C.' : 'CLIENTES VARIOS'}
+                        value={datos.cliente_nombre}
+                        onChange={(e) => onCambiar({ cliente_nombre: e.target.value })}
+                    />
+                    {factura && (
+                        <div className="sm:col-span-2">
+                            <Input
+                                label="Dirección"
+                                opcional
+                                value={datos.cliente_direccion}
+                                onChange={(e) => onCambiar({ cliente_direccion: e.target.value })}
+                            />
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
     );
 }
 

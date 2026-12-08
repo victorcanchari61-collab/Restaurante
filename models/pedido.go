@@ -38,6 +38,8 @@ type Pedido struct {
 	User  *User        `json:"user,omitzero" model:"belongs_to"`
 	Items []PedidoItem `json:"items,omitzero" model:"has_many"`
 	Pagos []Pago       `json:"pagos,omitzero" model:"has_many"`
+
+	Comprobantes []Comprobante `json:"comprobantes,omitzero" model:"has_many"`
 }
 
 // PorPagar es lo que se cobra: el total de los platos, menos el descuento, más la propina.

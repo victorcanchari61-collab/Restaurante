@@ -199,6 +199,58 @@ El turno (`GET /sucursales/{id}/caja`) trae:
 - `movimientos`: los ingresos y egresos, del más reciente al más antiguo.
 - `cobrados`: los pedidos cobrados, con su `mesa` y sus `pagos`.
 
+## Comprobantes y facturación electrónica
+
+Al cobrar se puede emitir una **nota de venta** (`NV`, interna), una **boleta** (`03`) o una **factura** (`01`). Boletas y facturas se firman y se envían a SUNAT en el mismo cobro. Si SUNAT no responde, la cuenta igual queda cobrada y el comprobante queda en `error` para reenviarlo.
+
+Para emitir, agrega `comprobante` al cobro (sin `comprobante`, o con `tipo` vacío, se cobra sin comprobante):
+
+```json
+{
+  "pagos": [{ "metodo": "tarjeta", "monto": "45.00" }],
+  "descuento": "5.00",
+  "comprobante": {
+    "tipo": "01",
+    "cliente_num_doc": "20100066603",
+    "cliente_nombre": "Cliente SAC",
+    "cliente_direccion": "Av. Lima 456"
+  }
+}
+```
+
+- `cliente_tipo_doc` (opcional): `1` DNI, `6` RUC, `4` carné de extranjería. Si falta, 11 dígitos es RUC y si no, DNI.
+- Factura: RUC y razón social obligatorios (`422` en `comprobante.cliente_num_doc` / `comprobante.cliente_nombre`).
+- Boleta o nota de venta sin documento: sale a "CLIENTES VARIOS". Una boleta de más de S/ 700 necesita documento.
+- Sin facturación configurada, o sin serie de ese tipo en la sucursal: `422` en `comprobante.tipo`.
+- Los precios de la carta incluyen IGV: el total del comprobante es `total - descuento` (la propina no entra).
+- La respuesta del cobro trae `comprobantes` con el comprobante emitido y su `estado`.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/comprobantes` | `comprobante.list` | `200`, `{ data: [comprobante] }`, los 500 últimos |
+| GET | `/comprobantes/{id}` | `comprobante.list` | `200`, `{ data: comprobante }` con sus `lineas` |
+| POST | `/comprobantes/{id}/envio` | `comprobante.enviar` | `200`, `{ data: comprobante }`. Reenvía uno en `pendiente` o `error`; si SUNAT ya respondió, `422` |
+| GET | `/comprobantes/{id}/archivos/xml` | `comprobante.list` | El XML firmado |
+| GET | `/comprobantes/{id}/archivos/cdr` | `comprobante.list` | La constancia de SUNAT (zip) |
+
+`estado` de un comprobante: `emitido` (nota de venta), `pendiente`, `enviando`, `aceptado`, `observado` (aceptado con observaciones en `sunat_notas`), `rechazado` o `error` (SUNAT no respondió; se puede reenviar). `sunat_codigo` y `sunat_mensaje` traen la respuesta de SUNAT; `tiene_xml` y `tiene_cdr` dicen qué se puede descargar.
+
+### Configuración (administrador)
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/facturacion` | `facturacion.config` | `200`, `{ data: emisor, listo }`. `data` es `null` si no está configurada |
+| PUT | `/facturacion` | `facturacion.config` | `200`, `{ data: emisor, listo }` |
+| POST | `/facturacion/certificado` | `facturacion.config` | `201`, `{ data: emisor, listo }` |
+| POST | `/sucursales/{id}/series` | `facturacion.config` | `201`, `{ data: serie }` |
+| DELETE | `/series/{id}` | `facturacion.config` | `204`. `422` si la serie ya emitió comprobantes |
+
+Empresa: `ruc`, `razon_social`, `nombre_comercial` (opcional), `direccion`, `ubigeo` (6 dígitos), `departamento`, `provincia`, `distrito`, `tasa_igv` (`"18"`), `entorno` (`beta` o `produccion`), `usuario_sol` y `clave_sol` (vacía conserva la guardada). La clave SOL y el certificado se guardan cifrados y nunca se devuelven. En beta sirven los datos de prueba de SUNAT: RUC `20000000001`, usuario `MODDATOS`, clave `moddatos`.
+
+Certificado: `multipart/form-data` con `archivo` (.pem o .pfx, hasta 512 KB) y `clave` (la del .pfx). En beta, `{ "prueba": true }` genera un certificado de prueba.
+
+Serie: `{ "tipo": "03", "serie": "B001", "ultimo": 0 }`. Factura `F` + 3 caracteres, boleta `B` + 3, nota de venta hasta 4. `ultimo` es el último número ya usado (para seguir la numeración de otro sistema).
+
 ## Errores
 
 | Código | Significado |

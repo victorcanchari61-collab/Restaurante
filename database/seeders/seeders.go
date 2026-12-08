@@ -14,6 +14,7 @@ import (
 var All = []laravel.Seeder{
 	{Name: "database", Run: database},
 	{Name: "salon", Run: salon},
+	{Name: "facturacion", Run: facturacion},
 }
 
 var permissions = []string{
@@ -28,6 +29,7 @@ var permissions = []string{
 	"producto.list", "producto.create", "producto.edit", "producto.delete",
 	"pedido.list", "pedido.create", "pedido.cuenta", "pedido.cobrar",
 	"caja.list", "caja.abrir", "caja.cerrar", "caja.movimiento",
+	"comprobante.list", "comprobante.enviar", "facturacion.config",
 }
 
 // Permisos de partida de cada rol operativo; el Admin recibe todos.
@@ -36,6 +38,7 @@ var permisosPorRol = map[string][]string{
 	models.RoleCajero: {
 		"mesa.list", "producto.list", "pedido.list", "pedido.cuenta", "pedido.cobrar",
 		"caja.list", "caja.abrir", "caja.cerrar", "caja.movimiento",
+		"comprobante.list", "comprobante.enviar",
 	},
 }
 

@@ -4,8 +4,10 @@ import {
     Building2,
     ChefHat,
     ConciergeBell,
+    FileText,
     Flame,
     LayoutDashboard,
+    Receipt,
     ShoppingBag,
     SlidersHorizontal,
     Wallet,
@@ -37,6 +39,13 @@ export const navigation = [
                 permiso: 'caja.list',
                 coincide: /^\/caja$|^\/sucursales\/\d+\/caja$/,
             },
+            {
+                label: 'Comprobantes',
+                icon: FileText,
+                to: '/comprobantes',
+                permiso: 'comprobante.list',
+                coincide: /^\/comprobantes$|^\/sucursales\/\d+\/comprobantes$/,
+            },
         ],
     },
     {
@@ -67,6 +76,7 @@ export const navigation = [
                 permiso: 'mesa.list',
                 coincide: /^\/mesas$|^\/sucursales\/\d+\/mesas$/,
             },
+            { label: 'Facturación', icon: Receipt, to: '/facturacion', permiso: 'facturacion.config' },
         ],
     },
 ];

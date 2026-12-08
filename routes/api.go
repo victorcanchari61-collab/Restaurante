@@ -12,11 +12,15 @@ import (
 	"app/handlers/api/cajamovimientos"
 	"app/handlers/api/cajas"
 	"app/handlers/api/categorias"
+	"app/handlers/api/certificados"
 	"app/handlers/api/cobros"
 	"app/handlers/api/comensales"
+	"app/handlers/api/comprobanteenvios"
+	"app/handlers/api/comprobantes"
 	"app/handlers/api/cuentas"
 	"app/handlers/api/envios"
 	"app/handlers/api/estaciones"
+	"app/handlers/api/facturacion"
 	"app/handlers/api/me"
 	"app/handlers/api/mesaestados"
 	"app/handlers/api/mesajuntas"
@@ -25,9 +29,11 @@ import (
 	"app/handlers/api/pedidos"
 	"app/handlers/api/pintokens"
 	"app/handlers/api/productos"
+	"app/handlers/api/series"
 	"app/handlers/api/sucursales"
 	"app/handlers/api/tokens"
 	"app/handlers/apitokens"
+	"app/handlers/comprobantearchivos"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
@@ -87,6 +93,17 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/caja", cajas.Store).Name("api.cajas.store")
 		route.Post("/cajas/{caja}/movimientos", cajamovimientos.Store).Name("api.cajamovimientos.store")
 		route.Post("/cajas/{caja}/cierre", cajacierres.Store).Name("api.cajacierres.store")
+
+		route.Get("/sucursales/{sucursal}/comprobantes", comprobantes.Index).Name("api.comprobantes.index")
+		route.Get("/comprobantes/{comprobante}", comprobantes.Show).Name("api.comprobantes.show")
+		route.Post("/comprobantes/{comprobante}/envio", comprobanteenvios.Store).Name("api.comprobanteenvios.store")
+		route.Get("/comprobantes/{comprobante}/archivos/{archivo}", comprobantearchivos.Show).Name("api.comprobantearchivos.show")
+
+		route.Get("/facturacion", facturacion.Show).Name("api.facturacion.show")
+		route.Put("/facturacion", facturacion.Update).Name("api.facturacion.update")
+		route.Post("/facturacion/certificado", certificados.Store).Name("api.certificados.store")
+		route.Post("/sucursales/{sucursal}/series", series.Store).Name("api.series.store")
+		route.Delete("/series/{serie}", series.Destroy).Name("api.series.destroy")
 	})
 }
 

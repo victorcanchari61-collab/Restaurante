@@ -6,7 +6,18 @@
  *   filtro — (fila) => boolean: al tocarla, la tabla muestra solo esas filas
  *   todas  — es el total: tocarla quita el filtro
  */
-import { Building2, ChefHat, CircleCheck, CircleX, CookingPot, Tags, Users, UtensilsCrossed } from 'lucide-react';
+import {
+    Building2,
+    ChefHat,
+    CircleCheck,
+    CircleX,
+    Clock,
+    CookingPot,
+    FileText,
+    Tags,
+    Users,
+    UtensilsCrossed,
+} from 'lucide-react';
 
 const BIEN = '#0ca30c';
 const MAL = '#d03b3b';
@@ -94,5 +105,21 @@ export const cifrasDe = {
             grupo('Sin productos', categorias, (c) => !c.productos_count, UtensilsCrossed, 'ambar'),
         ],
         reparto: repartoActivos(categorias),
+    }),
+
+    comprobantes: (comprobantes, nombreTipo) => ({
+        tarjetas: [
+            todas('Comprobantes', comprobantes.length, FileText),
+            grupo('Aceptados', comprobantes, (c) => ['aceptado', 'observado'].includes(c.estado), CircleCheck, 'verde'),
+            grupo(
+                'Por enviar',
+                comprobantes,
+                (c) => ['pendiente', 'enviando', 'error'].includes(c.estado),
+                Clock,
+                'ambar',
+            ),
+            grupo('Rechazados', comprobantes, (c) => c.estado === 'rechazado', CircleX, 'rojo'),
+        ],
+        reparto: porGrupo('Por tipo', comprobantes, (c) => nombreTipo(c.tipo)),
     }),
 };
