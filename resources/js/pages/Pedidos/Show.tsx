@@ -14,9 +14,11 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Contador from '@/components/Contador';
+import { CuentaEnCabecera } from '@/components/PageHeader';
 import { Alert, Badge, Button, Input, Modal } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
+import { nombreComensal } from '@/lib/comensales';
 import { usePermisos } from '@/lib/permisos';
 
 interface Producto {
@@ -97,13 +99,6 @@ const TONOS = [
     'from-fuchsia-500 to-pink-400',
     'from-lime-500 to-green-400',
 ];
-
-/** Cómo se llama el comensal n: primero los adultos (C1, C2…), después los niños (Niño 1…). */
-function nombreComensal(n: number | null, personas: number, ninos: number) {
-    if (n === null) return 'Mesa';
-    const adultos = personas - ninos;
-    return n <= adultos ? `C${n}` : `Niño ${n - adultos}`;
-}
 
 /** La ronda que el mesero arma se guarda en el navegador: no se pierde si la página se recarga. */
 function useRonda(pedidoId: number) {
@@ -285,6 +280,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                     {abierto && <Plus className="h-3.5 w-3.5 text-slate-400" />}
                 </button>
                 <span className="text-sm text-warm-500">{pedido.user?.name}</span>
+                <CuentaEnCabecera className="ml-auto" />
             </div>
 
             {!abierto && (

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from '../lib/rutas';
 import { FileText, Home, PanelLeftOpen, PanelRightOpen } from 'lucide-react';
 import { claveDeRuta, resolverRuta, sistemaDeRuta } from '../config/navigation';
@@ -7,6 +7,7 @@ import { useAutoOcultar, useFormatoNavegacion, useLadoNavegacion, usePosicionPes
 import { VistaEnFondoContexto } from './accesos/contextos';
 import BuscadorVistas from './BuscadorVistas';
 import NavegacionMovil from './NavegacionMovil';
+import { CabeceraContexto } from './PageHeader';
 import BarraNavegacion from './BarraNavegacion';
 import { DegradadosIconos } from './iconos';
 import { BarraPestanas, ColumnaPestanas, usePestanasTrabajo } from './pestanas';
@@ -75,6 +76,12 @@ function Estructura({ children }) {
     });
     const [mobileOpen, setMobileOpen] = useState(false);
     const [oculto, setOculto] = useState(false);
+    // Cuántas cabeceras de la vista muestran la cuenta: con alguna, el Layout no necesita su propia franja.
+    const [cabecerasConCuenta, setCabecerasConCuenta] = useState(0);
+    const registrarCabecera = useCallback(() => {
+        setCabecerasConCuenta((n) => n + 1);
+        return () => setCabecerasConCuenta((n) => n - 1);
+    }, []);
 
     // El color del módulo abierto. También en <body>: las ventanas y menús se pintan allí.
     const sys = sistemaDeRuta(pathname);
@@ -164,11 +171,8 @@ function Estructura({ children }) {
         ? derecha
             ? cn('lg:pl-0', oculto ? 'lg:pr-0' : collapsed ? 'lg:pr-[72px]' : 'lg:pr-56')
             : cn('lg:pr-0', oculto ? 'lg:pl-0' : collapsed ? 'lg:pl-[72px]' : 'lg:pl-56')
-        : columna && !ocultarPestanas
-          ? posPestanas === 'derecha'
-              ? 'lg:pr-[15.5rem]'
-              : 'lg:pl-[15.5rem]'
-          : '';
+        : // La columna de pestañas flota encima del contenido: no lo empuja.
+          '';
 
     const barraPestanas = (
         <BarraPestanas
@@ -199,6 +203,8 @@ function Estructura({ children }) {
             />
         </>
     );
+
+    const cabecera = { cuenta: columna ? cuenta : null, registrar: registrarCabecera };
 
     /** Trae de vuelta el menú oculto: sale del lado donde estaba. */
     const mostrarMenu = (
@@ -268,10 +274,13 @@ function Estructura({ children }) {
                         <div className="bg-slate-300/60 pl-1 pr-3 pt-1 backdrop-blur sm:pr-5">{barraPestanas}</div>
                     </header>
                 ) : columna ? (
-                    /* Las pestañas van en la columna: arriba solo queda la cuenta. */
-                    <header className="sticky top-0 z-30 flex justify-end gap-2 bg-cream/80 px-3 py-1.5 backdrop-blur sm:px-5">
-                        {cuenta}
-                    </header>
+                    /* Las pestañas van en la columna: arriba solo queda la cuenta, y si la vista
+                       la pone en su propia cabecera, ni eso. */
+                    cabecerasConCuenta === 0 && (
+                        <header className="sticky top-0 z-30 flex justify-end gap-2 bg-cream/80 px-3 py-1.5 backdrop-blur sm:px-5">
+                            {cuenta}
+                        </header>
+                    )
                 ) : (
                     /* Una sola franja: las pestañas a la izquierda; la cuenta y la campana a la derecha. */
                     <header className="sticky top-0 z-30 bg-slate-300/60 pl-1 pr-3 pt-1 backdrop-blur sm:pr-5">
@@ -300,7 +309,7 @@ function Estructura({ children }) {
                         barra && !ocultarBarra ? 'lg:pb-[3.75rem]' : 'lg:pb-4',
                     )}
                 >
-                    {children}
+                    <CabeceraContexto.Provider value={cabecera}>{children}</CabeceraContexto.Provider>
                 </main>
             </div>
         </div>

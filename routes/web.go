@@ -9,7 +9,11 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/areas"
+	"app/handlers/cajacierres"
+	"app/handlers/cajamovimientos"
+	"app/handlers/cajas"
 	"app/handlers/categorias"
+	"app/handlers/cobros"
 	"app/handlers/comensales"
 	"app/handlers/cuentas"
 	"app/handlers/dashboard"
@@ -82,6 +86,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/pedidos/{pedido}/envios", envios.Store).Name("envios.store")
 		route.Post("/pedidos/{pedido}/cuenta", cuentas.Store).Name("cuentas.store")
 		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("comensales.update")
+		route.Post("/pedidos/{pedido}/cobro", cobros.Store).Name("cobros.store")
+
+		route.Get("/caja", cajas.Index).Name("caja")
+		route.Get("/sucursales/{sucursal}/caja", cajas.Show).Name("cajas.show")
+		route.Post("/sucursales/{sucursal}/caja", cajas.Store).Name("cajas.store")
+		route.Post("/cajas/{caja}/movimientos", cajamovimientos.Store).Name("cajamovimientos.store")
+		route.Post("/cajas/{caja}/cierre", cajacierres.Store).Name("cajacierres.store")
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

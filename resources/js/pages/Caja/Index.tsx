@@ -1,0 +1,1141 @@
+import { Head, router, usePoll } from '@inertiajs/react';
+import {
+    ArrowDownCircle,
+    ArrowUpCircle,
+    Banknote,
+    CheckCircle2,
+    CreditCard,
+    HandCoins,
+    Landmark,
+    Lock,
+    MinusCircle,
+    Percent,
+    Plus,
+    Receipt,
+    Smartphone,
+    Trash2,
+    Users,
+    Wallet,
+    type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import PageHeader from '@/components/PageHeader';
+import { Alert, Button, Input, Modal, Select } from '@/components/ui';
+import { cn } from '@/components/ui/cn';
+import AppLayout from '@/layouts/AppLayout';
+import { nombreComensal } from '@/lib/comensales';
+import { usePermisos } from '@/lib/permisos';
+
+type Metodo = 'efectivo' | 'tarjeta' | 'yape' | 'plin' | 'transferencia';
+
+interface Item {
+    id: number;
+    nombre: string;
+    precio: string;
+    cantidad: number;
+    comensal: number | null;
+    estado: 'enviado' | 'listo' | 'entregado' | 'anulado';
+}
+
+interface Pago {
+    id: number;
+    metodo: Metodo;
+    monto: string;
+    vuelto: string;
+}
+
+interface Pedido {
+    id: number;
+    estado: 'abierto' | 'por_cobrar' | 'pagado';
+    personas: number;
+    ninos: number;
+    total: string;
+    rondas: number;
+    descuento: string;
+    propina: string;
+    cobrado_en: string | null;
+    mesa?: { numero: string } | null;
+    user?: { name: string };
+    items?: Item[] | null;
+    pagos?: Pago[] | null;
+}
+
+interface Movimiento {
+    id: number;
+    tipo: 'ingreso' | 'egreso';
+    monto: string;
+    concepto: string;
+    created_at: string;
+    user?: { name: string };
+}
+
+interface Caja {
+    id: number;
+    monto_inicial: string;
+    monto_esperado: string | null;
+    monto_contado: string | null;
+    created_at: string;
+    cerrada_en: string | null;
+    user?: { name: string };
+}
+
+interface Turno {
+    caja: Caja;
+    resumen: {
+        inicial: string;
+        por_metodo: Partial<Record<Metodo, string>>;
+        ventas: string;
+        cuentas: number;
+        descuentos: string;
+        propinas: string;
+        ingresos: string;
+        egresos: string;
+        efectivo_esperado: string;
+    };
+    movimientos: Movimiento[];
+    cobrados: Pedido[];
+}
+
+interface Props {
+    sucursal: { id: number; nombre: string };
+    sucursales: { id: number; nombre: string }[];
+    turno: Turno | null;
+    ultima: Caja | null;
+    pendientes: Pedido[];
+    metodos: Metodo[];
+}
+
+const METODOS: Record<Metodo, { label: string; icono: LucideIcon; tono: string }> = {
+    efectivo: { label: 'Efectivo', icono: Banknote, tono: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+    tarjeta: { label: 'Tarjeta', icono: CreditCard, tono: 'bg-sky-50 text-sky-700 ring-sky-200' },
+    yape: { label: 'Yape', icono: Smartphone, tono: 'bg-violet-50 text-violet-700 ring-violet-200' },
+    plin: { label: 'Plin', icono: Smartphone, tono: 'bg-cyan-50 text-cyan-700 ring-cyan-200' },
+    transferencia: { label: 'Transf.', icono: Landmark, tono: 'bg-slate-100 text-slate-700 ring-slate-200' },
+};
+
+/** El dinero se calcula en céntimos: así 0.1 + 0.2 no da 0.30000000000000004. */
+const cent = (v: string | number | null | undefined) => Math.round(Number(v || 0) * 100);
+const soles = (c: number) => `S/ ${(c / 100).toFixed(2)}`;
+const aTexto = (c: number) => (c / 100).toFixed(2);
+const hora = (s: string | null) =>
+    s ? new Date(s).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : '';
+
+const platosDe = (p: Pedido) => (p.items ?? []).filter((i) => i.estado !== 'anulado');
+const mesaDe = (p: Pedido) => (p.mesa ? `Mesa ${p.mesa.numero}` : `Pedido #${p.id}`);
+
+/** Reparte un total en partes proporcionales a los pesos; los céntimos que sobran van a las primeras. */
+function repartir(pesos: number[], total: number) {
+    const suma = pesos.reduce((a, b) => a + b, 0);
+    const base = pesos.map((p) => (suma > 0 ? Math.floor((total * p) / suma) : Math.floor(total / pesos.length)));
+    let resto = total - base.reduce((a, b) => a + b, 0);
+    for (let i = 0; resto > 0; i = (i + 1) % base.length, resto--) base[i]++;
+    return base;
+}
+
+export default function CajaIndex({ sucursal, sucursales, turno, ultima, pendientes, metodos }: Props) {
+    const puede = usePermisos();
+    const [cobrando, setCobrando] = useState<Pedido | null>(null);
+    const [movimiento, setMovimiento] = useState(false);
+    const [cerrando, setCerrando] = useState(false);
+
+    usePoll(10000, { only: ['pendientes', 'turno'] });
+
+    // Desde el salón se llega con ?cobrar=ID: se abre directo el cobro de esa cuenta.
+    useEffect(() => {
+        const id = Number(new URLSearchParams(window.location.search).get('cobrar'));
+        const pedido = pendientes.find((p) => p.id === id);
+        if (pedido && turno) setCobrando(pedido);
+        // Solo al llegar a la vista.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const porCobrar = pendientes
+        .filter((p) => p.rondas > 0)
+        .sort((a, b) => Number(b.estado === 'por_cobrar') - Number(a.estado === 'por_cobrar'));
+
+    return (
+        <AppLayout title="Caja">
+            <Head title="Caja" />
+            <PageHeader
+                title={`Caja · ${sucursal.nombre}`}
+                actions={
+                    <div className="flex flex-wrap items-center gap-2">
+                        {sucursales.length > 1 && (
+                            <div className="w-48">
+                                <Select
+                                    value={sucursal.id}
+                                    icon={null}
+                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                        router.get(`/sucursales/${e.target.value}/caja`)
+                                    }
+                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
+                                />
+                            </div>
+                        )}
+                        {turno && puede('caja.movimiento') && (
+                            <Button variant="secondary" onClick={() => setMovimiento(true)}>
+                                <HandCoins className="h-4 w-4" /> Ingreso / egreso
+                            </Button>
+                        )}
+                        {turno && puede('caja.cerrar') && (
+                            <Button onClick={() => setCerrando(true)}>
+                                <Lock className="h-4 w-4" /> Cerrar caja
+                            </Button>
+                        )}
+                    </div>
+                }
+            />
+
+            {turno ? (
+                <>
+                    <Resumen turno={turno} />
+
+                    <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_24rem]">
+                        <section>
+                            <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
+                                <Receipt className="h-4 w-4 text-primary-600" /> Por cobrar
+                                <span className="rounded-full bg-slate-200 px-2 text-xs">{porCobrar.length}</span>
+                            </h2>
+                            {porCobrar.length === 0 ? (
+                                <Vacio>No hay cuentas por cobrar. Las mesas que pidan la cuenta aparecerán aquí.</Vacio>
+                            ) : (
+                                <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                                    {porCobrar.map((p) => (
+                                        <TarjetaCuenta
+                                            key={p.id}
+                                            pedido={p}
+                                            puedeCobrar={puede('pedido.cobrar')}
+                                            onCobrar={() => setCobrando(p)}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+
+                        <aside className="space-y-4">
+                            <Cobradas cobrados={turno.cobrados} />
+                            <Movimientos movimientos={turno.movimientos} />
+                        </aside>
+                    </div>
+                </>
+            ) : (
+                <CajaCerrada sucursalId={sucursal.id} ultima={ultima} puedeAbrir={puede('caja.abrir')} />
+            )}
+
+            {cobrando && turno && <CobroModal pedido={cobrando} metodos={metodos} onClose={() => setCobrando(null)} />}
+            {movimiento && turno && <MovimientoModal cajaId={turno.caja.id} onClose={() => setMovimiento(false)} />}
+            {cerrando && turno && (
+                <CierreModal turno={turno} pendientes={porCobrar.length} onClose={() => setCerrando(false)} />
+            )}
+        </AppLayout>
+    );
+}
+
+function Vacio({ children }: { children: ReactNode }) {
+    return (
+        <p className="rounded-2xl border border-dashed border-slate-300 bg-white/60 px-4 py-8 text-center text-sm text-slate-500">
+            {children}
+        </p>
+    );
+}
+
+function Cifra({
+    etiqueta,
+    valor,
+    detalle,
+    icono: Icono,
+    tono,
+}: {
+    etiqueta: string;
+    valor: string;
+    detalle?: string;
+    icono: LucideIcon;
+    tono: string;
+}) {
+    return (
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+            <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', tono)}>
+                <Icono className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500">{etiqueta}</p>
+                <p className="text-lg font-extrabold leading-tight text-slate-900">{valor}</p>
+                {detalle && <p className="truncate text-[11px] text-slate-400">{detalle}</p>}
+            </div>
+        </div>
+    );
+}
+
+function Resumen({ turno }: { turno: Turno }) {
+    const r = turno.resumen;
+    const digital = Object.entries(r.por_metodo)
+        .filter(([m]) => m !== 'efectivo')
+        .reduce((s, [, v]) => s + cent(v), 0);
+
+    return (
+        <>
+            <p className="mb-3 text-xs text-slate-500">
+                Abierta por <strong className="text-slate-700">{turno.caja.user?.name}</strong> a las{' '}
+                {hora(turno.caja.created_at)} · fondo inicial {soles(cent(r.inicial))}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Cifra
+                    etiqueta="Vendido"
+                    valor={soles(cent(r.ventas))}
+                    detalle={`${r.cuentas} ${r.cuentas === 1 ? 'cuenta cobrada' : 'cuentas cobradas'}`}
+                    icono={Receipt}
+                    tono="bg-primary-50 text-primary-600"
+                />
+                <Cifra
+                    etiqueta="Efectivo en caja"
+                    valor={soles(cent(r.efectivo_esperado))}
+                    detalle={`+${soles(cent(r.ingresos))} ingresos · −${soles(cent(r.egresos))} egresos`}
+                    icono={Banknote}
+                    tono="bg-emerald-50 text-emerald-600"
+                />
+                <Cifra
+                    etiqueta="Tarjeta y digital"
+                    valor={soles(digital)}
+                    detalle="Tarjeta, Yape, Plin y transferencias"
+                    icono={CreditCard}
+                    tono="bg-sky-50 text-sky-600"
+                />
+                <Cifra
+                    etiqueta="Propinas"
+                    valor={soles(cent(r.propinas))}
+                    detalle={`Descuentos: ${soles(cent(r.descuentos))}`}
+                    icono={HandCoins}
+                    tono="bg-amber-50 text-amber-600"
+                />
+            </div>
+            {Object.keys(r.por_metodo).length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                    {(Object.entries(r.por_metodo) as [Metodo, string][]).map(([m, v]) => (
+                        <ChipMetodo key={m} metodo={m}>
+                            {soles(cent(v))}
+                        </ChipMetodo>
+                    ))}
+                </div>
+            )}
+        </>
+    );
+}
+
+function ChipMetodo({ metodo, children }: { metodo: Metodo; children?: ReactNode }) {
+    const m = METODOS[metodo] ?? METODOS.efectivo;
+    const Icono = m.icono;
+    return (
+        <span
+            className={cn(
+                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1',
+                m.tono,
+            )}
+        >
+            <Icono className="h-3 w-3" /> {m.label}
+            {children && <span className="font-bold">{children}</span>}
+        </span>
+    );
+}
+
+function TarjetaCuenta({
+    pedido,
+    puedeCobrar,
+    onCobrar,
+}: {
+    pedido: Pedido;
+    puedeCobrar: boolean;
+    onCobrar: () => void;
+}) {
+    const pidio = pedido.estado === 'por_cobrar';
+    const platos = platosDe(pedido).reduce((n, i) => n + i.cantidad, 0);
+
+    return (
+        <div
+            className={cn(
+                'flex flex-col rounded-2xl border bg-white p-4 shadow-sm',
+                pidio ? 'border-sky-200 ring-2 ring-sky-100' : 'border-slate-200',
+            )}
+        >
+            <div className="flex items-start justify-between gap-2">
+                <div>
+                    <p className="text-base font-extrabold text-slate-900">{mesaDe(pedido)}</p>
+                    <p className="text-xs text-slate-500">{pedido.user?.name}</p>
+                </div>
+                <span
+                    className={cn(
+                        'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                        pidio ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700',
+                    )}
+                >
+                    {pidio ? 'Pidió la cuenta' : 'En mesa'}
+                </span>
+            </div>
+            <p className="mt-3 text-2xl font-extrabold text-slate-900">{soles(cent(pedido.total))}</p>
+            <p className="mt-0.5 flex items-center gap-3 text-xs text-slate-500">
+                <span className="flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5" /> {pedido.personas}
+                </span>
+                <span>
+                    {platos} {platos === 1 ? 'plato' : 'platos'}
+                </span>
+            </p>
+            {puedeCobrar && (
+                <Button className="mt-4 w-full" onClick={onCobrar}>
+                    <Wallet className="h-4 w-4" /> Cobrar
+                </Button>
+            )}
+        </div>
+    );
+}
+
+function Cobradas({ cobrados }: { cobrados: Pedido[] }) {
+    return (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Cobradas
+            </h2>
+            {cobrados.length === 0 ? (
+                <p className="py-3 text-center text-xs text-slate-400">Aún no se cobra ninguna cuenta.</p>
+            ) : (
+                <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+                    {cobrados.map((p) => (
+                        <li key={p.id} className="py-2">
+                            <div className="flex items-center justify-between text-sm">
+                                <span className="font-semibold text-slate-800">
+                                    {mesaDe(p)}{' '}
+                                    <span className="text-xs font-normal text-slate-400">{hora(p.cobrado_en)}</span>
+                                </span>
+                                <span className="font-bold text-slate-900">
+                                    {soles(cent(p.total) - cent(p.descuento) + cent(p.propina))}
+                                </span>
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-1">
+                                {(p.pagos ?? []).map((pago) => (
+                                    <ChipMetodo key={pago.id} metodo={pago.metodo}>
+                                        {soles(cent(pago.monto))}
+                                    </ChipMetodo>
+                                ))}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+function Movimientos({ movimientos }: { movimientos: Movimiento[] }) {
+    return (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
+                <HandCoins className="h-4 w-4 text-amber-600" /> Ingresos y egresos
+            </h2>
+            {movimientos.length === 0 ? (
+                <p className="py-3 text-center text-xs text-slate-400">Sin movimientos de efectivo.</p>
+            ) : (
+                <ul className="divide-y divide-slate-100">
+                    {movimientos.map((m) => (
+                        <li key={m.id} className="flex items-center gap-2 py-2 text-sm">
+                            {m.tipo === 'ingreso' ? (
+                                <ArrowDownCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+                            ) : (
+                                <ArrowUpCircle className="h-4 w-4 shrink-0 text-red-500" />
+                            )}
+                            <span className="min-w-0 flex-1 truncate text-slate-700">
+                                {m.concepto}
+                                <span className="ml-1 text-xs text-slate-400">{hora(m.created_at)}</span>
+                            </span>
+                            <span
+                                className={cn('font-bold', m.tipo === 'ingreso' ? 'text-emerald-700' : 'text-red-600')}
+                            >
+                                {m.tipo === 'ingreso' ? '+' : '−'}
+                                {soles(cent(m.monto))}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+function CajaCerrada({
+    sucursalId,
+    ultima,
+    puedeAbrir,
+}: {
+    sucursalId: number;
+    ultima: Caja | null;
+    puedeAbrir: boolean;
+}) {
+    const [monto, setMonto] = useState('');
+    const [error, setError] = useState<string>();
+    const [enviando, setEnviando] = useState(false);
+
+    const abrir = (e: FormEvent) => {
+        e.preventDefault();
+        router.post(
+            `/sucursales/${sucursalId}/caja`,
+            { monto_inicial: monto || '0' },
+            {
+                preserveScroll: true,
+                onStart: () => setEnviando(true),
+                onFinish: () => setEnviando(false),
+                onError: (errors) => setError(errors.monto_inicial),
+            },
+        );
+    };
+
+    const diferencia = ultima ? cent(ultima.monto_contado) - cent(ultima.monto_esperado) : 0;
+
+    return (
+        <div className="mx-auto mt-6 max-w-md space-y-4">
+            <form onSubmit={abrir} className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-50 text-primary-600">
+                    <Wallet className="h-6 w-6" />
+                </span>
+                <h2 className="mt-3 text-lg font-extrabold text-slate-900">La caja está cerrada</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                    Ábrela con el sencillo que hay en el cajón para empezar a cobrar.
+                </p>
+                {puedeAbrir ? (
+                    <div className="mt-5 space-y-3 text-left">
+                        <Input
+                            label="Fondo inicial (S/)"
+                            icon={Banknote}
+                            type="number"
+                            min="0"
+                            step="0.10"
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            value={monto}
+                            error={error}
+                            autoFocus
+                            onChange={(e) => setMonto(e.target.value)}
+                        />
+                        <Button type="submit" className="w-full" loading={enviando}>
+                            <Wallet className="h-4 w-4" /> Abrir caja
+                        </Button>
+                    </div>
+                ) : (
+                    <Alert variant="info" className="mt-4">
+                        Pide a un cajero que abra la caja.
+                    </Alert>
+                )}
+            </form>
+
+            {ultima && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+                    <p className="mb-2 font-semibold text-slate-800">Último cierre</p>
+                    <Linea
+                        etiqueta="Cerrada"
+                        valor={ultima.cerrada_en ? new Date(ultima.cerrada_en).toLocaleString('es-PE') : ''}
+                    />
+                    <Linea etiqueta="Efectivo esperado" valor={soles(cent(ultima.monto_esperado))} />
+                    <Linea etiqueta="Efectivo contado" valor={soles(cent(ultima.monto_contado))} />
+                    <Linea
+                        etiqueta="Diferencia"
+                        valor={
+                            diferencia === 0
+                                ? 'Cuadra'
+                                : `${diferencia > 0 ? 'Sobran' : 'Faltan'} ${soles(Math.abs(diferencia))}`
+                        }
+                        tono={diferencia === 0 ? 'text-emerald-700' : diferencia > 0 ? 'text-sky-700' : 'text-red-600'}
+                    />
+                </div>
+            )}
+        </div>
+    );
+}
+
+function Linea({
+    etiqueta,
+    valor,
+    tono,
+    fuerte,
+}: {
+    etiqueta: string;
+    valor: string;
+    tono?: string;
+    fuerte?: boolean;
+}) {
+    return (
+        <div className={cn('flex items-center justify-between py-1', fuerte && 'border-t border-slate-200 pt-2')}>
+            <span className={cn('text-slate-500', fuerte && 'font-semibold text-slate-800')}>{etiqueta}</span>
+            <span className={cn('font-semibold text-slate-800', fuerte && 'text-base font-extrabold', tono)}>
+                {valor}
+            </span>
+        </div>
+    );
+}
+
+/* ---------- Cobro ---------- */
+
+interface Parte {
+    etiqueta: string;
+    metodo: Metodo;
+    monto: string;
+    recibido: string;
+}
+
+type Modo = 'uno' | 'comensal' | 'iguales';
+
+function CobroModal({ pedido, metodos, onClose }: { pedido: Pedido; metodos: Metodo[]; onClose: () => void }) {
+    const platos = platosDe(pedido);
+    const total = cent(pedido.total);
+    const [descuento, setDescuento] = useState('');
+    const [propina, setPropina] = useState('');
+    const [modo, setModo] = useState<Modo>('uno');
+    const [iguales, setIguales] = useState(Math.max(2, Math.min(pedido.personas, 10)));
+    const [partes, setPartes] = useState<Parte[]>([]);
+    const [error, setError] = useState<string>();
+    const [enviando, setEnviando] = useState(false);
+
+    const porPagar = Math.max(0, total - cent(descuento) + cent(propina));
+
+    // Cada vez que cambia la forma de dividir o el monto, se vuelven a calcular las partes (los métodos se conservan).
+    useEffect(() => {
+        let nuevas: { etiqueta: string; monto: number }[];
+        if (modo === 'comensal') {
+            const n = Math.max(1, pedido.personas);
+            const subtotal = (c: number | null) =>
+                platos.filter((i) => i.comensal === c).reduce((s, i) => s + cent(i.precio) * i.cantidad, 0);
+            const compartido = subtotal(null) / n;
+            const grupos = Array.from({ length: n }, (_, k) => ({
+                etiqueta: nombreComensal(k + 1, pedido.personas, pedido.ninos),
+                peso: subtotal(k + 1) + compartido,
+            })).filter((g) => g.peso > 0);
+            const montos = repartir(
+                grupos.map((g) => g.peso),
+                porPagar,
+            );
+            nuevas = grupos.map((g, i) => ({ etiqueta: g.etiqueta, monto: montos[i] }));
+        } else if (modo === 'iguales') {
+            nuevas = repartir(Array(iguales).fill(1), porPagar).map((m, i) => ({
+                etiqueta: `Parte ${i + 1}`,
+                monto: m,
+            }));
+        } else {
+            nuevas = [{ etiqueta: 'Pago', monto: porPagar }];
+        }
+        setPartes((antes) =>
+            nuevas.map((n, i) => ({
+                etiqueta: n.etiqueta,
+                monto: aTexto(n.monto),
+                metodo: antes[i]?.metodo ?? 'efectivo',
+                recibido: '',
+            })),
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [modo, iguales, porPagar]);
+
+    const pagado = partes.reduce((s, p) => s + cent(p.monto), 0);
+    const falta = porPagar - pagado;
+    const vuelto = partes.reduce(
+        (s, p) => s + (p.metodo === 'efectivo' && p.recibido ? Math.max(0, cent(p.recibido) - cent(p.monto)) : 0),
+        0,
+    );
+
+    const cambiar = (i: number, cambio: Partial<Parte>) =>
+        setPartes((ps) => ps.map((p, k) => (k === i ? { ...p, ...cambio } : p)));
+
+    const agregar = () =>
+        setPartes((ps) => [
+            ...ps,
+            { etiqueta: `Pago ${ps.length + 1}`, metodo: 'tarjeta', monto: aTexto(Math.max(0, falta)), recibido: '' },
+        ]);
+
+    const cobrar = () => {
+        router.post(
+            `/pedidos/${pedido.id}/cobro`,
+            {
+                descuento: aTexto(cent(descuento)),
+                propina: aTexto(cent(propina)),
+                pagos: partes.map((p) => ({
+                    metodo: p.metodo,
+                    monto: aTexto(cent(p.monto)),
+                    recibido: p.metodo === 'efectivo' && p.recibido ? aTexto(cent(p.recibido)) : null,
+                })),
+            },
+            {
+                preserveScroll: true,
+                onStart: () => setEnviando(true),
+                onFinish: () => setEnviando(false),
+                onSuccess: onClose,
+                onError: (errors) => setError(Object.values(errors)[0]),
+            },
+        );
+    };
+
+    const propinaPct = (pct: number) => setPropina(aTexto(Math.round((total * pct) / 100)));
+
+    return (
+        <Modal
+            open
+            onClose={onClose}
+            title={`Cobrar ${mesaDe(pedido)}`}
+            size="3xl"
+            footer={
+                <div className="flex w-full flex-wrap items-center justify-between gap-3">
+                    <div className="text-sm">
+                        {falta === 0 ? (
+                            <span className="font-semibold text-emerald-700">Pagos completos</span>
+                        ) : falta > 0 ? (
+                            <span className="font-semibold text-amber-700">Falta {soles(falta)}</span>
+                        ) : (
+                            <span className="font-semibold text-red-600">Sobra {soles(-falta)}: ajusta los montos</span>
+                        )}
+                        {vuelto > 0 && <span className="ml-3 font-bold text-slate-900">Vuelto {soles(vuelto)}</span>}
+                    </div>
+                    <div className="flex gap-2">
+                        <Button variant="secondary" onClick={onClose}>
+                            Cancelar
+                        </Button>
+                        <Button onClick={cobrar} loading={enviando} disabled={falta !== 0 || partes.length === 0}>
+                            <Wallet className="h-4 w-4" /> Cobrar {soles(porPagar)}
+                        </Button>
+                    </div>
+                </div>
+            }
+        >
+            <div className="grid gap-5 md:grid-cols-[15rem_1fr]">
+                {/* La cuenta */}
+                <div className="space-y-3">
+                    <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200">
+                        <ul className="divide-y divide-slate-100 text-sm">
+                            {platos.map((i) => (
+                                <li key={i.id} className="flex items-start justify-between gap-2 px-3 py-1.5">
+                                    <span className="min-w-0 text-slate-700">
+                                        {i.cantidad}× {i.nombre}
+                                        {i.comensal !== null && (
+                                            <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] font-semibold text-slate-500">
+                                                {nombreComensal(i.comensal, pedido.personas, pedido.ninos)}
+                                            </span>
+                                        )}
+                                    </span>
+                                    <span className="shrink-0 font-semibold">{soles(cent(i.precio) * i.cantidad)}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                    <Input
+                        label="Descuento (S/)"
+                        icon={MinusCircle}
+                        opcional
+                        type="number"
+                        min="0"
+                        step="0.10"
+                        placeholder="0.00"
+                        value={descuento}
+                        onChange={(e) => setDescuento(e.target.value)}
+                    />
+                    <div>
+                        <Input
+                            label="Propina (S/)"
+                            icon={HandCoins}
+                            opcional
+                            type="number"
+                            min="0"
+                            step="0.10"
+                            placeholder="0.00"
+                            value={propina}
+                            onChange={(e) => setPropina(e.target.value)}
+                        />
+                        <div className="mt-1.5 flex gap-1">
+                            {[0, 5, 10, 15].map((pct) => (
+                                <button
+                                    key={pct}
+                                    type="button"
+                                    onClick={() => propinaPct(pct)}
+                                    className="flex flex-1 cursor-pointer items-center justify-center gap-0.5 rounded-md bg-slate-100 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200"
+                                >
+                                    {pct}
+                                    <Percent className="h-3 w-3" />
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                        <Linea etiqueta="Consumo" valor={soles(total)} />
+                        {cent(descuento) > 0 && <Linea etiqueta="Descuento" valor={`− ${soles(cent(descuento))}`} />}
+                        {cent(propina) > 0 && <Linea etiqueta="Propina" valor={`+ ${soles(cent(propina))}`} />}
+                        <Linea etiqueta="A pagar" valor={soles(porPagar)} fuerte />
+                    </div>
+                </div>
+
+                {/* Los pagos */}
+                <div className="min-w-0 space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+                            {(
+                                [
+                                    ['uno', 'Un pago'],
+                                    ['comensal', 'Por comensal'],
+                                    ['iguales', 'Partes iguales'],
+                                ] as [Modo, string][]
+                            ).map(([m, label]) => (
+                                <button
+                                    key={m}
+                                    type="button"
+                                    onClick={() => setModo(m)}
+                                    className={cn(
+                                        'cursor-pointer rounded-md px-3 py-1.5 transition',
+                                        modo === m
+                                            ? 'bg-white text-slate-900 shadow-sm'
+                                            : 'text-slate-500 hover:text-slate-800',
+                                    )}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                        {modo === 'iguales' && (
+                            <span className="flex items-center gap-1 text-xs text-slate-500">
+                                en
+                                <input
+                                    type="number"
+                                    min={2}
+                                    max={20}
+                                    value={iguales}
+                                    onChange={(e) => setIguales(Math.min(20, Math.max(2, Number(e.target.value) || 2)))}
+                                    className="h-7 w-14 rounded-md border border-transparent bg-field px-2 text-center text-sm font-semibold focus:border-primary-600/60 focus:bg-white focus:outline-none"
+                                />
+                                partes
+                            </span>
+                        )}
+                    </div>
+
+                    {error && <Alert variant="error">{error}</Alert>}
+
+                    <div className="max-h-[22rem] space-y-2 overflow-y-auto pr-1">
+                        {partes.map((p, i) => (
+                            <FilaPago
+                                key={i}
+                                parte={p}
+                                metodos={metodos}
+                                quitable={partes.length > 1}
+                                onCambiar={(c) => cambiar(i, c)}
+                                onQuitar={() => setPartes((ps) => ps.filter((_, k) => k !== i))}
+                            />
+                        ))}
+                    </div>
+
+                    {falta > 0 && (
+                        <button
+                            type="button"
+                            onClick={agregar}
+                            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2 text-xs font-semibold text-slate-600 hover:border-primary-600/50 hover:text-primary-700"
+                        >
+                            <Plus className="h-3.5 w-3.5" /> Agregar pago por {soles(falta)}
+                        </button>
+                    )}
+                </div>
+            </div>
+        </Modal>
+    );
+}
+
+function FilaPago({
+    parte,
+    metodos,
+    quitable,
+    onCambiar,
+    onQuitar,
+}: {
+    parte: Parte;
+    metodos: Metodo[];
+    quitable: boolean;
+    onCambiar: (c: Partial<Parte>) => void;
+    onQuitar: () => void;
+}) {
+    const monto = cent(parte.monto);
+    const billetes = [1000, 2000, 5000, 10000, 20000].filter((b) => b > monto).slice(0, 3);
+    const vuelto = parte.recibido ? cent(parte.recibido) - monto : 0;
+
+    return (
+        <div className="rounded-xl border border-slate-200 p-3">
+            <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-500">{parte.etiqueta}</span>
+                {quitable && (
+                    <button
+                        type="button"
+                        aria-label="Quitar pago"
+                        onClick={onQuitar}
+                        className="cursor-pointer rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                )}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+                {metodos.map((m) => {
+                    const { label, icono: Icono } = METODOS[m];
+                    const activo = parte.metodo === m;
+                    return (
+                        <button
+                            key={m}
+                            type="button"
+                            onClick={() => onCambiar({ metodo: m })}
+                            className={cn(
+                                'flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition',
+                                activo
+                                    ? 'border-primary-600/40 bg-primary-50 text-primary-700 ring-2 ring-primary-600/15'
+                                    : 'border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-800',
+                            )}
+                        >
+                            <Icono className="h-3.5 w-3.5" /> {label}
+                        </button>
+                    );
+                })}
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <Input
+                    label="Monto"
+                    icon={Wallet}
+                    type="number"
+                    min="0"
+                    step="0.10"
+                    value={parte.monto}
+                    onChange={(e) => onCambiar({ monto: e.target.value })}
+                />
+                {parte.metodo === 'efectivo' && (
+                    <Input
+                        label="Recibido"
+                        icon={Banknote}
+                        opcional
+                        type="number"
+                        min="0"
+                        step="0.10"
+                        placeholder={parte.monto}
+                        value={parte.recibido}
+                        onChange={(e) => onCambiar({ recibido: e.target.value })}
+                    />
+                )}
+            </div>
+            {parte.metodo === 'efectivo' && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => onCambiar({ recibido: parte.monto })}
+                        className="cursor-pointer rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200"
+                    >
+                        Exacto
+                    </button>
+                    {billetes.map((b) => (
+                        <button
+                            key={b}
+                            type="button"
+                            onClick={() => onCambiar({ recibido: aTexto(b) })}
+                            className="cursor-pointer rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                        >
+                            {soles(b)}
+                        </button>
+                    ))}
+                    {parte.recibido && (
+                        <span
+                            className={cn('ml-auto text-xs font-bold', vuelto < 0 ? 'text-red-600' : 'text-slate-900')}
+                        >
+                            {vuelto < 0 ? `Faltan ${soles(-vuelto)}` : `Vuelto ${soles(vuelto)}`}
+                        </span>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+/* ---------- Movimientos y cierre ---------- */
+
+function MovimientoModal({ cajaId, onClose }: { cajaId: number; onClose: () => void }) {
+    const [tipo, setTipo] = useState<'ingreso' | 'egreso'>('egreso');
+    const [monto, setMonto] = useState('');
+    const [concepto, setConcepto] = useState('');
+    const [errores, setErrores] = useState<Record<string, string>>({});
+    const [enviando, setEnviando] = useState(false);
+
+    const guardar = (e: FormEvent) => {
+        e.preventDefault();
+        router.post(
+            `/cajas/${cajaId}/movimientos`,
+            { tipo, monto: monto || '0', concepto },
+            {
+                preserveScroll: true,
+                onStart: () => setEnviando(true),
+                onFinish: () => setEnviando(false),
+                onSuccess: onClose,
+                onError: setErrores,
+            },
+        );
+    };
+
+    return (
+        <Modal
+            open
+            onClose={onClose}
+            title="Ingreso o egreso de efectivo"
+            size="md"
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onClose}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" form="movimiento" loading={enviando}>
+                        Registrar
+                    </Button>
+                </>
+            }
+        >
+            <form id="movimiento" onSubmit={guardar} className="space-y-4">
+                <div className="grid grid-cols-2 gap-2">
+                    {(
+                        [
+                            ['ingreso', 'Ingreso', ArrowDownCircle, 'Sencillo, fondo extra…'],
+                            ['egreso', 'Egreso', ArrowUpCircle, 'Compras, pagos menores…'],
+                        ] as const
+                    ).map(([t, label, Icono, ayuda]) => (
+                        <button
+                            key={t}
+                            type="button"
+                            onClick={() => setTipo(t)}
+                            className={cn(
+                                'flex cursor-pointer flex-col items-start rounded-xl border p-3 text-left transition',
+                                tipo === t
+                                    ? t === 'ingreso'
+                                        ? 'border-emerald-300 bg-emerald-50 ring-2 ring-emerald-100'
+                                        : 'border-red-300 bg-red-50 ring-2 ring-red-100'
+                                    : 'border-slate-200 hover:border-slate-300',
+                            )}
+                        >
+                            <span
+                                className={cn(
+                                    'flex items-center gap-1.5 text-sm font-bold',
+                                    t === 'ingreso' ? 'text-emerald-700' : 'text-red-600',
+                                )}
+                            >
+                                <Icono className="h-4 w-4" /> {label}
+                            </span>
+                            <span className="text-xs text-slate-500">{ayuda}</span>
+                        </button>
+                    ))}
+                </div>
+                <Input
+                    label="Monto (S/)"
+                    icon={Banknote}
+                    type="number"
+                    min="0"
+                    step="0.10"
+                    placeholder="0.00"
+                    autoFocus
+                    value={monto}
+                    error={errores.monto}
+                    onChange={(e) => setMonto(e.target.value)}
+                />
+                <Input
+                    label="Concepto"
+                    icon={Receipt}
+                    placeholder="Ej. compra de hielo"
+                    value={concepto}
+                    error={errores.concepto}
+                    onChange={(e) => setConcepto(e.target.value)}
+                />
+            </form>
+        </Modal>
+    );
+}
+
+function CierreModal({ turno, pendientes, onClose }: { turno: Turno; pendientes: number; onClose: () => void }) {
+    const r = turno.resumen;
+    const esperado = cent(r.efectivo_esperado);
+    const [contado, setContado] = useState('');
+    const [nota, setNota] = useState('');
+    const [errores, setErrores] = useState<Record<string, string>>({});
+    const [enviando, setEnviando] = useState(false);
+    const diferencia = contado === '' ? null : cent(contado) - esperado;
+
+    const cerrar = (e: FormEvent) => {
+        e.preventDefault();
+        router.post(
+            `/cajas/${turno.caja.id}/cierre`,
+            { monto_contado: contado, nota: nota || null },
+            {
+                preserveScroll: true,
+                onStart: () => setEnviando(true),
+                onFinish: () => setEnviando(false),
+                onSuccess: onClose,
+                onError: setErrores,
+            },
+        );
+    };
+
+    return (
+        <Modal
+            open
+            onClose={onClose}
+            title="Cerrar caja"
+            size="md"
+            footer={
+                <>
+                    <Button variant="secondary" onClick={onClose}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" form="cierre" loading={enviando} disabled={contado === ''}>
+                        <Lock className="h-4 w-4" /> Cerrar caja
+                    </Button>
+                </>
+            }
+        >
+            <form id="cierre" onSubmit={cerrar} className="space-y-4">
+                {pendientes > 0 && (
+                    <Alert variant="warning">
+                        Quedan {pendientes} {pendientes === 1 ? 'cuenta' : 'cuentas'} por cobrar: se cobrarán en la
+                        siguiente caja.
+                    </Alert>
+                )}
+                <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                    <Linea etiqueta="Fondo inicial" valor={soles(cent(r.inicial))} />
+                    <Linea etiqueta="Ventas en efectivo" valor={`+ ${soles(cent(r.por_metodo.efectivo))}`} />
+                    <Linea etiqueta="Ingresos" valor={`+ ${soles(cent(r.ingresos))}`} />
+                    <Linea etiqueta="Egresos" valor={`− ${soles(cent(r.egresos))}`} />
+                    <Linea etiqueta="Debe haber en el cajón" valor={soles(esperado)} fuerte />
+                </div>
+                <Input
+                    label="Efectivo contado (S/)"
+                    icon={Banknote}
+                    type="number"
+                    min="0"
+                    step="0.10"
+                    placeholder="0.00"
+                    autoFocus
+                    value={contado}
+                    error={errores.monto_contado}
+                    onChange={(e) => setContado(e.target.value)}
+                />
+                {diferencia !== null && (
+                    <p
+                        className={cn(
+                            'rounded-xl px-3 py-2 text-center text-sm font-bold',
+                            diferencia === 0
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : diferencia > 0
+                                  ? 'bg-sky-50 text-sky-700'
+                                  : 'bg-red-50 text-red-600',
+                        )}
+                    >
+                        {diferencia === 0
+                            ? 'Cuadra exacto'
+                            : `${diferencia > 0 ? 'Sobran' : 'Faltan'} ${soles(Math.abs(diferencia))}`}
+                    </p>
+                )}
+                <Input
+                    label="Nota"
+                    icon={Receipt}
+                    opcional
+                    placeholder="Ej. faltante por vuelto mal dado"
+                    value={nota}
+                    error={errores.nota}
+                    onChange={(e) => setNota(e.target.value)}
+                />
+            </form>
+        </Modal>
+    );
+}

@@ -14,10 +14,12 @@ import {
     UserCheck,
     Users,
     UtensilsCrossed,
+    Wallet,
     X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Contador from '@/components/Contador';
+import { CuentaEnCabecera } from '@/components/PageHeader';
 import { type Area, type EstadoMesa, type Mesa } from '@/components/Salon';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -267,19 +269,22 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
                         )}
                     </div>
 
-                    {areas.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Pildora activa={filtro === 'todas'} onClick={() => setFiltro('todas')}>
-                                Todas ({mesas.length})
-                            </Pildora>
-                            {(Object.keys(ESTILOS) as EstadoMesa[]).map((estado) => (
-                                <Pildora key={estado} activa={filtro === estado} onClick={() => setFiltro(estado)}>
-                                    <span className={cn('h-2 w-2 rounded-full', ESTILOS[estado].punto)} />
-                                    {ESTILOS[estado].label}: <strong>{cuenta(estado)}</strong>
+                    <div className="flex flex-wrap items-center gap-3">
+                        {areas.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Pildora activa={filtro === 'todas'} onClick={() => setFiltro('todas')}>
+                                    Todas ({mesas.length})
                                 </Pildora>
-                            ))}
-                        </div>
-                    )}
+                                {(Object.keys(ESTILOS) as EstadoMesa[]).map((estado) => (
+                                    <Pildora key={estado} activa={filtro === estado} onClick={() => setFiltro(estado)}>
+                                        <span className={cn('h-2 w-2 rounded-full', ESTILOS[estado].punto)} />
+                                        {ESTILOS[estado].label}: <strong>{cuenta(estado)}</strong>
+                                    </Pildora>
+                                ))}
+                            </div>
+                        )}
+                        <CuentaEnCabecera />
+                    </div>
                 </header>
 
                 {areas.length === 0 ? (
@@ -403,6 +408,8 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
                                     pedido={pedidoDe.get(elegida.id)}
                                     puedeAbrir={puede('pedido.create')}
                                     puedeCuenta={puede('pedido.cuenta')}
+                                    puedeCobrar={puede('pedido.cobrar')}
+                                    onCobrar={(p) => router.visit(`/sucursales/${sucursal.id}/caja?cobrar=${p.id}`)}
                                     puedeJuntar={puede('mesa.estado') && mesas.some(sePuedeJuntar)}
                                     enviando={enviando}
                                     onAbrir={(personas, ninos) => abrir(elegida, personas, ninos)}
@@ -613,10 +620,12 @@ function Inspector({
     pedido,
     puedeAbrir,
     puedeCuenta,
+    puedeCobrar,
     puedeJuntar,
     enviando,
     onAbrir,
     onCuenta,
+    onCobrar,
     onJuntar,
     onSeparar,
 }: {
@@ -627,10 +636,12 @@ function Inspector({
     pedido?: Pedido;
     puedeAbrir: boolean;
     puedeCuenta: boolean;
+    puedeCobrar: boolean;
     puedeJuntar: boolean;
     enviando: boolean;
     onAbrir: (personas: number, ninos: number) => void;
     onCuenta: (pedido: Pedido) => void;
+    onCobrar: (pedido: Pedido) => void;
     onJuntar: () => void;
     onSeparar: (mesa: Mesa) => void;
 }) {
@@ -774,9 +785,20 @@ function Inspector({
                             </div>
 
                             {pedido.estado === 'por_cobrar' ? (
-                                <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-center text-xs font-semibold text-sky-700">
-                                    Cuenta pedida: esperando el cobro en caja.
-                                </p>
+                                puedeCobrar ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => onCobrar(pedido)}
+                                        className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                                    >
+                                        <Wallet className="h-3.5 w-3.5" />
+                                        Cobrar en caja
+                                    </button>
+                                ) : (
+                                    <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-center text-xs font-semibold text-sky-700">
+                                        Cuenta pedida: esperando el cobro en caja.
+                                    </p>
+                                )
                             ) : (
                                 <div className="grid grid-cols-2 gap-2">
                                     {puedeCuenta && (

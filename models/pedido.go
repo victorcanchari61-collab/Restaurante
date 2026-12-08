@@ -27,12 +27,22 @@ type Pedido struct {
 	Ninos      int             `json:"ninos"`
 	Total      numeric.Decimal `json:"total"`
 	Rondas     int             `json:"rondas"`
+	CajaID     *int64          `json:"caja_id"`
+	Descuento  numeric.Decimal `json:"descuento"`
+	Propina    numeric.Decimal `json:"propina"`
+	CobradoEn  *time.Time      `json:"cobrado_en"`
 	CreatedAt  time.Time       `json:"created_at"`
 	UpdatedAt  time.Time       `json:"updated_at"`
 
 	Mesa  *Mesa        `json:"mesa,omitzero" model:"belongs_to"`
 	User  *User        `json:"user,omitzero" model:"belongs_to"`
 	Items []PedidoItem `json:"items,omitzero" model:"has_many"`
+	Pagos []Pago       `json:"pagos,omitzero" model:"has_many"`
+}
+
+// PorPagar es lo que se cobra: el total de los platos, menos el descuento, más la propina.
+func (p Pedido) PorPagar() numeric.Decimal {
+	return p.Total.Sub(p.Descuento).Add(p.Propina)
 }
 
 func (Pedido) TableName() string {

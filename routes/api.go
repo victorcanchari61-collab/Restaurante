@@ -8,7 +8,11 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/api/areas"
+	"app/handlers/api/cajacierres"
+	"app/handlers/api/cajamovimientos"
+	"app/handlers/api/cajas"
 	"app/handlers/api/categorias"
+	"app/handlers/api/cobros"
 	"app/handlers/api/comensales"
 	"app/handlers/api/cuentas"
 	"app/handlers/api/envios"
@@ -77,6 +81,12 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/pedidos/{pedido}/envios", envios.Store).Name("api.envios.store")
 		route.Post("/pedidos/{pedido}/cuenta", cuentas.Store).Name("api.cuentas.store")
 		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("api.comensales.update")
+		route.Post("/pedidos/{pedido}/cobro", cobros.Store).Name("api.cobros.store")
+
+		route.Get("/sucursales/{sucursal}/caja", cajas.Show).Name("api.cajas.show")
+		route.Post("/sucursales/{sucursal}/caja", cajas.Store).Name("api.cajas.store")
+		route.Post("/cajas/{caja}/movimientos", cajamovimientos.Store).Name("api.cajamovimientos.store")
+		route.Post("/cajas/{caja}/cierre", cajacierres.Store).Name("api.cajacierres.store")
 	})
 }
 

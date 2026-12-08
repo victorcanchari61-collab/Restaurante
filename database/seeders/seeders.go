@@ -26,12 +26,17 @@ var permissions = []string{
 	"estacion.list", "estacion.create", "estacion.edit", "estacion.delete",
 	"categoria.create", "categoria.edit", "categoria.delete",
 	"producto.list", "producto.create", "producto.edit", "producto.delete",
-	"pedido.list", "pedido.create", "pedido.cuenta",
+	"pedido.list", "pedido.create", "pedido.cuenta", "pedido.cobrar",
+	"caja.list", "caja.abrir", "caja.cerrar", "caja.movimiento",
 }
 
 // Permisos de partida de cada rol operativo; el Admin recibe todos.
 var permisosPorRol = map[string][]string{
 	models.RoleMesero: {"mesa.list", "mesa.estado", "producto.list", "pedido.list", "pedido.create", "pedido.cuenta"},
+	models.RoleCajero: {
+		"mesa.list", "producto.list", "pedido.list", "pedido.cuenta", "pedido.cobrar",
+		"caja.list", "caja.abrir", "caja.cerrar", "caja.movimiento",
+	},
 }
 
 var roles = []string{

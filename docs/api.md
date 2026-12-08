@@ -126,7 +126,7 @@ Para mostrar la carta usa `GET /categorias` y ofrece solo los productos con `act
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/sucursales/{id}/pedidos` | `pedido.list` | `200`, pedidos abiertos o por cobrar, con su `user` (mesero) e `items` (platos enviados) |
+| GET | `/sucursales/{id}/pedidos` | `pedido.list` | `200`, pedidos abiertos o por cobrar, con su `mesa`, `user` (mesero) e `items` (platos enviados) |
 | POST | `/mesas/{id}/pedidos` | `pedido.create` | `201` con el pedido nuevo; `200` si la mesa ya tenía uno abierto (devuelve ese) |
 | GET | `/pedidos/{id}` | `pedido.list` | `200`, pedido con `mesa`, `user` e `items` |
 | POST | `/pedidos/{id}/envios` | `pedido.create` | `201`, el pedido actualizado con sus `items` |
@@ -152,6 +152,52 @@ Enviar a cocina:
 
 Estados del pedido: `abierto`, `por_cobrar`, `pagado`, `anulado`.
 Estados de cada plato: `enviado` (en cocina), `listo`, `entregado`, `anulado`.
+
+## Caja y cobro (cajero)
+
+Cada sucursal tiene como máximo **una caja abierta** (un turno). Las cuentas se cobran en la caja abierta de la sucursal del pedido.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/caja` | `caja.list` | `200`, `{ data: turno }`, o `{ data: null }` si la caja está cerrada |
+| POST | `/sucursales/{id}/caja` | `caja.abrir` | `201`, `{ data: caja }`. `422` si ya hay una abierta |
+| POST | `/cajas/{id}/movimientos` | `caja.movimiento` | `201`, `{ data: movimiento }` |
+| POST | `/cajas/{id}/cierre` | `caja.cerrar` | `200`, `{ data: caja }` con `monto_esperado` y `monto_contado` |
+| POST | `/pedidos/{id}/cobro` | `pedido.cobrar` | `200`, `{ data: pedido }` con sus `pagos`. El pedido pasa a `pagado` y la mesa queda `libre` |
+
+Los montos van como texto con punto decimal (`"25.50"`); también se aceptan números. Las respuestas los devuelven como texto.
+
+Abrir caja: `{ "monto_inicial": "100.00" }`, el sencillo que hay en el cajón.
+
+Ingreso o egreso de efectivo: `{ "tipo": "egreso", "monto": "12.00", "concepto": "Compra de hielo" }`. `tipo` es `ingreso` o `egreso`.
+
+Cerrar caja: `{ "monto_contado": "118.00", "nota": "opcional" }`. El servidor calcula `monto_esperado` = fondo inicial + ventas en efectivo + ingresos − egresos.
+
+Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cobrar`):
+
+```json
+{
+  "descuento": "5.00",
+  "propina": "10.00",
+  "pagos": [
+    { "metodo": "efectivo", "monto": "30.00", "recibido": "50.00" },
+    { "metodo": "yape", "monto": "25.00" }
+  ]
+}
+```
+
+- `metodo`: `efectivo`, `tarjeta`, `yape`, `plin` o `transferencia`.
+- La suma de los `monto` debe ser exactamente `total - descuento + propina`; si no, `422` en `pagos`.
+- `recibido` (opcional, solo en efectivo) es lo que entrega el cliente; el `vuelto` se calcula. Si no alcanza: `422` en `pagos.N.recibido`.
+- Para dividir la cuenta (por comensal o en partes iguales) se mandan varios pagos.
+- Sin caja abierta: `422` en `pedido` con "Abre la caja antes de cobrar.". Una cuenta ya cobrada: `422` en `pedido`.
+
+El turno (`GET /sucursales/{id}/caja`) trae:
+
+- `caja`: la caja abierta.
+- `resumen`: `inicial`, `por_metodo` (`{ "efectivo": "30.00", "yape": "25.00" }`), `ventas`, `cuentas`, `descuentos`, `propinas`, `ingresos`, `egresos` y `efectivo_esperado`.
+- `movimientos`: los ingresos y egresos, del más reciente al más antiguo.
+- `cobrados`: los pedidos cobrados, con su `mesa` y sus `pagos`.
 
 ## Errores
 

@@ -34,10 +34,10 @@
     --grad-end: #ea580c;
 }
 
-/* Catálogo e inventario: tonos algo más hondos para que el texto blanco se lea. */
+/* La carta: naranja tostado (la cocina). Tonos algo hondos para que el texto blanco se lea. */
 [data-sys='catalogo'] {
-    --grad-start: #4d7c0f;
-    --grad-end: #a16207;
+    --grad-start: #c2410c;
+    --grad-end: #d97706;
 }
 
 [data-sys='compras'] {
@@ -45,6 +45,7 @@
     --grad-end: #c026d3;
 }
 
+/* Inventario: tonos algo más hondos para que el texto blanco se lea. */
 [data-sys='inventario'] {
     --grad-start: #15803d;
     --grad-end: #4d7c0f;

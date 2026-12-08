@@ -198,15 +198,7 @@ export default function ColumnaPestanas({
                         'fixed inset-y-0 z-40 hidden w-3 [@media(hover:hover)]:block',
                         derecha ? 'right-0' : 'left-0',
                     )}
-                >
-                    <span
-                        className={cn(
-                            'absolute top-1/2 h-24 w-1 -translate-y-1/2 rounded-full bg-slate-300 transition-opacity duration-200',
-                            derecha ? 'right-1' : 'left-1',
-                            visible && 'opacity-0',
-                        )}
-                    />
-                </div>
+                />
             )}
 
             <nav
@@ -216,7 +208,7 @@ export default function ColumnaPestanas({
                 onFocus={autoOcultar ? (e) => e.target.matches(':focus-visible') && mostrar() : undefined}
                 onBlur={autoOcultar ? () => ocultar() : undefined}
                 className={cn(
-                    'fixed top-14 z-40 flex max-h-[calc(100vh-8.5rem)] w-56 flex-col rounded-2xl border border-slate-200 bg-white p-1.5',
+                    'fixed top-1/2 z-40 flex max-h-[calc(100vh-8.5rem)] w-44 -translate-y-1/2 flex-col rounded-2xl border border-slate-200 bg-white p-1.5',
                     'shadow-[0_18px_45px_-18px_rgb(15_23_42/0.25)] transition-transform duration-200 ease-out',
                     derecha ? 'right-3' : 'left-3',
                     !visible &&

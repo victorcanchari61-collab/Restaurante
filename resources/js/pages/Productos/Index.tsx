@@ -251,19 +251,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
     return (
         <AppLayout title="Productos">
             <Head title="Productos" />
-            <PageHeader
-                title="Productos"
-                actions={
-                    tab === 'productos'
-                        ? categorias.length > 0 &&
-                          puede('producto.create') && (
-                              <CreateButton onClick={() => abrirProducto(null)}>Nuevo producto</CreateButton>
-                          )
-                        : puede('categoria.create') && (
-                              <CreateButton onClick={() => abrirCategoria(null)}>Nueva categoría</CreateButton>
-                          )
-                }
-            />
+            <PageHeader title="Productos" />
 
             <div className="mb-4">
                 <Tabs
@@ -273,6 +261,16 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                     ]}
                     value={tab}
                     onChange={setTab}
+                    extra={
+                        tab === 'productos'
+                            ? categorias.length > 0 &&
+                              puede('producto.create') && (
+                                  <CreateButton onClick={() => abrirProducto(null)}>Nuevo producto</CreateButton>
+                              )
+                            : puede('categoria.create') && (
+                                  <CreateButton onClick={() => abrirCategoria(null)}>Nueva categoría</CreateButton>
+                              )
+                    }
                 />
             </div>
 

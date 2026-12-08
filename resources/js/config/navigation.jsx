@@ -8,6 +8,7 @@ import {
     LayoutDashboard,
     ShoppingBag,
     SlidersHorizontal,
+    Wallet,
 } from 'lucide-react';
 
 /**
@@ -28,6 +29,13 @@ export const navigation = [
                 to: '/pos',
                 permiso: 'pedido.list',
                 coincide: /^\/pos$|^\/sucursales\/\d+\/pedidos$|^\/pedidos\//,
+            },
+            {
+                label: 'Caja',
+                icon: Wallet,
+                to: '/caja',
+                permiso: 'caja.list',
+                coincide: /^\/caja$|^\/sucursales\/\d+\/caja$/,
             },
         ],
     },
