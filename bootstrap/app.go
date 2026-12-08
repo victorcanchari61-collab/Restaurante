@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"slices"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -41,6 +43,8 @@ func Options() laravel.Options {
 				// El navegador solo cifra el historial en un contexto seguro (HTTPS).
 				EncryptHistory: strings.HasPrefix(cfg.App.URL, "https://"),
 			})
+			m.Web.Append(models.GastarAlTerminar{})
+			m.API.Append(models.GastarAlTerminar{})
 		},
 		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views: resources.Views,
@@ -64,6 +68,7 @@ func share(r *web.Request) (inertia.Props, error) {
 	permissions := []string{}
 	sucursales := []models.Sucursal{}
 	var elegida int64
+	pendientes := 0
 
 	if user != nil {
 		var err error
@@ -74,14 +79,21 @@ func share(r *web.Request) (inertia.Props, error) {
 			return nil, err
 		}
 		elegida = sucursalactiva.Elegida(r, sucursales)
+		// Quien resuelve solicitudes ve cuántas esperan, sin tener que entrar a Accesos.
+		if slices.Contains(permissions, "acceso.edit") {
+			if pendientes, err = model.Query[models.SolicitudPermiso]().WhereEq("estado", models.SolicitudPendiente).Count(r); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	return inertia.Props{
-		"name":             config.From(r).App.Name,
-		"status":           r.Session().Get("status"),
-		"auth.user":        user,
-		"auth.permissions": permissions,
-		"sucursales":       sucursales,
-		"sucursal_activa":  elegida,
+		"name":                   config.From(r).App.Name,
+		"status":                 r.Session().Get("status"),
+		"auth.user":              user,
+		"auth.permissions":       permissions,
+		"sucursales":             sucursales,
+		"sucursal_activa":        elegida,
+		"solicitudes_pendientes": pendientes,
 	}, nil
 }

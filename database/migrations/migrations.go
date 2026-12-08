@@ -33,4 +33,7 @@ var All = []db.Migration{
 	{Name: "2026_12_08_195928_create_comprobante_lineas_table", Run: createComprobanteLineasTable},
 	{Name: "2026_12_08_203718_add_nota_to_comprobantes_table", Run: addNotaToComprobantesTable},
 	{Name: "2026_12_08_205340_add_descripcion_to_roles_table", Run: addDescripcionToRolesTable},
+	{Name: "2026_12_08_211500_add_horario_to_permission_role_table", Run: addHorarioToPermissionRoleTable},
+	{Name: "2026_12_08_211506_create_permisos_usuario_table", Run: createPermisosUsuarioTable},
+	{Name: "2026_12_08_211511_create_solicitudes_permiso_table", Run: createSolicitudesPermisoTable},
 }

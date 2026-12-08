@@ -4,6 +4,7 @@ package accesos
 import (
 	"context"
 	"slices"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -21,16 +22,65 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	lista, err := roles.Listado(r)
+	props, err := Datos(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Accesos/Index", inertia.Props{
-		"roles":    lista,
-		"catalogo": models.Catalogo,
-		"acciones": models.Acciones,
-	})
+	return inertia.Render("Accesos/Index", props)
+}
+
+// Datos es todo lo que muestran las cuatro pestañas: la matriz por rol, los permisos sueltos
+// de cada persona, los horarios y la bandeja de solicitudes.
+func Datos(r *web.Request) (map[string]any, error) {
+	lista, err := roles.Listado(r)
+	if err != nil {
+		return nil, err
+	}
+
+	ids := make([]int64, len(lista))
+	for i, role := range lista {
+		ids[i] = role.ID
+	}
+	horarios, err := models.PermisosDeRoles(r, ids...)
+	if err != nil {
+		return nil, err
+	}
+	horarios = slices.DeleteFunc(horarios, func(p models.PermisoDeRol) bool { return p.HoraDesde == nil && p.HoraHasta == nil })
+
+	usuarios, err := model.Query[models.User]().With("roles").OrderBy("name").Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	sueltos, err := model.Query[models.PermisoUsuario]().With("otorgante").OrderByDesc("id").Limit(500).Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	// Lo pendiente arriba aunque sea lo más viejo: es lo único sobre lo que hay algo que hacer.
+	solicitudes, err := model.Query[models.SolicitudPermiso]().With("user").
+		OrderByRaw("estado = 'pendiente' desc").OrderByDesc("id").Limit(200).Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	ahora := time.Now()
+	vigentes := map[int64]bool{}
+	for _, p := range sueltos {
+		vigentes[p.ID] = p.Vigente(ahora)
+	}
+
+	return map[string]any{
+		"roles":       lista,
+		"catalogo":    models.Catalogo,
+		"acciones":    models.Acciones,
+		"horarios":    horarios,
+		"usuarios":    usuarios,
+		"sueltos":     sueltos,
+		"vigentes":    vigentes,
+		"solicitudes": solicitudes,
+	}, nil
 }
 
 func Update(r *web.Request) *web.Response {

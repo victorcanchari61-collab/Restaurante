@@ -104,5 +104,5 @@ func TestValidationMessagesAreInSpanish(t *testing.T) {
 
 	client.ActingAs(&mesero).GetJSON("/api/sucursales").
 		AssertForbidden().
-		AssertJSONPath("message", "No tienes permiso para realizar esta acción.")
+		AssertJSONPath("message", "Tu rol no te deja entrar a Sucursales. Puedes solicitar el permiso.")
 }

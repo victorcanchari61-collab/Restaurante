@@ -34,6 +34,11 @@ export default function Tabs({ items = [], value, onChange, color = 'primary', e
                         >
                             {Icon && <Icon className="h-4 w-4" />}
                             {item.label}
+                            {item.badge ? (
+                                <span className="rounded-full bg-slate-100 px-1.5 text-xs font-semibold text-slate-600">
+                                    {item.badge}
+                                </span>
+                            ) : null}
                         </button>
                     );
                 })}

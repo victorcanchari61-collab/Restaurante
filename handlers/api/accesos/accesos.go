@@ -6,26 +6,23 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/accesos"
-	"app/handlers/roles"
 	"app/models"
 )
 
-// El catálogo de pantallas y acciones, y lo que tiene cada rol.
+// Lo de las cuatro pestañas: roles (en "data"), catálogo, horarios, usuarios, permisos sueltos y solicitudes.
 func Index(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.Can("acceso.list")); err != nil {
 		return web.Fail(err)
 	}
 
-	lista, err := roles.Listado(r)
+	datos, err := accesos.Datos(r)
 	if err != nil {
 		return web.Fail(err)
 	}
+	datos["data"] = datos["roles"]
+	delete(datos, "roles")
 
-	return web.JSON(map[string]any{
-		"data":     lista,
-		"catalogo": models.Catalogo,
-		"acciones": models.Acciones,
-	})
+	return web.JSON(datos)
 }
 
 func Update(r *web.Request) *web.Response {

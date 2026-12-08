@@ -23,16 +23,20 @@ import (
 	"app/handlers/api/envios"
 	"app/handlers/api/estaciones"
 	"app/handlers/api/facturacion"
+	"app/handlers/api/horarios"
 	"app/handlers/api/me"
 	"app/handlers/api/mesaestados"
 	"app/handlers/api/mesajuntas"
 	"app/handlers/api/mesaposiciones"
 	"app/handlers/api/mesas"
 	"app/handlers/api/pedidos"
+	"app/handlers/api/permisosusuario"
 	"app/handlers/api/pintokens"
 	"app/handlers/api/productos"
 	"app/handlers/api/roles"
 	"app/handlers/api/series"
+	"app/handlers/api/solicitudespermiso"
+	"app/handlers/api/solicitudrespuestas"
 	"app/handlers/api/sucursales"
 	"app/handlers/api/tokens"
 	"app/handlers/api/usuarios"
@@ -68,6 +72,12 @@ func API(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/accesos", accesos.Index).Name("api.accesos.index")
 		route.Put("/accesos/{role}", accesos.Update).Name("api.accesos.update")
+		route.Put("/roles/{role}/horarios", horarios.Update).Name("api.horarios.update")
+		route.Post("/usuarios/{usuario}/permisos", permisosusuario.Store).Name("api.permisos-usuario.store")
+		route.Delete("/permisos-usuario/{permiso}", permisosusuario.Destroy).Name("api.permisos-usuario.destroy")
+		route.Get("/solicitudes-permiso/create", solicitudespermiso.Create).Name("api.solicitudes-permiso.create")
+		route.Post("/solicitudes-permiso", solicitudespermiso.Store).Name("api.solicitudes-permiso.store")
+		route.Post("/solicitudes-permiso/{solicitud}/respuesta", solicitudrespuestas.Store).Name("api.solicitudes-permiso.respuesta")
 
 		route.Get("/sucursales/{sucursal}/areas", areas.Index).Name("api.areas.index")
 		route.Post("/sucursales/{sucursal}/areas", areas.Store).Name("api.areas.store")
