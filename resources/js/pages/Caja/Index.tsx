@@ -5,14 +5,12 @@ import {
     Banknote,
     CheckCircle2,
     CreditCard,
-    FileText,
     HandCoins,
     Landmark,
     Lock,
     MinusCircle,
     Percent,
     Plus,
-    Printer,
     Receipt,
     Smartphone,
     Trash2,
@@ -21,7 +19,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import BotonesImprimir, { imprimir } from '@/components/Imprimir';
+import BotonesImprimir, { ImprimirModal, type ComprobanteFlash } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
 import { Alert, Button, Input, Modal, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
@@ -69,12 +67,6 @@ interface ComprobanteEmitido {
     tipo: string;
     serie: string;
     numero: number;
-    estado: string;
-}
-
-interface ComprobanteFlash {
-    id: number;
-    documento: string;
     estado: string;
 }
 
@@ -436,54 +428,6 @@ function TarjetaCuenta({
                 </Button>
             )}
         </div>
-    );
-}
-
-const AVISOS: Record<string, { texto: string; tono: string }> = {
-    emitido: { texto: 'Nota de venta emitida', tono: 'text-slate-600' },
-    aceptado: { texto: 'Aceptada por SUNAT', tono: 'text-emerald-700' },
-    observado: { texto: 'Aceptada por SUNAT con observaciones', tono: 'text-emerald-700' },
-    rechazado: { texto: 'Rechazada por SUNAT: revísala en Comprobantes', tono: 'text-red-600' },
-};
-
-function ImprimirModal({ comprobante, onClose }: { comprobante: ComprobanteFlash; onClose: () => void }) {
-    const aviso = AVISOS[comprobante.estado] ?? {
-        texto: 'SUNAT no respondió: se puede reenviar desde Comprobantes',
-        tono: 'text-amber-700',
-    };
-    const elegir = (formato: 'ticket' | 'a4') => {
-        imprimir(comprobante.id, formato);
-        onClose();
-    };
-
-    return (
-        <Modal open onClose={onClose} title={`Comprobante ${comprobante.documento}`} size="sm">
-            <p className={cn('mb-4 text-sm font-semibold', aviso.tono)}>{aviso.texto}</p>
-            <div className="grid grid-cols-2 gap-2">
-                <button
-                    type="button"
-                    autoFocus
-                    onClick={() => elegir('ticket')}
-                    className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-slate-200 p-4 text-sm font-semibold text-slate-800 hover:border-primary-600/60 hover:bg-primary-50"
-                >
-                    <Printer className="h-6 w-6 text-primary-600" /> Ticket 80 mm
-                </button>
-                <button
-                    type="button"
-                    onClick={() => elegir('a4')}
-                    className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-slate-200 p-4 text-sm font-semibold text-slate-800 hover:border-primary-600/60 hover:bg-primary-50"
-                >
-                    <FileText className="h-6 w-6 text-primary-600" /> Hoja A4
-                </button>
-            </div>
-            <button
-                type="button"
-                onClick={onClose}
-                className="mt-3 w-full cursor-pointer py-1 text-xs font-semibold text-slate-500 hover:text-slate-800"
-            >
-                No imprimir
-            </button>
-        </Modal>
     );
 }
 

@@ -462,7 +462,7 @@ func ComprobanteDelUsuario(r *web.Request) (models.Comprobante, *web.Response) {
 // DeSucursal lista los últimos comprobantes de la sucursal, del más reciente al más antiguo.
 func DeSucursal(ctx context.Context, sucursalID int64) ([]models.Comprobante, error) {
 	return model.Query[models.Comprobante]().
-		WhereEq("sucursal_id", sucursalID).OrderByDesc("id").Limit(500).Get(ctx)
+		WhereEq("sucursal_id", sucursalID).With("lineas").OrderByDesc("id").Limit(500).Get(ctx)
 }
 
 // Index lleva a los comprobantes de la sucursal con la que trabaja el usuario.

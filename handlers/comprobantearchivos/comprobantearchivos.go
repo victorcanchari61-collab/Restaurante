@@ -24,7 +24,7 @@ func Impreso(ctx context.Context, c models.Comprobante, formato string) ([]byte,
 	d := impresion.Documento{Comprobante: c}
 	err := task.Run(ctx,
 		func(ctx context.Context) error {
-			return model.Load(ctx, &d.Comprobante, "lineas")
+			return model.Load(ctx, &d.Comprobante, "lineas", "afectado")
 		},
 		func(ctx context.Context) (err error) {
 			d.Emisor, err = comprobantes.EmisorActual(ctx)
@@ -35,7 +35,8 @@ func Impreso(ctx context.Context, c models.Comprobante, formato string) ([]byte,
 			return err
 		},
 		func(ctx context.Context) error {
-			if c.PedidoID == nil {
+			// Los pagos y la mesa son de la venta, no de una nota que la corrige.
+			if c.PedidoID == nil || c.EsNota() {
 				return nil
 			}
 			pedido, err := model.Query[models.Pedido]().WhereEq("id", *c.PedidoID).With("mesa", "pagos").First(ctx)
@@ -46,6 +47,7 @@ func Impreso(ctx context.Context, c models.Comprobante, formato string) ([]byte,
 	if err != nil {
 		return nil, err
 	}
+	d.Afectado = d.Comprobante.Afectado
 
 	return impresion.PDF(d, formato)
 }

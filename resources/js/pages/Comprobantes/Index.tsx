@@ -1,9 +1,10 @@
-import { Head, router } from '@inertiajs/react';
-import { FileCode2, FileText, Printer, RefreshCw, ShieldCheck } from 'lucide-react';
-import { useState, type ChangeEvent } from 'react';
-import { imprimir } from '@/components/Imprimir';
+import { Head, router, usePage } from '@inertiajs/react';
+import { FileCode2, FileDiff, FileText, Plus, Printer, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { ImprimirModal, imprimir, type ComprobanteFlash } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
-import { Alert, Badge, ConResumen, DataTable, Select } from '@/components/ui';
+import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import { cn } from '@/components/ui/cn';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -11,9 +12,19 @@ import { cifrasDe } from '@/lib/resumenes';
 
 type Estado = 'pendiente' | 'enviando' | 'aceptado' | 'observado' | 'rechazado' | 'error' | 'emitido';
 
+type Tipo = 'NV' | '03' | '01' | '07' | '08';
+
+interface Linea {
+    id: number;
+    descripcion: string;
+    cantidad: string;
+    precio_unitario: string;
+    total: string;
+}
+
 interface Comprobante {
     id: number;
-    tipo: 'NV' | '03' | '01';
+    tipo: Tipo;
     serie: string;
     numero: number;
     entorno: string;
@@ -26,6 +37,10 @@ interface Comprobante {
     sunat_mensaje: string | null;
     tiene_xml: boolean;
     tiene_cdr: boolean;
+    afectado_id: number | null;
+    motivo_codigo: string | null;
+    motivo_descripcion: string | null;
+    lineas?: Linea[];
 }
 
 interface Props {
@@ -35,7 +50,29 @@ interface Props {
     entorno: string;
 }
 
-const TIPOS: Record<Comprobante['tipo'], string> = { NV: 'Nota de venta', '03': 'Boleta', '01': 'Factura' };
+const TIPOS: Record<Tipo, string> = {
+    NV: 'Nota de venta',
+    '03': 'Boleta',
+    '01': 'Factura',
+    '07': 'Nota de crédito',
+    '08': 'Nota de débito',
+};
+
+// Catálogos 09 y 10 de SUNAT: los motivos que se pueden emitir.
+const MOTIVOS_CREDITO: Record<string, string> = {
+    '01': 'Anulación de la operación',
+    '02': 'Anulación por error en el RUC',
+    '06': 'Devolución total',
+    '07': 'Devolución por ítem',
+    '05': 'Descuento por ítem',
+    '09': 'Disminución en el valor',
+};
+const MOTIVOS_DEBITO: Record<string, string> = {
+    '01': 'Intereses por mora',
+    '02': 'Aumento en el valor',
+    '03': 'Penalidades u otros conceptos',
+};
+const TOTALES = ['01', '02', '06'];
 
 const ESTADOS: Record<Estado, { label: string; variant: 'gray' | 'green' | 'red' | 'amber' | 'blue' }> = {
     emitido: { label: 'Emitida', variant: 'gray' },
@@ -48,6 +85,9 @@ const ESTADOS: Record<Estado, { label: string; variant: 'gray' | 'green' | 'red'
 };
 
 const reenviable = (c: Comprobante) => c.tipo !== 'NV' && ['pendiente', 'error', 'enviando'].includes(c.estado);
+const corregible = (c: Comprobante) => ['01', '03'].includes(c.tipo) && ['aceptado', 'observado'].includes(c.estado);
+const cent = (v: string | number) => Math.round(Number(v || 0) * 100);
+const soles = (c: number) => `S/ ${(c / 100).toFixed(2)}`;
 
 const fecha = (s: string) =>
     new Date(s).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -55,6 +95,22 @@ const fecha = (s: string) =>
 export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, entorno }: Props) {
     const puede = usePermisos();
     const [enviando, setEnviando] = useState<number | null>(null);
+    const [corrigiendo, setCorrigiendo] = useState<Comprobante | null>(null);
+    const [emitido, setEmitido] = useState<ComprobanteFlash | null>(null);
+    const { flash } = usePage();
+
+    useEffect(() => {
+        if (flash.comprobante) setEmitido(flash.comprobante as ComprobanteFlash);
+    }, [flash]);
+
+    const porId = useMemo(() => new Map(comprobantes.map((c) => [c.id, c])), [comprobantes]);
+    const notasDe = useMemo(() => {
+        const notas = new Map<number, Comprobante[]>();
+        comprobantes.forEach((c) => {
+            if (c.afectado_id) notas.set(c.afectado_id, [...(notas.get(c.afectado_id) ?? []), c]);
+        });
+        return notas;
+    }, [comprobantes]);
 
     const reenviar = (c: Comprobante) =>
         router.post(
@@ -74,7 +130,23 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                         <span className="block font-semibold text-warm-900">
                             {c.serie}-{c.numero}
                         </span>
-                        <span className="block text-xs text-warm-500">{TIPOS[c.tipo]}</span>
+                        <span className="block text-xs text-warm-500">
+                            {TIPOS[c.tipo]}
+                            {c.afectado_id && porId.get(c.afectado_id) && (
+                                <> · modifica {documento(porId.get(c.afectado_id)!)}</>
+                            )}
+                        </span>
+                        {(notasDe.get(c.id) ?? []).map((n) => (
+                            <span
+                                key={n.id}
+                                className={cn(
+                                    'mt-0.5 mr-1 inline-block rounded px-1.5 text-[10px] font-bold',
+                                    n.tipo === '07' ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700',
+                                )}
+                            >
+                                {n.tipo === '07' ? 'NC' : 'ND'} {documento(n)}
+                            </span>
+                        ))}
                     </span>
                 </span>
             ),
@@ -96,7 +168,11 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
             key: 'total',
             label: 'Total',
             align: 'right',
-            render: (c: Comprobante) => <span className="font-semibold">S/ {Number(c.total).toFixed(2)}</span>,
+            render: (c: Comprobante) => (
+                <span className={cn('font-semibold', c.tipo === '07' && 'text-rose-700')}>
+                    {c.tipo === '07' && '− '}S/ {Number(c.total).toFixed(2)}
+                </span>
+            ),
         },
         {
             key: 'estado',
@@ -115,7 +191,7 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
         },
         {
             type: 'actions',
-            width: '200px',
+            width: '230px',
             key: 'actions',
             label: 'Acciones',
             actions: (c: Comprobante) => (
@@ -136,6 +212,16 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                     >
                         <FileText className="h-4 w-4" />
                     </button>
+                    {corregible(c) && puede('comprobante.nota') && (
+                        <button
+                            aria-label="Nota de crédito o débito"
+                            title="Nota de crédito o débito"
+                            onClick={() => setCorrigiendo(c)}
+                            className={claseAccion('anular')}
+                        >
+                            <FileDiff className="h-4 w-4" />
+                        </button>
+                    )}
                     {reenviable(c) && puede('comprobante.enviar') && (
                         <button
                             aria-label="Enviar a SUNAT"
@@ -203,6 +289,295 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
             <ConResumen cifras={cifrasDe.comprobantes(comprobantes, (t: Comprobante['tipo']) => TIPOS[t])}>
                 <DataTable columns={columnas} rows={comprobantes} searchPlaceholder="Buscar por número o cliente..." />
             </ConResumen>
+
+            {corrigiendo && (
+                <NotaModal
+                    origen={corrigiendo}
+                    acreditado={(notasDe.get(corrigiendo.id) ?? [])
+                        .filter((n) => n.tipo === '07' && n.estado !== 'rechazado')
+                        .reduce((s, n) => s + cent(n.total), 0)}
+                    onClose={() => setCorrigiendo(null)}
+                />
+            )}
+            {emitido && <ImprimirModal comprobante={emitido} onClose={() => setEmitido(null)} />}
         </AppLayout>
+    );
+}
+
+const documento = (c: Comprobante) => `${c.serie}-${c.numero}`;
+
+interface Item {
+    linea_id: number;
+    elegido: boolean;
+    cantidad: string;
+    precio_unitario: string;
+}
+
+function NotaModal({ origen, acreditado, onClose }: { origen: Comprobante; acreditado: number; onClose: () => void }) {
+    const [tipo, setTipo] = useState<'07' | '08'>('07');
+    const [motivo, setMotivo] = useState('01');
+    const [descripcion, setDescripcion] = useState('');
+    const [caja, setCaja] = useState(false);
+    const [items, setItems] = useState<Item[]>(() =>
+        (origen.lineas ?? []).map((l) => ({
+            linea_id: l.id,
+            elegido: false,
+            cantidad: String(Number(l.cantidad)),
+            precio_unitario: Number(l.precio_unitario).toFixed(2),
+        })),
+    );
+    const [conceptos, setConceptos] = useState([{ descripcion: '', monto: '' }]);
+    const [error, setError] = useState<string>();
+    const [enviando, setEnviando] = useState(false);
+
+    const motivos = Object.entries(tipo === '07' ? MOTIVOS_CREDITO : MOTIVOS_DEBITO).filter(
+        ([m]) => tipo === '08' || m !== '02' || origen.tipo === '01',
+    );
+    const total = tipo === '07' && TOTALES.includes(motivo);
+    const saldo = cent(origen.total) - acreditado;
+    const lineas = origen.lineas ?? [];
+
+    const importe =
+        tipo === '08'
+            ? conceptos.reduce((s, c) => s + cent(c.monto), 0)
+            : total
+              ? cent(origen.total)
+              : items
+                    .filter((i) => i.elegido)
+                    .reduce((s, i) => s + Math.round(Number(i.cantidad) * cent(i.precio_unitario)), 0);
+
+    const cambiarTipo = (t: '07' | '08') => {
+        setTipo(t);
+        setMotivo(t === '07' ? '01' : '03');
+        setError(undefined);
+    };
+    const cambiarItem = (k: number, cambio: Partial<Item>) =>
+        setItems((is) => is.map((i, n) => (n === k ? { ...i, ...cambio } : i)));
+
+    const emitir = () =>
+        router.post(
+            `/comprobantes/${origen.id}/notas`,
+            {
+                tipo,
+                motivo,
+                descripcion: descripcion.trim() || null,
+                caja,
+                items:
+                    tipo === '07' && !total
+                        ? items
+                              .filter((i) => i.elegido)
+                              .map(({ linea_id, cantidad, precio_unitario }) => ({
+                                  linea_id,
+                                  cantidad,
+                                  precio_unitario,
+                              }))
+                        : [],
+                conceptos: tipo === '08' ? conceptos : [],
+            },
+            {
+                preserveScroll: true,
+                onStart: () => setEnviando(true),
+                onFinish: () => setEnviando(false),
+                onSuccess: onClose,
+                onError: (errores) => setError(Object.values(errores)[0]),
+            },
+        );
+
+    return (
+        <Modal
+            open
+            onClose={onClose}
+            title={`Nota sobre ${documento(origen)}`}
+            size="2xl"
+            footer={
+                <div className="flex w-full items-center justify-between gap-3">
+                    <span className="text-sm">
+                        {tipo === '07' ? 'Se devuelve' : 'Se cobra'}{' '}
+                        <strong className="text-slate-900">{soles(importe)}</strong>
+                        {tipo === '07' && (
+                            <span className="ml-2 text-xs text-slate-500">Saldo del comprobante: {soles(saldo)}</span>
+                        )}
+                    </span>
+                    <div className="flex gap-2">
+                        <Button variant="secondary" onClick={onClose}>
+                            Cancelar
+                        </Button>
+                        <Button onClick={emitir} loading={enviando} disabled={importe <= 0}>
+                            <FileDiff className="h-4 w-4" /> Emitir nota
+                        </Button>
+                    </div>
+                </div>
+            }
+        >
+            <div className="space-y-4">
+                <p className="text-sm text-slate-600">
+                    {TIPOS[origen.tipo]} {documento(origen)} · {origen.cliente_nombre} · {soles(cent(origen.total))}
+                </p>
+
+                <div className="grid grid-cols-2 gap-2">
+                    {(
+                        [
+                            ['07', 'Nota de crédito', 'Anula, devuelve o rebaja.'],
+                            ['08', 'Nota de débito', 'Cobra un monto adicional.'],
+                        ] as const
+                    ).map(([t, label, ayuda]) => (
+                        <button
+                            key={t}
+                            type="button"
+                            onClick={() => cambiarTipo(t)}
+                            className={cn(
+                                'cursor-pointer rounded-xl border p-3 text-left transition',
+                                tipo === t
+                                    ? 'border-primary-600 bg-primary-50 ring-2 ring-primary-600/30'
+                                    : 'border-slate-200 hover:border-slate-300',
+                            )}
+                        >
+                            <span className="block text-sm font-semibold text-slate-900">{label}</span>
+                            <span className="block text-xs text-slate-500">{ayuda}</span>
+                        </button>
+                    ))}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <Select
+                        label="Motivo"
+                        icon={null}
+                        value={motivo}
+                        onChange={(e) => setMotivo(e.target.value)}
+                        options={motivos.map(([m, nombre]) => ({ value: m, label: `${m} · ${nombre}` }))}
+                    />
+                    <Input
+                        label="Sustento"
+                        opcional
+                        maxLength={250}
+                        placeholder={(tipo === '07' ? MOTIVOS_CREDITO : MOTIVOS_DEBITO)[motivo]}
+                        value={descripcion}
+                        onChange={(e) => setDescripcion(e.target.value)}
+                    />
+                </div>
+
+                {error && <Alert variant="error">{error}</Alert>}
+
+                {total && (
+                    <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">
+                        La nota deja sin efecto todo {documento(origen)} por {soles(cent(origen.total))}.
+                    </p>
+                )}
+
+                {tipo === '07' && !total && (
+                    <div className="overflow-hidden rounded-xl border border-slate-200">
+                        <table className="w-full text-sm">
+                            <thead className="bg-slate-50 text-xs text-slate-500">
+                                <tr>
+                                    <th className="px-3 py-2 text-left font-semibold">Plato</th>
+                                    <th className="w-24 px-2 py-2 text-right font-semibold">Cant.</th>
+                                    <th className="w-28 px-2 py-2 text-right font-semibold">
+                                        {motivo === '07' ? 'P. unit.' : 'Rebaja c/u'}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {lineas.map((l, k) => (
+                                    <tr key={l.id} className={cn(!items[k].elegido && 'text-slate-400')}>
+                                        <td className="px-3 py-1.5">
+                                            <label className="flex cursor-pointer items-center gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={items[k].elegido}
+                                                    onChange={(e) => cambiarItem(k, { elegido: e.target.checked })}
+                                                    className="h-4 w-4 accent-primary-600"
+                                                />
+                                                {Number(l.cantidad)}× {l.descripcion}
+                                            </label>
+                                        </td>
+                                        <td className="px-2 py-1.5">
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                max={Number(l.cantidad)}
+                                                disabled={!items[k].elegido}
+                                                value={items[k].cantidad}
+                                                onChange={(e) => cambiarItem(k, { cantidad: e.target.value })}
+                                                className="h-8 w-full rounded-md bg-field px-2 text-right text-sm disabled:opacity-50"
+                                            />
+                                        </td>
+                                        <td className="px-2 py-1.5">
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="0.10"
+                                                disabled={!items[k].elegido || motivo === '07'}
+                                                value={items[k].precio_unitario}
+                                                onChange={(e) => cambiarItem(k, { precio_unitario: e.target.value })}
+                                                className="h-8 w-full rounded-md bg-field px-2 text-right text-sm disabled:opacity-50"
+                                            />
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+
+                {tipo === '08' && (
+                    <div className="space-y-2">
+                        {conceptos.map((c, k) => (
+                            <div key={k} className="grid grid-cols-[1fr_8rem_auto] items-end gap-2">
+                                <Input
+                                    label={k === 0 ? 'Concepto' : undefined}
+                                    placeholder="Recargo por servicio"
+                                    value={c.descripcion}
+                                    onChange={(e) =>
+                                        setConceptos((cs) =>
+                                            cs.map((x, n) => (n === k ? { ...x, descripcion: e.target.value } : x)),
+                                        )
+                                    }
+                                />
+                                <Input
+                                    label={k === 0 ? 'Monto (S/)' : undefined}
+                                    type="number"
+                                    min="0"
+                                    step="0.10"
+                                    value={c.monto}
+                                    onChange={(e) =>
+                                        setConceptos((cs) =>
+                                            cs.map((x, n) => (n === k ? { ...x, monto: e.target.value } : x)),
+                                        )
+                                    }
+                                />
+                                <button
+                                    type="button"
+                                    aria-label="Quitar concepto"
+                                    disabled={conceptos.length === 1}
+                                    onClick={() => setConceptos((cs) => cs.filter((_, n) => n !== k))}
+                                    className="mb-2 cursor-pointer rounded p-1 text-slate-400 hover:text-red-600 disabled:invisible"
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                </button>
+                            </div>
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => setConceptos((cs) => [...cs, { descripcion: '', monto: '' }])}
+                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-primary-700"
+                        >
+                            <Plus className="h-3.5 w-3.5" /> Otro concepto
+                        </button>
+                    </div>
+                )}
+
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                    <input
+                        type="checkbox"
+                        checked={caja}
+                        onChange={(e) => setCaja(e.target.checked)}
+                        className="h-4 w-4 accent-primary-600"
+                    />
+                    {tipo === '07'
+                        ? 'Devolver el dinero en efectivo (sale de la caja abierta)'
+                        : 'Cobrar en efectivo ahora (entra a la caja abierta)'}
+                </label>
+            </div>
+        </Modal>
     );
 }

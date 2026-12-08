@@ -179,3 +179,102 @@ func TestCobroEmiteBoletasYFacturasEnSunat(t *testing.T) {
 	caja.GetJSON("/api/sucursales/"+itoa(sucursal.ID)+"/comprobantes").AssertOK().AssertJSONPath("data.0.serie", "NV01")
 	caja.Get("/facturacion").AssertForbidden()
 }
+
+// facturacionBeta configura la empresa de pruebas de SUNAT y las series de la sucursal.
+func facturacionBeta(t *testing.T, client *laraveltest.Client, admin models.User, sucursalID int64, series ...string) {
+	t.Helper()
+	config := client.ActingAs(&admin).From("/facturacion")
+	config.PutJSON("/facturacion", map[string]any{
+		"ruc": "20000000001", "razon_social": "Restaurante Demo SAC", "direccion": "Av. Larco 123", "ubigeo": "150122",
+		"departamento": "Lima", "provincia": "Lima", "distrito": "Miraflores", "tasa_igv": "18",
+		"entorno": "beta", "usuario_sol": "moddatos", "clave_sol": "moddatos",
+	}).AssertRedirect("/facturacion")
+	config.PostJSON("/facturacion/certificado", map[string]any{"prueba": true}).AssertRedirect("/facturacion")
+	for i := 0; i+1 < len(series); i += 2 {
+		config.PostJSON("/sucursales/"+itoa(sucursalID)+"/series", map[string]any{"tipo": series[i], "serie": series[i+1]}).
+			AssertRedirect("/facturacion")
+	}
+}
+
+func TestNotasDeCreditoYDebito(t *testing.T) {
+	client := tests.New(t)
+	httpclienttest.New(client).Respond("e-beta.sunat.gob.pe/*", httpclienttest.AnswerFunc(
+		func(*httpclienttest.Request) httpclienttest.Answer {
+			return httpclienttest.Text(respuestaSunat(t, "0", "El comprobante ha sido aceptado"))
+		},
+	))
+
+	admin := userWithRole(t, client, models.RoleAdmin, "facturacion.config", "comprobante.nota", "comprobante.list")
+	mesero := userWithRole(t, client, models.RoleMesero, "pedido.list", "pedido.create", "pedido.cuenta")
+	cajero := userWithRole(t, client, models.RoleCajero, "caja.list", "caja.abrir", "pedido.cobrar", "comprobante.list")
+	sucursal := client.Create(factories.Sucursal)
+	area := crearArea(t, client, sucursal.ID, "Salón")
+	lomo := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado")
+	facturacionBeta(t, client, admin, sucursal.ID,
+		models.TipoBoleta, "B001", models.TipoNotaVenta, "NV01",
+		models.TipoNotaCredito, "BC01", models.TipoNotaCredito, "FC01", models.TipoNotaDebito, "BD01")
+
+	caja := client.ActingAs(&cajero).From("/caja")
+	caja.PostJSON("/sucursales/"+itoa(sucursal.ID)+"/caja", map[string]any{"monto_inicial": "100"}).AssertRedirect("/caja")
+	cobrar := func(mesa, tipo string) models.Comprobante {
+		ruta := cuentaPorCobrar(t, client, mesero, crearMesa(t, client, area.ID, mesa), lomo.ID)
+		caja.PostJSON(ruta+"/cobro", map[string]any{
+			"pagos":       []map[string]any{{"metodo": "efectivo", "monto": "50"}},
+			"comprobante": map[string]any{"tipo": tipo},
+		}).AssertRedirect("/caja")
+		c, err := model.Query[models.Comprobante]().WhereEq("tipo", tipo).OrderByDesc("id").With("lineas").First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	boleta := cobrar("1", models.TipoBoleta)
+	notas := "/comprobantes/" + itoa(boleta.ID) + "/notas"
+	lomos := boleta.Lineas[0].ID
+
+	caja.PostJSON(notas, map[string]any{"tipo": "07", "motivo": "01"}).AssertForbidden()
+
+	// Devuelve uno de los dos lomos y saca el efectivo de la caja.
+	oficina := client.ActingAs(&admin).From("/comprobantes")
+	oficina.PostJSON(notas, map[string]any{"tipo": "07", "motivo": "02"}).
+		AssertInvalidMessage("motivo", "El motivo no vale para esta nota.")
+	oficina.PostJSON(notas, map[string]any{"tipo": "07", "motivo": "07"}).
+		AssertInvalidMessage("items", "Indica qué platos corrige la nota.")
+	devolucion := map[string]any{
+		"tipo": "07", "motivo": "07", "descripcion": "Plato devuelto por el cliente", "caja": true,
+		"items": []map[string]any{{"linea_id": lomos, "cantidad": "1", "precio_unitario": "25"}},
+	}
+	oficina.PostJSON(notas, devolucion).AssertRedirect("/comprobantes")
+	nc := comprobanteDe(t, client, models.TipoNotaCredito, "BC01")
+	if nc.Numero != 1 || nc.Estado != models.ComprobanteAceptado || nc.Total.String() != "25.00" ||
+		*nc.AfectadoID != boleta.ID || nc.XML == nil || !strings.Contains(*nc.XML, "<CreditNote ") ||
+		!strings.Contains(*nc.XML, "<cbc:ReferenceID>B001-1</cbc:ReferenceID>") {
+		t.Fatalf("nota de crédito: %+v", nc)
+	}
+	client.AssertDatabaseHas("caja_movimientos", db.Values{"tipo": models.MovimientoEgreso, "concepto": "Devolución por nota de crédito BC01-1"})
+
+	// Ya no se puede anular entera, ni devolver más de lo que queda.
+	oficina.PostJSON(notas, map[string]any{"tipo": "07", "motivo": "01"}).
+		AssertInvalidMessage("motivo", "Ya hay notas de crédito sobre B001-1: solo puedes emitir una parcial.")
+	devolucion["items"] = []map[string]any{{"linea_id": lomos, "cantidad": "2", "precio_unitario": "25"}}
+	oficina.PostJSON(notas, devolucion).
+		AssertInvalidMessage("items", "Las notas de crédito no pueden pasar del total de B001-1: quedan S/ 25.00.")
+
+	// Una nota de débito cobra un recargo; sobre una boleta va en la serie BD01.
+	oficina.PostJSON(notas, map[string]any{
+		"tipo": "08", "motivo": "03", "conceptos": []map[string]any{{"descripcion": "Recargo por servicio", "monto": "10"}},
+	}).AssertRedirect("/comprobantes")
+	nd := comprobanteDe(t, client, models.TipoNotaDebito, "BD01")
+	if nd.Total.String() != "10.00" || nd.Estado != models.ComprobanteAceptado || !strings.Contains(*nd.XML, "<DebitNote ") {
+		t.Fatalf("nota de débito: %+v", nd)
+	}
+
+	// La nota de venta no se corrige con notas electrónicas.
+	nv := cobrar("2", models.TipoNotaVenta)
+	oficina.PostJSON("/comprobantes/"+itoa(nv.ID)+"/notas", map[string]any{"tipo": "07", "motivo": "01"}).
+		AssertInvalidMessage("tipo", "Las notas se emiten sobre una boleta o una factura.")
+
+	oficina.Get("/comprobantes/"+itoa(nc.ID)+"/archivos/a4").AssertOK().AssertHeader("Content-Type", "application/pdf")
+	oficina.PostJSON("/api/comprobantes/"+itoa(boleta.ID)+"/notas", map[string]any{"tipo": "07", "motivo": "06"}).
+		AssertInvalid("motivo")
+}

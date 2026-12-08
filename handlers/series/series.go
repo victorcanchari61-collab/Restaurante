@@ -26,23 +26,29 @@ type SerieForm struct {
 
 func (f *SerieForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Tipo, reglas.Requerido, reglas.Opcion(models.TipoNotaVenta, models.TipoBoleta, models.TipoFactura)).Label("tipo"),
+		rule.Field(&f.Tipo, reglas.Requerido, reglas.Opcion(models.TipoNotaVenta, models.TipoBoleta, models.TipoFactura,
+			models.TipoNotaCredito, models.TipoNotaDebito)).Label("tipo"),
 		rule.Field(&f.Serie, reglas.Requerido).Label("serie"),
 		rule.Field(&f.Ultimo, reglas.MinNumero(0), reglas.MaxNumero(99999999)).Label("último número").Invalid(reglas.NoEsNumero),
 	)
 }
 
 // SUNAT exige que la serie empiece con F en facturas y con B en boletas, seguida de 3 letras o números.
+// Las notas van en F… si corrigen facturas y en B… si corrigen boletas.
 var formatos = map[string]*regexp.Regexp{
-	models.TipoFactura:   regexp.MustCompile(`^F[A-Z0-9]{3}$`),
-	models.TipoBoleta:    regexp.MustCompile(`^B[A-Z0-9]{3}$`),
-	models.TipoNotaVenta: regexp.MustCompile(`^[A-Z0-9]{1,4}$`),
+	models.TipoFactura:     regexp.MustCompile(`^F[A-Z0-9]{3}$`),
+	models.TipoBoleta:      regexp.MustCompile(`^B[A-Z0-9]{3}$`),
+	models.TipoNotaCredito: regexp.MustCompile(`^[FB][A-Z0-9]{3}$`),
+	models.TipoNotaDebito:  regexp.MustCompile(`^[FB][A-Z0-9]{3}$`),
+	models.TipoNotaVenta:   regexp.MustCompile(`^[A-Z0-9]{1,4}$`),
 }
 
 var ejemplos = map[string]string{
-	models.TipoFactura:   "F001",
-	models.TipoBoleta:    "B001",
-	models.TipoNotaVenta: "NV01",
+	models.TipoFactura:     "F001",
+	models.TipoBoleta:      "B001",
+	models.TipoNotaCredito: "FC01 o BC01",
+	models.TipoNotaDebito:  "FD01 o BD01",
+	models.TipoNotaVenta:   "NV01",
 }
 
 func Crear(r *web.Request) (models.Serie, *web.Response) {

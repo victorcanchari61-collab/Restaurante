@@ -29,7 +29,7 @@ var permissions = []string{
 	"producto.list", "producto.create", "producto.edit", "producto.delete",
 	"pedido.list", "pedido.create", "pedido.cuenta", "pedido.cobrar",
 	"caja.list", "caja.abrir", "caja.cerrar", "caja.movimiento",
-	"comprobante.list", "comprobante.enviar", "facturacion.config",
+	"comprobante.list", "comprobante.enviar", "comprobante.nota", "facturacion.config",
 }
 
 // Permisos de partida de cada rol operativo; el Admin recibe todos.

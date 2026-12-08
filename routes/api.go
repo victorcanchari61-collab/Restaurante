@@ -16,6 +16,7 @@ import (
 	"app/handlers/api/cobros"
 	"app/handlers/api/comensales"
 	"app/handlers/api/comprobanteenvios"
+	"app/handlers/api/comprobantenotas"
 	"app/handlers/api/comprobantes"
 	"app/handlers/api/cuentas"
 	"app/handlers/api/envios"
@@ -97,6 +98,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/sucursales/{sucursal}/comprobantes", comprobantes.Index).Name("api.comprobantes.index")
 		route.Get("/comprobantes/{comprobante}", comprobantes.Show).Name("api.comprobantes.show")
 		route.Post("/comprobantes/{comprobante}/envio", comprobanteenvios.Store).Name("api.comprobanteenvios.store")
+		route.Post("/comprobantes/{comprobante}/notas", comprobantenotas.Store).Name("api.comprobantenotas.store")
 		route.Get("/comprobantes/{comprobante}/archivos/{archivo}", comprobantearchivos.Show).Name("api.comprobantearchivos.show")
 
 		route.Get("/facturacion", facturacion.Show).Name("api.facturacion.show")

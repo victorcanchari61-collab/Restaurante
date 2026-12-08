@@ -18,6 +18,7 @@ import (
 	"app/handlers/comensales"
 	"app/handlers/comprobantearchivos"
 	"app/handlers/comprobanteenvios"
+	"app/handlers/comprobantenotas"
 	"app/handlers/comprobantes"
 	"app/handlers/cuentas"
 	"app/handlers/dashboard"
@@ -103,6 +104,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/comprobantes", comprobantes.Index).Name("comprobantes")
 		route.Get("/sucursales/{sucursal}/comprobantes", comprobantes.Show).Name("comprobantes.show")
 		route.Post("/comprobantes/{comprobante}/envio", comprobanteenvios.Store).Name("comprobanteenvios.store")
+		route.Post("/comprobantes/{comprobante}/notas", comprobantenotas.Store).Name("comprobantenotas.store")
 		route.Get("/comprobantes/{comprobante}/archivos/{archivo}", comprobantearchivos.Show).Name("comprobantearchivos.show")
 
 		route.Get("/facturacion", facturacion.Show).Name("facturacion.show")

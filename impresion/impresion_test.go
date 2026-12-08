@@ -61,9 +61,16 @@ func TestImprimeTicketYA4(t *testing.T) {
 	nota.Comprobante.Tipo, nota.Comprobante.Serie, nota.Comprobante.Estado = models.TipoNotaVenta, "NV01", models.ComprobanteEmitido
 	nota.Comprobante.Hash, nota.Emisor = nil, nil
 
+	credito := ejemplo()
+	afectado := credito.Comprobante
+	codigo, motivo := "07", "Devolución por ítem"
+	credito.Comprobante.Tipo, credito.Comprobante.Serie, credito.Pedido = models.TipoNotaCredito, "BC01", nil
+	credito.Comprobante.MotivoCodigo, credito.Comprobante.MotivoDescripcion = &codigo, &motivo
+	credito.Afectado = &afectado
+
 	// IMPRESION_SALIDA=carpeta deja los PDF para mirarlos.
 	salida := os.Getenv("IMPRESION_SALIDA")
-	for nombre, d := range map[string]Documento{"boleta": boleta, "nota": nota} {
+	for nombre, d := range map[string]Documento{"boleta": boleta, "nota": nota, "credito": credito} {
 		for _, formato := range []string{Ticket, A4} {
 			pdf, err := PDF(d, formato)
 			if err != nil {

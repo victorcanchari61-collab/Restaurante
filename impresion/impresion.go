@@ -27,12 +27,16 @@ type Documento struct {
 	Emisor      *models.Emisor
 	Sucursal    models.Sucursal
 	Pedido      *models.Pedido
+	// Afectado es, en una nota, la boleta o factura que corrige.
+	Afectado *models.Comprobante
 }
 
 var titulos = map[string]string{
-	models.TipoNotaVenta: "NOTA DE VENTA",
-	models.TipoBoleta:    "BOLETA DE VENTA ELECTRÓNICA",
-	models.TipoFactura:   "FACTURA ELECTRÓNICA",
+	models.TipoNotaVenta:   "NOTA DE VENTA",
+	models.TipoBoleta:      "BOLETA DE VENTA ELECTRÓNICA",
+	models.TipoFactura:     "FACTURA ELECTRÓNICA",
+	models.TipoNotaCredito: "NOTA DE CRÉDITO ELECTRÓNICA",
+	models.TipoNotaDebito:  "NOTA DE DÉBITO ELECTRÓNICA",
 }
 
 var documentos = map[string]string{sunat.DocDNI: "DNI", sunat.DocRUC: "RUC", sunat.DocCE: "C.E."}
@@ -93,6 +97,12 @@ func (d Documento) cliente() [][2]string {
 	datos = append(datos, [2]string{"Emisión", c.EmitidoEn.In(sunat.Lima).Format("02/01/2006 15:04")})
 	if d.Pedido != nil && d.Pedido.Mesa != nil {
 		datos = append(datos, [2]string{"Mesa", d.Pedido.Mesa.Numero})
+	}
+	if d.Afectado != nil {
+		datos = append(datos, [2]string{"Modifica", titulos[d.Afectado.Tipo] + " " + d.Afectado.Documento()})
+		if c.MotivoCodigo != nil && c.MotivoDescripcion != nil {
+			datos = append(datos, [2]string{"Motivo", *c.MotivoCodigo + " - " + *c.MotivoDescripcion})
+		}
 	}
 
 	return datos

@@ -20,7 +20,7 @@ import { Alert, Badge, Button, Input, Seccion, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 
-type Tipo = 'NV' | '03' | '01';
+type Tipo = 'NV' | '03' | '01' | '07' | '08';
 
 interface Emisor {
     ruc: string;
@@ -53,8 +53,14 @@ interface Props {
     prueba: { ruc: string; usuario: string; clave: string };
 }
 
-const TIPOS: Record<Tipo, string> = { '01': 'Factura', '03': 'Boleta', NV: 'Nota de venta' };
-const EJEMPLO: Record<Tipo, string> = { '01': 'F001', '03': 'B001', NV: 'NV01' };
+const TIPOS: Record<Tipo, string> = {
+    '01': 'Factura',
+    '03': 'Boleta',
+    NV: 'Nota de venta',
+    '07': 'Nota de crédito',
+    '08': 'Nota de débito',
+};
+const EJEMPLO: Record<Tipo, string> = { '01': 'F001', '03': 'B001', NV: 'NV01', '07': 'FC01', '08': 'FD01' };
 const opciones = { preserveScroll: true };
 
 export default function FacturacionIndex({ emisor, tieneClave, listo, sucursales, prueba }: Props) {

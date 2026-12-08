@@ -231,12 +231,36 @@ Para emitir, agrega `comprobante` al cobro (sin `comprobante`, o con `tipo` vac�
 | GET | `/sucursales/{id}/comprobantes` | `comprobante.list` | `200`, `{ data: [comprobante] }`, los 500 últimos |
 | GET | `/comprobantes/{id}` | `comprobante.list` | `200`, `{ data: comprobante }` con sus `lineas` |
 | POST | `/comprobantes/{id}/envio` | `comprobante.enviar` | `200`, `{ data: comprobante }`. Reenvía uno en `pendiente` o `error`; si SUNAT ya respondió, `422` |
+| POST | `/comprobantes/{id}/notas` | `comprobante.nota` | `201`, `{ data: nota }`. Emite una nota de crédito o débito sobre esa boleta o factura y la envía a SUNAT |
 | GET | `/comprobantes/{id}/archivos/ticket` | `comprobante.list` | El impreso en PDF, ticket de 80 mm |
 | GET | `/comprobantes/{id}/archivos/a4` | `comprobante.list` | El impreso en PDF, hoja A4 |
 | GET | `/comprobantes/{id}/archivos/xml` | `comprobante.list` | El XML firmado |
 | GET | `/comprobantes/{id}/archivos/cdr` | `comprobante.list` | La constancia de SUNAT (zip) |
 
 `estado` de un comprobante: `emitido` (nota de venta), `pendiente`, `enviando`, `aceptado`, `observado` (aceptado con observaciones en `sunat_notas`), `rechazado` o `error` (SUNAT no respondió; se puede reenviar). `sunat_codigo` y `sunat_mensaje` traen la respuesta de SUNAT; `tiene_xml` y `tiene_cdr` dicen qué se puede descargar.
+
+### Notas de crédito y débito
+
+Corrigen una boleta o factura **aceptada** por SUNAT. Salen en la serie de su tipo que empieza con la letra del comprobante: `FC01`/`FD01` para facturas, `BC01`/`BD01` para boletas. Llevan el mismo cliente.
+
+```json
+{
+  "tipo": "07",
+  "motivo": "07",
+  "descripcion": "Plato devuelto por el cliente",
+  "items": [{ "linea_id": 15, "cantidad": "1", "precio_unitario": "25.00" }],
+  "caja": true
+}
+```
+
+- `tipo`: `07` crédito o `08` débito.
+- `motivo` de crédito (catálogo 09): `01` anulación de la operación, `02` anulación por error en el RUC (solo facturas), `06` devolución total, `07` devolución por ítem, `05` descuento por ítem, `09` disminución en el valor. `01`, `02` y `06` anulan todo el comprobante y copian sus líneas; los demás piden `items`.
+- `items` (crédito parcial): `linea_id` de las `lineas` del comprobante, `cantidad` (hasta la original) y `precio_unitario` con IGV (hasta el original; en descuentos, la rebaja por unidad).
+- `motivo` de débito (catálogo 10): `01` intereses por mora, `02` aumento en el valor, `03` penalidades u otros conceptos. Pide `conceptos`: `[{ "descripcion": "Recargo", "monto": "10.00" }]`.
+- `descripcion` (opcional): el sustento que va a SUNAT; si falta, el nombre del motivo.
+- `caja` (opcional): registra en la caja abierta un egreso (crédito) o un ingreso (débito) por el total. Sin caja abierta: `422` en `caja`.
+- Las notas de crédito no pueden pasar del total del comprobante; una que lo anula entero solo se emite si no hay otras.
+- La nota trae `afectado_id`, `motivo_codigo` y `motivo_descripcion`, y se imprime como cualquier comprobante.
 
 ### Configuración (administrador)
 
@@ -252,7 +276,7 @@ Empresa: `ruc`, `razon_social`, `nombre_comercial` (opcional), `direccion`, `ubi
 
 Certificado: `multipart/form-data` con `archivo` (.pem o .pfx, hasta 512 KB) y `clave` (la del .pfx). En beta, `{ "prueba": true }` genera un certificado de prueba.
 
-Serie: `{ "tipo": "03", "serie": "B001", "ultimo": 0 }`. Factura `F` + 3 caracteres, boleta `B` + 3, nota de venta hasta 4. `ultimo` es el último número ya usado (para seguir la numeración de otro sistema).
+Serie: `{ "tipo": "03", "serie": "B001", "ultimo": 0 }`. Factura `F` + 3 caracteres, boleta `B` + 3, notas de crédito (`07`) y débito (`08`) `F` o `B` + 3 (según lo que corrijan), nota de venta hasta 4. `ultimo` es el último número ya usado (para seguir la numeración de otro sistema).
 
 ## Errores
 
