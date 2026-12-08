@@ -15,6 +15,7 @@ import (
 	"app/handlers/envios"
 	"app/handlers/estaciones"
 	"app/handlers/mesaestados"
+	"app/handlers/mesajuntas"
 	"app/handlers/mesaposiciones"
 	"app/handlers/mesas"
 	"app/handlers/pedidos"
@@ -56,6 +57,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/mesas/{mesa}", mesas.Destroy).Name("mesas.destroy")
 		route.Put("/mesas/{mesa}/estado", mesaestados.Update).Name("mesas.estado")
 		route.Put("/mesas/{mesa}/posicion", mesaposiciones.Update).Name("mesas.posicion")
+		route.Post("/mesas/{mesa}/juntas", mesajuntas.Store).Name("mesas.juntas.store")
+		route.Delete("/mesas/{mesa}/juntas", mesajuntas.Destroy).Name("mesas.juntas.destroy")
 
 		route.Get("/estaciones", estaciones.Index).Name("estaciones.index")
 		route.Post("/estaciones", estaciones.Store).Name("estaciones.store")

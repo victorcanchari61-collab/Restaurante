@@ -14,6 +14,7 @@ import (
 	"app/handlers/api/estaciones"
 	"app/handlers/api/me"
 	"app/handlers/api/mesaestados"
+	"app/handlers/api/mesajuntas"
 	"app/handlers/api/mesaposiciones"
 	"app/handlers/api/mesas"
 	"app/handlers/api/pedidos"
@@ -49,6 +50,8 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Delete("/mesas/{mesa}", mesas.Destroy).Name("api.mesas.destroy")
 		route.Put("/mesas/{mesa}/estado", mesaestados.Update).Name("api.mesas.estado")
 		route.Put("/mesas/{mesa}/posicion", mesaposiciones.Update).Name("api.mesas.posicion")
+		route.Post("/mesas/{mesa}/juntas", mesajuntas.Store).Name("api.mesas.juntas.store")
+		route.Delete("/mesas/{mesa}/juntas", mesajuntas.Destroy).Name("api.mesas.juntas.destroy")
 
 		route.Get("/estaciones", estaciones.Index).Name("api.estaciones.index")
 		route.Post("/estaciones", estaciones.Store).Name("api.estaciones.store")

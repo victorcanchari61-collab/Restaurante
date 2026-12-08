@@ -6,8 +6,11 @@ import {
     ALTO,
     ANCHO,
     LADO,
+    FORMAS,
     LeyendaEstados,
     MesaEnPlano,
+    UnionesEnPlano,
+    anchoDe,
     estadosMesa,
     type Area,
     type EstadoMesa,
@@ -149,7 +152,7 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
         const dy = (e.clientY - arrastre.inicioY) * escala();
         setArrastre({
             ...arrastre,
-            x: Math.round(Math.min(Math.max(m.posicion_x + dx, 0), ANCHO - LADO)),
+            x: Math.round(Math.min(Math.max(m.posicion_x + dx, 0), ANCHO - anchoDe(m.forma))),
             y: Math.round(Math.min(Math.max(m.posicion_y + dy, 0), ALTO - LADO)),
             movida: arrastre.movida || Math.abs(dx) + Math.abs(dy) > 4,
         });
@@ -301,6 +304,14 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                                 Sin mesas en esta área
                             </p>
                         )}
+                        <UnionesEnPlano
+                            mesas={mesas}
+                            posicion={(m) =>
+                                arrastre?.id === m.id
+                                    ? { x: arrastre.x, y: arrastre.y }
+                                    : { x: m.posicion_x, y: m.posicion_y }
+                            }
+                        />
                         {mesas.map((m) => {
                             const enArrastre = arrastre?.id === m.id;
                             const x = enArrastre ? arrastre.x : m.posicion_x;
@@ -363,7 +374,7 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                 {detalle && (
                     <div className="space-y-4">
                         <p className="text-sm text-warm-700">
-                            {detalle.capacidad} personas · {detalle.forma === 'redonda' ? 'Redonda' : 'Cuadrada'}
+                            {detalle.capacidad} personas · {FORMAS[detalle.forma]}
                         </p>
                         {puede('mesa.estado') && (
                             <div className="grid grid-cols-3 gap-2">
@@ -473,10 +484,7 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                         value={mesaForm.data.forma}
                         onChange={(e: ChangeEvent<HTMLSelectElement>) => mesaForm.setData('forma', e.target.value)}
                         error={mesaForm.errors.forma}
-                        options={[
-                            { value: 'cuadrada', label: 'Cuadrada' },
-                            { value: 'redonda', label: 'Redonda' },
-                        ]}
+                        options={Object.entries(FORMAS).map(([value, label]) => ({ value, label }))}
                     />
                 </form>
             </Modal>

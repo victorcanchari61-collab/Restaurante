@@ -94,6 +94,9 @@ func TestMesasSeCreanEditanYEliminan(t *testing.T) {
 	client.ActingAs(&admin).Post("/areas/"+itoa(area.ID)+"/mesas", url.Values{"numero": {"2"}, "capacidad": {"0"}, "forma": {"triangular"}}).
 		AssertInvalid("capacidad", "forma")
 
+	client.ActingAs(&admin).Post("/areas/"+itoa(area.ID)+"/mesas", url.Values{"numero": {"3"}, "capacidad": {"8"}, "forma": {"rectangular"}}).
+		AssertRedirect(plano)
+	client.AssertDatabaseHas("mesas", db.Values{"numero": "3", "forma": "rectangular"})
 	client.ActingAs(&admin).Post("/areas/"+itoa(area.ID)+"/mesas", url.Values{"numero": {"2"}, "capacidad": {"6"}, "forma": {"redonda"}}).
 		AssertRedirect(plano)
 	nueva, err := model.Query[models.Mesa]().WhereEq("numero", "2").First(client.Context())

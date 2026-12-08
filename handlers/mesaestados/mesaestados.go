@@ -4,7 +4,6 @@ package mesaestados
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -35,15 +34,19 @@ func Cambiar(r *web.Request) (models.Mesa, *web.Response) {
 		return mesa, fail
 	}
 
+	if fail := mesas.NoUnida(mesa); fail != nil {
+		return mesa, fail
+	}
+
 	form, err := r.Validate[EstadoForm]()
 	if err != nil {
 		return mesa, web.Fail(err)
 	}
 
-	mesa.Estado = form.Estado
-	if err := model.Save(r, &mesa); err != nil {
+	if err := mesas.CambiarEstado(r, mesa.ID, form.Estado); err != nil {
 		return mesa, web.Fail(err)
 	}
+	mesa.Estado = form.Estado
 
 	return mesa, nil
 }

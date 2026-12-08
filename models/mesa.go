@@ -8,13 +8,14 @@ const (
 	MesaReservada = "reservada"
 	MesaPorCobrar = "por_cobrar"
 
-	FormaCuadrada = "cuadrada"
-	FormaRedonda  = "redonda"
+	FormaCuadrada    = "cuadrada"
+	FormaRectangular = "rectangular"
+	FormaRedonda     = "redonda"
 )
 
 var (
 	EstadosMesa = []string{MesaLibre, MesaOcupada, MesaReservada, MesaPorCobrar}
-	FormasMesa  = []string{FormaCuadrada, FormaRedonda}
+	FormasMesa  = []string{FormaCuadrada, FormaRectangular, FormaRedonda}
 )
 
 type Mesa struct {
@@ -26,6 +27,7 @@ type Mesa struct {
 	PosicionX int       `json:"posicion_x"`
 	PosicionY int       `json:"posicion_y"`
 	Estado    string    `json:"estado"`
+	UnidaA    *int64    `json:"unida_a"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 

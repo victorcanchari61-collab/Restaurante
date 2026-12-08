@@ -1,9 +1,11 @@
 package mesas
 
 import (
+	"context"
 	"net/http"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -81,6 +83,31 @@ func MesaDelUsuario(r *web.Request) (models.Mesa, *web.Response) {
 	mesa.Area = &area
 
 	return mesa, nil
+}
+
+// CambiarEstado pone la mesa en el estado dado junto con las mesas unidas a ella.
+// Al quedar libre, el grupo se deshace: cada mesa vuelve a estar sola.
+func CambiarEstado(ctx context.Context, mesaID int64, estado string) error {
+	if _, err := model.Query[models.Mesa]().WhereEq("id", mesaID).Update(ctx, db.Values{"estado": estado}); err != nil {
+		return err
+	}
+
+	valores := db.Values{"estado": estado}
+	if estado == models.MesaLibre {
+		valores["unida_a"] = nil
+	}
+	_, err := model.Query[models.Mesa]().WhereEq("unida_a", mesaID).Update(ctx, valores)
+
+	return err
+}
+
+// NoUnida responde 422 si la mesa forma parte del grupo de otra: se atiende desde la principal.
+func NoUnida(mesa models.Mesa) *web.Response {
+	if mesa.UnidaA == nil {
+		return nil
+	}
+
+	return web.Invalid("mesa", "Esta mesa está unida a otra: atiéndela desde la mesa principal.")
 }
 
 func Store(r *web.Request) *web.Response {

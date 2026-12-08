@@ -13,6 +13,7 @@ import (
 
 var All = []laravel.Seeder{
 	{Name: "database", Run: database},
+	{Name: "salon", Run: salon},
 }
 
 var permissions = []string{

@@ -67,11 +67,20 @@ Un usuario con sucursal asignada solo ve la suya; las demás responden `404`.
 | DELETE | `/mesas/{id}` | `mesa.delete` | `204` |
 | PUT | `/mesas/{id}/estado` | `mesa.estado` | `200` `{ "data": { ... } }` |
 | PUT | `/mesas/{id}/posicion` | `mesa.edit` | `200` `{ "data": { ... } }` |
+| POST | `/mesas/{id}/juntas` | `mesa.estado` | `200` `{ "data": [ principal, ...unidas ] }` |
+| DELETE | `/mesas/{id}/juntas` | `mesa.estado` | `204` |
 
 Campos del área: `nombre` (obligatorio, único en la sucursal), `orden` (número) y `activo`.
-Campos de la mesa: `numero` (obligatorio, único en el área), `capacidad` (1 a 50) y `forma` (`cuadrada` o `redonda`).
+Campos de la mesa: `numero` (obligatorio, único en el área), `capacidad` (1 a 50) y `forma` (`cuadrada`, `rectangular` o `redonda`).
+En el plano la rectangular ocupa el doble de ancho (180 × 90); las otras, 90 × 90.
 Una mesa nueva empieza `libre`. `estado` acepta `libre`, `ocupada` o `reservada`.
 `posicion_x` (0 a 1000) y `posicion_y` (0 a 600) ubican la mesa en un plano de 1000 × 600.
+
+**Mesas juntas** (para un grupo grande): `POST /mesas/{principal}/juntas` con `{ "mesas": [2, 3] }` une esas mesas a la principal.
+Deben ser libres, de la misma área y no tener otras unidas. Cada mesa unida trae `unida_a` con el id de la principal.
+- El pedido se abre siempre en la principal; abrir una mesa unida responde `422`.
+- Las unidas toman el estado de la principal (ocupada, por cobrar…). Cuando la principal queda libre, el grupo se deshace solo.
+- `DELETE /mesas/{id}/juntas`: desde la principal separa todas; desde una unida, solo esa. Las separadas quedan libres.
 
 ## Carta: estaciones, categorías y productos
 

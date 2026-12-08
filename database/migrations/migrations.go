@@ -21,4 +21,5 @@ var All = []db.Migration{
 	{Name: "2026_12_08_152329_create_productos_table", Run: createProductosTable},
 	{Name: "2026_12_08_154607_create_pedidos_table", Run: createPedidosTable},
 	{Name: "2026_12_08_154612_create_pedido_items_table", Run: createPedidoItemsTable},
+	{Name: "2026_12_08_161843_add_unida_a_to_mesas_table", Run: addUnidaAToMesasTable},
 }

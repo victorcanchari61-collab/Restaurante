@@ -78,6 +78,9 @@ func Abrir(r *web.Request) (pedido models.Pedido, creado bool, fail *web.Respons
 	if fail != nil {
 		return pedido, false, fail
 	}
+	if fail := mesas.NoUnida(mesa); fail != nil {
+		return pedido, false, fail
+	}
 
 	form, err := r.Validate[AbrirForm]()
 	if err != nil {
@@ -111,7 +114,7 @@ func Abrir(r *web.Request) (pedido models.Pedido, creado bool, fail *web.Respons
 		}
 		creado = true
 
-		return model.Update(ctx, &mesa, db.Values{"estado": models.MesaOcupada})
+		return mesas.CambiarEstado(ctx, mesa.ID, models.MesaOcupada)
 	})
 	if err != nil {
 		return pedido, false, web.Fail(err)
@@ -148,15 +151,13 @@ func Cancelar(r *web.Request) (models.Pedido, *web.Response) {
 	return pedido, nil
 }
 
-// CambiarMesa pone la mesa del pedido en el estado dado.
+// CambiarMesa pone la mesa del pedido (y las unidas a ella) en el estado dado.
 func CambiarMesa(ctx context.Context, pedido models.Pedido, estado string) error {
 	if pedido.MesaID == nil {
 		return nil
 	}
 
-	_, err := model.Query[models.Mesa]().WhereEq("id", *pedido.MesaID).Update(ctx, db.Values{"estado": estado})
-
-	return err
+	return mesas.CambiarEstado(ctx, *pedido.MesaID, estado)
 }
 
 // Carta lista las categorías activas con sus productos a la venta.
