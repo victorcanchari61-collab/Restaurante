@@ -224,12 +224,15 @@ Para emitir, agrega `comprobante` al cobro (sin `comprobante`, o con `tipo` vac�
 - Sin facturación configurada, o sin serie de ese tipo en la sucursal: `422` en `comprobante.tipo`.
 - Los precios de la carta incluyen IGV: el total del comprobante es `total - descuento` (la propina no entra).
 - La respuesta del cobro trae `comprobantes` con el comprobante emitido y su `estado`.
+- Para imprimirlo, pide su PDF en `ticket` (80 mm, con mesa, pagos y vuelto) o `a4`. Boletas y facturas llevan el QR y el resumen (hash) que exige SUNAT.
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
 | GET | `/sucursales/{id}/comprobantes` | `comprobante.list` | `200`, `{ data: [comprobante] }`, los 500 últimos |
 | GET | `/comprobantes/{id}` | `comprobante.list` | `200`, `{ data: comprobante }` con sus `lineas` |
 | POST | `/comprobantes/{id}/envio` | `comprobante.enviar` | `200`, `{ data: comprobante }`. Reenvía uno en `pendiente` o `error`; si SUNAT ya respondió, `422` |
+| GET | `/comprobantes/{id}/archivos/ticket` | `comprobante.list` | El impreso en PDF, ticket de 80 mm |
+| GET | `/comprobantes/{id}/archivos/a4` | `comprobante.list` | El impreso en PDF, hoja A4 |
 | GET | `/comprobantes/{id}/archivos/xml` | `comprobante.list` | El XML firmado |
 | GET | `/comprobantes/{id}/archivos/cdr` | `comprobante.list` | La constancia de SUNAT (zip) |
 

@@ -41,7 +41,17 @@ func TestEnvioBeta(t *testing.T) {
 	factura.Tipo, factura.Serie = sunat.Factura, "F001"
 	factura.Cliente = sunat.Cliente{TipoDoc: sunat.DocRUC, NumDoc: "20100066603", Nombre: "CLIENTE DE PRUEBA SAC", Direccion: "AV. LIMA 456"}
 
-	for _, c := range []sunat.Comprobante{factura, boleta} {
+	// Las notas corrigen la factura: la de crédito la anula y la de débito cobra un recargo.
+	credito := factura
+	credito.Tipo, credito.Serie = sunat.NotaCredito, "FC01"
+	credito.Referencia = &sunat.Referencia{Tipo: sunat.Factura, Documento: factura.Documento(), Motivo: "01",
+		Descripcion: "Anulación de la operación"}
+	debito := factura
+	debito.Tipo, debito.Serie = sunat.NotaDebito, "FD01"
+	debito.Referencia = &sunat.Referencia{Tipo: sunat.Factura, Documento: factura.Documento(), Motivo: "03",
+		Descripcion: "Recargo por consumo"}
+
+	for _, c := range []sunat.Comprobante{factura, boleta, credito, debito} {
 		firmado, _, err := sunat.Firmar(c.XML(), cert)
 		if err != nil {
 			t.Fatal(err)

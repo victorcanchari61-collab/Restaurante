@@ -128,7 +128,15 @@ func TestCobroEmiteBoletasYFacturasEnSunat(t *testing.T) {
 	sunat.AssertSent(func(req *httpclienttest.Request) bool {
 		return strings.Contains(string(req.Body), "<wsse:Username>20000000001MODDATOS</wsse:Username>")
 	})
-	caja.Get("/comprobantes/" + itoa(b.ID) + "/archivos/xml").AssertOK()
+	archivos := "/comprobantes/" + itoa(b.ID) + "/archivos/"
+	caja.Get(archivos + "xml").AssertOK()
+	for _, formato := range []string{"ticket", "a4"} {
+		caja.Get(archivos+formato).AssertOK().
+			AssertHeader("Content-Type", "application/pdf").
+			AssertHeaderContains("Content-Disposition", "inline").
+			AssertSee("%PDF")
+	}
+	caja.Get(archivos + "otro").AssertNotFound()
 
 	// La factura necesita RUC; con descuento, el IGV sale del monto ya descontado.
 	ruta = cuentaPorCobrar(t, client, mesero, crearMesa(t, client, area.ID, "2"), lomo.ID)

@@ -1,0 +1,87 @@
+package impresion
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"go.laravel.com/numeric"
+
+	"app/models"
+	"app/sunat"
+)
+
+func ejemplo() Documento {
+	hash, mensaje, comercial := "dGVzdGhhc2gxMjM0NTY3ODkw", "La Boleta numero B001-1, ha sido aceptada", "Restaurante Demo"
+	efectivo := numeric.MustParse("100")
+	mesa := models.Mesa{Numero: "5"}
+	linea := func(cant int64, nombre, total string) models.ComprobanteLinea {
+		t := numeric.MustParse(total)
+		valor := t.Mul(numeric.FromInt(100)).Div(numeric.FromInt(118), 2)
+		return models.ComprobanteLinea{
+			Descripcion: nombre, Unidad: "NIU", Cantidad: numeric.FromInt(cant), Afectacion: sunat.Gravado,
+			PrecioUnitario: t.Div(numeric.FromInt(cant), 10), ValorVenta: valor, IGV: t.Sub(valor), Total: t,
+		}
+	}
+
+	return Documento{
+		Comprobante: models.Comprobante{
+			Tipo: models.TipoBoleta, Serie: "B001", Numero: 1, Entorno: sunat.Beta, Estado: models.ComprobanteAceptado,
+			EmitidoEn: time.Date(2026, 12, 8, 20, 12, 0, 0, time.UTC), Moneda: "PEN",
+			ClienteTipoDoc: sunat.DocDNI, ClienteNumDoc: "45678912", ClienteNombre: "MARÍA PEÑA QUISPE",
+			OpGravadas: numeric.MustParse("74.15"), IGV: numeric.MustParse("13.35"), Total: numeric.MustParse("87.50"),
+			Hash: &hash, SunatMensaje: &mensaje,
+			Lineas: []models.ComprobanteLinea{
+				linea(2, "Lomo saltado con papas nativas y arroz", "50.00"),
+				linea(1, "Ceviche clásico", "30.00"),
+				linea(1, "Chicha morada (jarra)", "7.50"),
+			},
+		},
+		Emisor: &models.Emisor{
+			RUC: "20000000001", RazonSocial: "RESTAURANTE DEMO S.A.C.", NombreComercial: &comercial,
+			Direccion: "AV. LARCO 123", Distrito: "MIRAFLORES", Provincia: "LIMA", TasaIGV: numeric.MustParse("18.00"),
+		},
+		Sucursal: models.Sucursal{Nombre: "Sede Miraflores", Direccion: "AV. LARCO 123"},
+		Pedido: &models.Pedido{
+			Mesa:    &mesa,
+			Propina: numeric.MustParse("5"),
+			Pagos: []models.Pago{
+				{Metodo: models.PagoEfectivo, Monto: numeric.MustParse("50"), Recibido: &efectivo, Vuelto: numeric.MustParse("50")},
+				{Metodo: models.PagoYape, Monto: numeric.MustParse("42.50")},
+			},
+		},
+	}
+}
+
+func TestImprimeTicketYA4(t *testing.T) {
+	boleta := ejemplo()
+	nota := ejemplo()
+	nota.Comprobante.Tipo, nota.Comprobante.Serie, nota.Comprobante.Estado = models.TipoNotaVenta, "NV01", models.ComprobanteEmitido
+	nota.Comprobante.Hash, nota.Emisor = nil, nil
+
+	// IMPRESION_SALIDA=carpeta deja los PDF para mirarlos.
+	salida := os.Getenv("IMPRESION_SALIDA")
+	for nombre, d := range map[string]Documento{"boleta": boleta, "nota": nota} {
+		for _, formato := range []string{Ticket, A4} {
+			pdf, err := PDF(d, formato)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.HasPrefix(pdf, []byte("%PDF")) {
+				t.Fatalf("%s %s no es un PDF", nombre, formato)
+			}
+			if salida != "" {
+				os.WriteFile(filepath.Join(salida, nombre+"-"+formato+".pdf"), pdf, 0o644)
+			}
+		}
+	}
+
+	if qr := boleta.qr(); qr == nil {
+		t.Fatal("la boleta debe llevar QR")
+	}
+	if nota.qr() != nil {
+		t.Fatal("la nota de venta no lleva QR")
+	}
+}

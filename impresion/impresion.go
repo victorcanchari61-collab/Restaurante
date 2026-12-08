@@ -1,0 +1,185 @@
+// Package impresion arma la representación impresa (PDF) de una nota de venta, boleta o factura:
+// en ticket de 80 mm para la impresora de caja o en A4.
+package impresion
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+
+	"github.com/go-pdf/fpdf"
+	qrcode "github.com/skip2/go-qrcode"
+	"go.laravel.com/numeric"
+
+	"app/models"
+	"app/sunat"
+)
+
+const (
+	Ticket = "ticket"
+	A4     = "a4"
+)
+
+// Documento es todo lo que va impreso. Emisor es nil si la empresa aún no se configuró (solo notas de venta),
+// y Pedido trae la mesa y los pagos cuando el comprobante salió de un cobro.
+type Documento struct {
+	Comprobante models.Comprobante
+	Emisor      *models.Emisor
+	Sucursal    models.Sucursal
+	Pedido      *models.Pedido
+}
+
+var titulos = map[string]string{
+	models.TipoNotaVenta: "NOTA DE VENTA",
+	models.TipoBoleta:    "BOLETA DE VENTA ELECTRÓNICA",
+	models.TipoFactura:   "FACTURA ELECTRÓNICA",
+}
+
+var documentos = map[string]string{sunat.DocDNI: "DNI", sunat.DocRUC: "RUC", sunat.DocCE: "C.E."}
+
+var metodos = map[string]string{
+	models.PagoEfectivo: "Efectivo", models.PagoTarjeta: "Tarjeta", models.PagoYape: "Yape",
+	models.PagoPlin: "Plin", models.PagoTransferencia: "Transferencia",
+}
+
+func (d Documento) titulo() string {
+	return titulos[d.Comprobante.Tipo]
+}
+
+// aviso marca en el papel un comprobante que SUNAT no aceptó.
+func (d Documento) aviso() string {
+	switch d.Comprobante.Estado {
+	case models.ComprobanteRechazado:
+		return "RECHAZADO POR SUNAT"
+	case models.ComprobantePendiente, models.ComprobanteEnviando, models.ComprobanteError:
+		return "PENDIENTE DE ENVÍO A SUNAT"
+	}
+	if d.Comprobante.Electronico() && d.Comprobante.Entorno == sunat.Beta {
+		return "PRUEBA · SIN VALIDEZ TRIBUTARIA"
+	}
+
+	return ""
+}
+
+func (d Documento) empresa() (nombre string, lineas []string) {
+	if d.Emisor == nil {
+		return strings.ToUpper(d.Sucursal.Nombre), []string{d.Sucursal.Direccion}
+	}
+	e := d.Emisor
+	nombre = e.RazonSocial
+	if e.NombreComercial != nil && *e.NombreComercial != "" {
+		lineas = append(lineas, *e.NombreComercial)
+	}
+	lineas = append(lineas, "RUC "+e.RUC, e.Direccion+" - "+e.Distrito+" - "+e.Provincia)
+	if d.Sucursal.Direccion != "" && !strings.EqualFold(d.Sucursal.Direccion, e.Direccion) {
+		lineas = append(lineas, "Local: "+d.Sucursal.Direccion)
+	}
+	if d.Sucursal.Telefono != nil && *d.Sucursal.Telefono != "" {
+		lineas = append(lineas, "Tel. "+*d.Sucursal.Telefono)
+	}
+
+	return nombre, lineas
+}
+
+func (d Documento) cliente() [][2]string {
+	c := d.Comprobante
+	datos := [][2]string{{"Cliente", c.ClienteNombre}}
+	if c.ClienteNumDoc != "00000000" {
+		datos = append(datos, [2]string{documentos[c.ClienteTipoDoc], c.ClienteNumDoc})
+	}
+	if c.ClienteDireccion != nil && *c.ClienteDireccion != "" {
+		datos = append(datos, [2]string{"Dirección", *c.ClienteDireccion})
+	}
+	datos = append(datos, [2]string{"Emisión", c.EmitidoEn.In(sunat.Lima).Format("02/01/2006 15:04")})
+	if d.Pedido != nil && d.Pedido.Mesa != nil {
+		datos = append(datos, [2]string{"Mesa", d.Pedido.Mesa.Numero})
+	}
+
+	return datos
+}
+
+// totales son las líneas sobre el total: la base y el IGV en boletas y facturas.
+func (d Documento) totales() [][2]string {
+	c := d.Comprobante
+	if !c.Electronico() {
+		return nil
+	}
+	tasa := "18"
+	if d.Emisor != nil {
+		tasa = sinCeros(d.Emisor.TasaIGV.Round(2))
+	}
+
+	return [][2]string{
+		{"Op. gravadas", soles(c.OpGravadas)},
+		{"IGV " + tasa + "%", soles(c.IGV)},
+	}
+}
+
+// qr es el código que SUNAT pide en boletas y facturas, con los datos para validarlas.
+func (d Documento) qr() []byte {
+	c := d.Comprobante
+	if !c.Electronico() || c.Hash == nil || d.Emisor == nil {
+		return nil
+	}
+	texto := strings.Join([]string{
+		d.Emisor.RUC, c.Tipo, c.Serie, fmt.Sprint(c.Numero), c.IGV.Round(2).String(), c.Total.Round(2).String(),
+		c.EmitidoEn.In(sunat.Lima).Format("2006-01-02"), c.ClienteTipoDoc, c.ClienteNumDoc, *c.Hash,
+	}, "|") + "|"
+	png, err := qrcode.Encode(texto, qrcode.Medium, 300)
+	if err != nil {
+		return nil
+	}
+
+	return png
+}
+
+func (d Documento) pie() string {
+	if d.Comprobante.Electronico() {
+		return "Representación impresa de la " + strings.ToLower(d.titulo()) + ". Consulte su validez en www.sunat.gob.pe"
+	}
+
+	return "Este documento no es un comprobante de pago. Canjéelo por boleta o factura."
+}
+
+func soles(n numeric.Decimal) string {
+	return n.Round(2).String()
+}
+
+var uno = numeric.FromInt(1)
+
+// sinCeros muestra 2 en vez de 2.000 y 18 en vez de 18.00.
+func sinCeros(n numeric.Decimal) string {
+	s := n.String()
+	if strings.Contains(s, ".") {
+		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	}
+
+	return s
+}
+
+func cantidad(n numeric.Decimal) string {
+	return sinCeros(n.Round(3))
+}
+
+func (d Documento) leyenda() string {
+	return sunat.Leyenda(d.Comprobante.Total)
+}
+
+// PDF arma el documento en el formato pedido (Ticket o A4).
+func PDF(d Documento, formato string) ([]byte, error) {
+	var pdf *fpdf.Fpdf
+	if formato == A4 {
+		pdf = a4(d)
+	} else {
+		// El ticket es tan largo como su contenido: se dibuja una vez para medirlo y otra en su tamaño.
+		alto := ticket(d, 1000).GetY() + 6
+		pdf = ticket(d, alto)
+	}
+
+	var salida bytes.Buffer
+	if err := pdf.Output(&salida); err != nil {
+		return nil, err
+	}
+
+	return salida.Bytes(), nil
+}

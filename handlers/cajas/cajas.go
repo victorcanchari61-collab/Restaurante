@@ -90,7 +90,7 @@ func CargarTurno(ctx context.Context, caja models.Caja) (Turno, error) {
 		},
 		func(ctx context.Context) (err error) {
 			turno.Cobrados, err = model.Query[models.Pedido]().
-				WhereEq("caja_id", caja.ID).With("mesa", "pagos").OrderByDesc("cobrado_en").Get(ctx)
+				WhereEq("caja_id", caja.ID).With("mesa", "pagos", "comprobantes").OrderByDesc("cobrado_en").Get(ctx)
 			return err
 		},
 	)

@@ -1,6 +1,8 @@
-/** Cómo se llama el comensal n: primero los adultos (C1, C2…), después los niños (Niño 1…). */
+export const COMPARTIDO = 'Compartido';
+
+/** Cómo se llama el comensal n: primero los adultos (Persona 1…), después los niños (Niño 1…); sin comensal, el plato es compartido. */
 export function nombreComensal(n: number | null, personas: number, ninos: number) {
-    if (n === null) return 'Mesa';
+    if (n === null) return COMPARTIDO;
     const adultos = personas - ninos;
-    return n <= adultos ? `C${n}` : `Niño ${n - adultos}`;
+    return n <= adultos ? `Persona ${n}` : `Niño ${n - adultos}`;
 }

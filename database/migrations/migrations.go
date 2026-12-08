@@ -31,4 +31,5 @@ var All = []db.Migration{
 	{Name: "2026_12_08_195918_create_series_table", Run: createSeriesTable},
 	{Name: "2026_12_08_195923_create_comprobantes_table", Run: createComprobantesTable},
 	{Name: "2026_12_08_195928_create_comprobante_lineas_table", Run: createComprobanteLineasTable},
+	{Name: "2026_12_08_203718_add_nota_to_comprobantes_table", Run: addNotaToComprobantesTable},
 }

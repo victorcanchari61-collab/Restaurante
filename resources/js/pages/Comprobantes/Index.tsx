@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
-import { FileCode2, FileText, RefreshCw, ShieldCheck } from 'lucide-react';
+import { FileCode2, FileText, Printer, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
+import { imprimir } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
 import { Alert, Badge, ConResumen, DataTable, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
@@ -114,18 +115,34 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
         },
         {
             type: 'actions',
-            width: '120px',
+            width: '200px',
             key: 'actions',
             label: 'Acciones',
             actions: (c: Comprobante) => (
                 <>
+                    <button
+                        aria-label="Imprimir ticket"
+                        title="Ticket 80 mm"
+                        onClick={() => imprimir(c.id, 'ticket')}
+                        className={claseAccion('imprimir')}
+                    >
+                        <Printer className="h-4 w-4" />
+                    </button>
+                    <button
+                        aria-label="Imprimir A4"
+                        title="Hoja A4"
+                        onClick={() => imprimir(c.id, 'a4')}
+                        className={claseAccion('documento')}
+                    >
+                        <FileText className="h-4 w-4" />
+                    </button>
                     {reenviable(c) && puede('comprobante.enviar') && (
                         <button
                             aria-label="Enviar a SUNAT"
                             title="Enviar a SUNAT"
                             disabled={enviando !== null}
                             onClick={() => reenviar(c)}
-                            className={claseAccion('editar')}
+                            className={claseAccion('enviar')}
                         >
                             <RefreshCw className={`h-4 w-4 ${enviando === c.id ? 'animate-spin' : ''}`} />
                         </button>
@@ -135,7 +152,7 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                             href={`/comprobantes/${c.id}/archivos/xml`}
                             aria-label="Descargar XML"
                             title="XML firmado"
-                            className={claseAccion('ver')}
+                            className={claseAccion('codigo')}
                         >
                             <FileCode2 className="h-4 w-4" />
                         </a>
@@ -145,7 +162,7 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                             href={`/comprobantes/${c.id}/archivos/cdr`}
                             aria-label="Descargar CDR"
                             title="Constancia de SUNAT (CDR)"
-                            className={claseAccion('ver')}
+                            className={claseAccion('confirmar')}
                         >
                             <ShieldCheck className="h-4 w-4" />
                         </a>

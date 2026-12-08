@@ -7,16 +7,29 @@ import (
 )
 
 const (
-	nsInvoice = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
-	nsCac     = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
-	nsCbc     = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
-	nsDs      = "http://www.w3.org/2000/09/xmldsig#"
-	nsExt     = "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"
+	nsInvoice    = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+	nsCreditNote = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2"
+	nsDebitNote  = "urn:oasis:names:specification:ubl:schema:xsd:DebitNote-2"
+	nsCac        = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+	nsCbc        = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
+	nsDs         = "http://www.w3.org/2000/09/xmldsig#"
+	nsExt        = "urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2"
 )
 
-// raiz declara los espacios de nombres en el orden de C14N: el de por defecto y luego por prefijo.
-const raiz = `xmlns="` + nsInvoice + `" xmlns:cac="` + nsCac + `" xmlns:cbc="` + nsCbc +
-	`" xmlns:ds="` + nsDs + `" xmlns:ext="` + nsExt + `"`
+// documentos son, por tipo, el elemento raíz, su espacio de nombres, el de cada línea, el de su cantidad
+// y el de los totales.
+var documentos = map[string]struct{ raiz, ns, linea, cantidad, totales string }{
+	Factura:     {"Invoice", nsInvoice, "cac:InvoiceLine", "cbc:InvoicedQuantity", "cac:LegalMonetaryTotal"},
+	Boleta:      {"Invoice", nsInvoice, "cac:InvoiceLine", "cbc:InvoicedQuantity", "cac:LegalMonetaryTotal"},
+	NotaCredito: {"CreditNote", nsCreditNote, "cac:CreditNoteLine", "cbc:CreditedQuantity", "cac:LegalMonetaryTotal"},
+	NotaDebito:  {"DebitNote", nsDebitNote, "cac:DebitNoteLine", "cbc:DebitedQuantity", "cac:RequestedMonetaryTotal"},
+}
+
+// espacios declara los espacios de nombres de la raíz en el orden de C14N: el de por defecto y luego por prefijo.
+func espacios(ns string) string {
+	return `xmlns="` + ns + `" xmlns:cac="` + nsCac + `" xmlns:cbc="` + nsCbc +
+		`" xmlns:ds="` + nsDs + `" xmlns:ext="` + nsExt + `"`
+}
 
 // huecoFirma es donde va la firma; el digest se calcula con el hueco vacío (transformación enveloped).
 const huecoFirma = "<ext:ExtensionContent></ext:ExtensionContent>"
@@ -103,9 +116,10 @@ func (w *escritor) esquema(afectacion string) {
 // XML arma el comprobante sin firmar, listo para Firmar.
 func (c Comprobante) XML() []byte {
 	moneda := c.Moneda
+	doc := documentos[c.Tipo]
 	var w escritor
 	w.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
-	w.WriteString("<Invoice " + raiz + ">")
+	w.WriteString("<" + doc.raiz + " " + espacios(doc.ns) + ">")
 	w.WriteString("<ext:UBLExtensions><ext:UBLExtension>" + huecoFirma + "</ext:UBLExtension></ext:UBLExtensions>")
 	w.el("cbc:UBLVersionID", "2.1")
 	w.el("cbc:CustomizationID", "2.0")
@@ -113,9 +127,24 @@ func (c Comprobante) XML() []byte {
 	emision := c.Emision.In(Lima)
 	w.el("cbc:IssueDate", emision.Format("2006-01-02"))
 	w.el("cbc:IssueTime", emision.Format("15:04:05"))
-	w.el("cbc:InvoiceTypeCode", c.Tipo, "listID", "0101")
+	if c.Referencia == nil {
+		w.el("cbc:InvoiceTypeCode", c.Tipo, "listID", "0101")
+	}
 	w.el("cbc:Note", Leyenda(c.Total), "languageLocaleID", "1000")
 	w.el("cbc:DocumentCurrencyCode", moneda)
+	if r := c.Referencia; r != nil {
+		w.abrir("cac:DiscrepancyResponse")
+		w.el("cbc:ReferenceID", r.Documento)
+		w.el("cbc:ResponseCode", r.Motivo)
+		w.el("cbc:Description", r.Descripcion)
+		w.cerrar("cac:DiscrepancyResponse")
+		w.abrir("cac:BillingReference")
+		w.abrir("cac:InvoiceDocumentReference")
+		w.el("cbc:ID", r.Documento)
+		w.el("cbc:DocumentTypeCode", r.Tipo)
+		w.cerrar("cac:InvoiceDocumentReference")
+		w.cerrar("cac:BillingReference")
+	}
 
 	w.abrir("cac:Signature")
 	w.el("cbc:ID", "SignSUNAT")
@@ -213,16 +242,16 @@ func (c Comprobante) XML() []byte {
 	}
 	w.cerrar("cac:TaxTotal")
 
-	w.abrir("cac:LegalMonetaryTotal")
+	w.abrir(doc.totales)
 	w.monto("cbc:LineExtensionAmount", c.OpGravadas.Add(c.OpExoneradas).Add(c.OpInafectas), moneda)
 	w.monto("cbc:TaxInclusiveAmount", c.Total, moneda)
 	w.monto("cbc:PayableAmount", c.Total, moneda)
-	w.cerrar("cac:LegalMonetaryTotal")
+	w.cerrar(doc.totales)
 
 	for i, l := range c.Lineas {
-		w.abrir("cac:InvoiceLine")
+		w.abrir(doc.linea)
 		w.el("cbc:ID", numeric.FromInt(int64(i+1)).String())
-		w.el("cbc:InvoicedQuantity", cantidad(l.Cantidad), "unitCode", l.Unidad)
+		w.el(doc.cantidad, cantidad(l.Cantidad), "unitCode", l.Unidad)
 		w.monto("cbc:LineExtensionAmount", l.ValorVenta, moneda)
 		w.abrir("cac:PricingReference")
 		w.abrir("cac:AlternativeConditionPrice")
@@ -257,10 +286,10 @@ func (c Comprobante) XML() []byte {
 		w.abrir("cac:Price")
 		w.el("cbc:PriceAmount", precio(l.ValorUnitario), "currencyID", moneda)
 		w.cerrar("cac:Price")
-		w.cerrar("cac:InvoiceLine")
+		w.cerrar(doc.linea)
 	}
 
-	w.WriteString("</Invoice>")
+	w.WriteString("</" + doc.raiz + ">")
 
 	return []byte(w.String())
 }

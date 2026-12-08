@@ -225,7 +225,10 @@ func Store(r *web.Request) *web.Response {
 		mensaje = "Cuenta cobrada · vuelto S/ " + vuelto.Round(2).String()
 	}
 	if len(pedido.Comprobantes) > 0 {
-		mensaje += " · " + comprobantes.Resultado(pedido.Comprobantes[0])
+		c := pedido.Comprobantes[0]
+		mensaje += " · " + comprobantes.Resultado(c)
+		// La caja ofrece imprimirlo apenas vuelve.
+		inertia.Flash(r, "comprobante", map[string]any{"id": c.ID, "documento": c.Documento(), "estado": c.Estado})
 	}
 	inertia.Flash(r, "toast", mensaje)
 

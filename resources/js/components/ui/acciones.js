@@ -11,6 +11,9 @@ const TONOS = {
     anular: 'bg-amber-600 [--base:#92400e]',
     documento: 'bg-red-600 [--base:#991b1b]',
     baja: 'bg-slate-600 [--base:#1e293b]',
+    imprimir: 'bg-violet-600 [--base:#4c1d95]',
+    codigo: 'bg-orange-500 [--base:#9a3412]',
+    enviar: 'bg-indigo-600 [--base:#312e81]',
 };
 
 // La base más oscura da el relieve: al pasar el mouse se levanta y al pulsar se hunde.

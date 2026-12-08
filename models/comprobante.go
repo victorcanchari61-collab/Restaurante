@@ -11,9 +11,11 @@ import (
 
 // Tipos de comprobante: los de SUNAT (catálogo 01) y la nota de venta, que es interna.
 const (
-	TipoFactura   = "01"
-	TipoBoleta    = "03"
-	TipoNotaVenta = "NV"
+	TipoFactura     = "01"
+	TipoBoleta      = "03"
+	TipoNotaCredito = "07"
+	TipoNotaDebito  = "08"
+	TipoNotaVenta   = "NV"
 
 	ComprobantePendiente = "pendiente"
 	ComprobanteEnviando  = "enviando"
@@ -99,11 +101,16 @@ type Comprobante struct {
 	SunatMensaje     *string         `json:"sunat_mensaje"`
 	SunatNotas       *string         `json:"sunat_notas"`
 	EnviadoEn        *time.Time      `json:"enviado_en"`
-	CreatedAt        time.Time       `json:"created_at"`
-	UpdatedAt        time.Time       `json:"updated_at"`
+	// En las notas: el comprobante que corrigen y por qué.
+	AfectadoID        *int64    `json:"afectado_id"`
+	MotivoCodigo      *string   `json:"motivo_codigo"`
+	MotivoDescripcion *string   `json:"motivo_descripcion"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
 
-	Lineas []ComprobanteLinea `json:"lineas,omitzero" model:"has_many"`
-	Pedido *Pedido            `json:"pedido,omitzero" model:"belongs_to"`
+	Lineas   []ComprobanteLinea `json:"lineas,omitzero" model:"has_many"`
+	Pedido   *Pedido            `json:"pedido,omitzero" model:"belongs_to"`
+	Afectado *Comprobante       `json:"afectado,omitzero" model:"belongs_to"`
 }
 
 func (Comprobante) TableName() string {
@@ -127,7 +134,17 @@ func (c Comprobante) MarshalJSON() ([]byte, error) {
 
 // Electronico dice si el comprobante va a SUNAT.
 func (c Comprobante) Electronico() bool {
-	return c.Tipo == TipoFactura || c.Tipo == TipoBoleta
+	return c.Tipo == TipoFactura || c.Tipo == TipoBoleta || c.EsNota()
+}
+
+// EsNota dice si es una nota de crédito o de débito.
+func (c Comprobante) EsNota() bool {
+	return c.Tipo == TipoNotaCredito || c.Tipo == TipoNotaDebito
+}
+
+// Valido dice si SUNAT lo tiene por bueno (aceptado, aunque sea con observaciones).
+func (c Comprobante) Valido() bool {
+	return c.Estado == ComprobanteAceptado || c.Estado == ComprobanteObservado
 }
 
 type ComprobanteLinea struct {

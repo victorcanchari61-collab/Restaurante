@@ -1,16 +1,18 @@
-import { Head, router, usePoll } from '@inertiajs/react';
+import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import {
     ArrowDownCircle,
     ArrowUpCircle,
     Banknote,
     CheckCircle2,
     CreditCard,
+    FileText,
     HandCoins,
     Landmark,
     Lock,
     MinusCircle,
     Percent,
     Plus,
+    Printer,
     Receipt,
     Smartphone,
     Trash2,
@@ -19,6 +21,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import BotonesImprimir, { imprimir } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
 import { Alert, Button, Input, Modal, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
@@ -58,6 +61,21 @@ interface Pedido {
     user?: { name: string };
     items?: Item[] | null;
     pagos?: Pago[] | null;
+    comprobantes?: ComprobanteEmitido[] | null;
+}
+
+interface ComprobanteEmitido {
+    id: number;
+    tipo: string;
+    serie: string;
+    numero: number;
+    estado: string;
+}
+
+interface ComprobanteFlash {
+    id: number;
+    documento: string;
+    estado: string;
 }
 
 interface Movimiento {
@@ -155,6 +173,13 @@ export default function CajaIndex({ sucursal, sucursales, turno, ultima, pendien
     const [cobrando, setCobrando] = useState<Pedido | null>(null);
     const [movimiento, setMovimiento] = useState(false);
     const [cerrando, setCerrando] = useState(false);
+    const { flash } = usePage();
+    const [emitido, setEmitido] = useState<ComprobanteFlash | null>(null);
+
+    // Recién cobrada con comprobante: se ofrece imprimirlo.
+    useEffect(() => {
+        if (flash.comprobante) setEmitido(flash.comprobante as ComprobanteFlash);
+    }, [flash]);
 
     usePoll(10000, { only: ['pendientes', 'turno'] });
 
@@ -248,6 +273,7 @@ export default function CajaIndex({ sucursal, sucursales, turno, ultima, pendien
                     onClose={() => setCobrando(null)}
                 />
             )}
+            {emitido && <ImprimirModal comprobante={emitido} onClose={() => setEmitido(null)} />}
             {movimiento && turno && <MovimientoModal cajaId={turno.caja.id} onClose={() => setMovimiento(false)} />}
             {cerrando && turno && (
                 <CierreModal turno={turno} pendientes={porCobrar.length} onClose={() => setCerrando(false)} />
@@ -413,6 +439,54 @@ function TarjetaCuenta({
     );
 }
 
+const AVISOS: Record<string, { texto: string; tono: string }> = {
+    emitido: { texto: 'Nota de venta emitida', tono: 'text-slate-600' },
+    aceptado: { texto: 'Aceptada por SUNAT', tono: 'text-emerald-700' },
+    observado: { texto: 'Aceptada por SUNAT con observaciones', tono: 'text-emerald-700' },
+    rechazado: { texto: 'Rechazada por SUNAT: revísala en Comprobantes', tono: 'text-red-600' },
+};
+
+function ImprimirModal({ comprobante, onClose }: { comprobante: ComprobanteFlash; onClose: () => void }) {
+    const aviso = AVISOS[comprobante.estado] ?? {
+        texto: 'SUNAT no respondió: se puede reenviar desde Comprobantes',
+        tono: 'text-amber-700',
+    };
+    const elegir = (formato: 'ticket' | 'a4') => {
+        imprimir(comprobante.id, formato);
+        onClose();
+    };
+
+    return (
+        <Modal open onClose={onClose} title={`Comprobante ${comprobante.documento}`} size="sm">
+            <p className={cn('mb-4 text-sm font-semibold', aviso.tono)}>{aviso.texto}</p>
+            <div className="grid grid-cols-2 gap-2">
+                <button
+                    type="button"
+                    autoFocus
+                    onClick={() => elegir('ticket')}
+                    className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-slate-200 p-4 text-sm font-semibold text-slate-800 hover:border-primary-600/60 hover:bg-primary-50"
+                >
+                    <Printer className="h-6 w-6 text-primary-600" /> Ticket 80 mm
+                </button>
+                <button
+                    type="button"
+                    onClick={() => elegir('a4')}
+                    className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-slate-200 p-4 text-sm font-semibold text-slate-800 hover:border-primary-600/60 hover:bg-primary-50"
+                >
+                    <FileText className="h-6 w-6 text-primary-600" /> Hoja A4
+                </button>
+            </div>
+            <button
+                type="button"
+                onClick={onClose}
+                className="mt-3 w-full cursor-pointer py-1 text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+                No imprimir
+            </button>
+        </Modal>
+    );
+}
+
 function Cobradas({ cobrados }: { cobrados: Pedido[] }) {
     return (
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -441,6 +515,14 @@ function Cobradas({ cobrados }: { cobrados: Pedido[] }) {
                                     </ChipMetodo>
                                 ))}
                             </div>
+                            {(p.comprobantes ?? []).map((c) => (
+                                <div key={c.id} className="mt-1.5 flex items-center justify-between gap-2">
+                                    <span className="text-xs font-semibold text-slate-500">
+                                        {c.serie}-{c.numero}
+                                    </span>
+                                    <BotonesImprimir id={c.id} />
+                                </div>
+                            ))}
                         </li>
                     ))}
                 </ul>
@@ -877,6 +959,7 @@ function CobroModal({
                         <CamposComprobante
                             datos={comprobante}
                             facturacion={facturacion}
+                            monto={total - cent(descuento)}
                             onCambiar={(c) => setComprobante((d) => ({ ...d, ...c }))}
                         />
                     )}
@@ -886,16 +969,24 @@ function CobroModal({
     );
 }
 
+/** Hasta este monto (en céntimos) SUNAT acepta una boleta sin identificar al cliente. */
+const BOLETA_SIN_DNI = 70000;
+
 function CamposComprobante({
     datos,
     facturacion,
+    monto,
     onCambiar,
 }: {
     datos: DatosComprobante;
     facturacion: Facturacion;
+    monto: number;
     onCambiar: (c: Partial<DatosComprobante>) => void;
 }) {
     const factura = datos.tipo === '01';
+    const pideDni = datos.tipo === '03' && monto > BOLETA_SIN_DNI;
+    const varios =
+        !datos.cliente_num_doc && (!datos.cliente_nombre || datos.cliente_nombre.toUpperCase() === 'CLIENTES VARIOS');
 
     return (
         <div className="space-y-2.5 rounded-xl border border-slate-200 p-3">
@@ -926,6 +1017,28 @@ function CamposComprobante({
                     ))}
                 </div>
             </div>
+            {datos.tipo !== '' && !factura && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        disabled={pideDni}
+                        onClick={() => onCambiar({ cliente_num_doc: '', cliente_nombre: '', cliente_direccion: '' })}
+                        className={cn(
+                            'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50',
+                            varios && !pideDni
+                                ? 'border-primary-600 bg-primary-50 text-primary-700'
+                                : 'border-slate-200 text-slate-600 hover:border-slate-300',
+                        )}
+                    >
+                        <Users className="h-3.5 w-3.5" /> Clientes varios
+                    </button>
+                    {pideDni && (
+                        <span className="text-xs font-semibold text-amber-700">
+                            Más de S/ 700: SUNAT pide el DNI del cliente.
+                        </span>
+                    )}
+                </div>
+            )}
             {datos.tipo !== '' && (
                 <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
                     <Input

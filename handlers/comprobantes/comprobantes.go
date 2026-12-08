@@ -33,9 +33,11 @@ import (
 var maximoSinIdentificar = numeric.FromInt(700)
 
 var NombresTipo = map[string]string{
-	models.TipoFactura:   "factura",
-	models.TipoBoleta:    "boleta",
-	models.TipoNotaVenta: "nota de venta",
+	models.TipoFactura:     "factura",
+	models.TipoBoleta:      "boleta",
+	models.TipoNotaVenta:   "nota de venta",
+	models.TipoNotaCredito: "nota de crédito",
+	models.TipoNotaDebito:  "nota de débito",
 }
 
 // ComprobanteForm es el comprobante que se pide al cobrar y para quién sale.
@@ -180,8 +182,6 @@ func Calcular(items []models.PedidoItem, descuento, tasa numeric.Decimal) []mode
 		suma = suma.Add(i.Subtotal())
 	}
 
-	cien := numeric.FromInt(100)
-	divisor := cien.Add(tasa)
 	lineas := make([]models.ComprobanteLinea, 0, len(items))
 	repartido := numeric.Decimal{}
 	for k, i := range items {
@@ -194,43 +194,84 @@ func Calcular(items []models.PedidoItem, descuento, tasa numeric.Decimal) []mode
 			repartido = repartido.Add(parte)
 			total = total.Sub(parte)
 		}
-		total = total.Round(2)
-
-		cantidad := numeric.FromInt(int64(i.Cantidad))
-		valor := total.Mul(cien).Div(divisor, 2)
+		l := Linea(i.Nombre, "NIU", numeric.FromInt(int64(i.Cantidad)), total, tasa)
 		codigo := fmt.Sprintf("P%d", i.ProductoID)
-		lineas = append(lineas, models.ComprobanteLinea{
-			Codigo:         &codigo,
-			Descripcion:    i.Nombre,
-			Unidad:         "NIU",
-			Cantidad:       cantidad,
-			Afectacion:     sunat.Gravado,
-			PrecioUnitario: total.Div(cantidad, 10),
-			ValorUnitario:  valor.Div(cantidad, 10),
-			ValorVenta:     valor,
-			IGV:            total.Sub(valor),
-			Total:          total,
-		})
+		l.Codigo = &codigo
+		lineas = append(lineas, l)
 	}
 
 	return lineas
 }
 
+// Linea arma una línea gravada desde su total con IGV: el valor sin IGV, el impuesto y los precios unitarios.
+func Linea(descripcion, unidad string, cantidad, total, tasa numeric.Decimal) models.ComprobanteLinea {
+	total = total.Round(2)
+	cien := numeric.FromInt(100)
+	valor := total.Mul(cien).Div(cien.Add(tasa), 2)
+
+	return models.ComprobanteLinea{
+		Descripcion:    descripcion,
+		Unidad:         unidad,
+		Cantidad:       cantidad,
+		Afectacion:     sunat.Gravado,
+		PrecioUnitario: total.Div(cantidad, 10),
+		ValorUnitario:  valor.Div(cantidad, 10),
+		ValorVenta:     valor,
+		IGV:            total.Sub(valor),
+		Total:          total,
+	}
+}
+
+// Numerar toma el siguiente número de la serie de ese tipo en la sucursal; con prefijo, solo de las series
+// que empiezan así (las notas sobre facturas van en series F…, las de boletas en B…). Va dentro de una transacción.
+func Numerar(ctx context.Context, sucursalID int64, tipo, prefijo, campo string) (models.Serie, *web.Response, error) {
+	series, err := model.Query[models.Serie]().
+		WhereEq("sucursal_id", sucursalID).WhereEq("tipo", tipo).OrderBy("id").LockForUpdate().Get(ctx)
+	if err != nil {
+		return models.Serie{}, nil, err
+	}
+	for _, serie := range series {
+		if strings.HasPrefix(serie.Serie, prefijo) {
+			return serie, nil, model.Update(ctx, &serie, db.Values{"ultimo": serie.Ultimo + 1})
+		}
+	}
+
+	falta := NombresTipo[tipo]
+	if prefijo != "" {
+		falta += " (serie " + prefijo + "…)"
+	}
+	return models.Serie{}, web.Invalid(campo, "Esta sucursal no tiene serie de "+falta+". Configúrala en Configuración › Facturación."), nil
+}
+
+// Guardar suma los importes de las líneas en el comprobante y lo guarda con ellas.
+func Guardar(ctx context.Context, c *models.Comprobante, lineas []models.ComprobanteLinea) error {
+	for _, l := range lineas {
+		c.OpGravadas = c.OpGravadas.Add(l.ValorVenta)
+		c.IGV = c.IGV.Add(l.IGV)
+		c.Total = c.Total.Add(l.Total)
+	}
+	if err := model.Create(ctx, c); err != nil {
+		return err
+	}
+	for i := range lineas {
+		lineas[i].ID = 0
+		lineas[i].ComprobanteID = c.ID
+		if err := model.Create(ctx, &lineas[i]); err != nil {
+			return err
+		}
+	}
+	c.Lineas = lineas
+
+	return nil
+}
+
 // Crear guarda el comprobante de un pedido recién cobrado: toma el siguiente número de su serie.
 // Va dentro de la transacción del cobro.
 func Crear(ctx context.Context, pedido models.Pedido, f ComprobanteForm, cliente sunat.Cliente, emisor *models.Emisor, userID int64) (models.Comprobante, *web.Response, error) {
-	series, err := model.Query[models.Serie]().
-		WhereEq("sucursal_id", pedido.SucursalID).WhereEq("tipo", f.Tipo).OrderBy("id").LockForUpdate().Get(ctx)
-	if err != nil {
-		return models.Comprobante{}, nil, err
-	}
-	if len(series) == 0 {
-		return models.Comprobante{}, web.Invalid("comprobante.tipo", fmt.Sprintf(
-			"Esta sucursal no tiene serie de %s. Configúrala en Configuración › Facturación.", NombresTipo[f.Tipo])), nil
-	}
-	serie := series[0]
-	if err := model.Update(ctx, &serie, db.Values{"ultimo": serie.Ultimo + 1}); err != nil {
-		return models.Comprobante{}, nil, err
+	// Las series de nota de venta, boleta y factura se toman tal cual; F… y B… solo distinguen a las notas.
+	serie, fail, err := Numerar(ctx, pedido.SucursalID, f.Tipo, "", "comprobante.tipo")
+	if err != nil || fail != nil {
+		return models.Comprobante{}, fail, err
 	}
 
 	items, err := model.Query[models.PedidoItem]().
@@ -266,27 +307,11 @@ func Crear(ctx context.Context, pedido models.Pedido, f ComprobanteForm, cliente
 	if cliente.Direccion != "" {
 		c.ClienteDireccion = &cliente.Direccion
 	}
-	for _, l := range lineas {
-		c.OpGravadas = c.OpGravadas.Add(l.ValorVenta)
-		c.IGV = c.IGV.Add(l.IGV)
-		c.Total = c.Total.Add(l.Total)
-	}
-	if c.Electronico() && c.Total.Sign() <= 0 {
+	if c.Electronico() && pedido.Total.Sub(pedido.Descuento).Sign() <= 0 {
 		return c, web.Invalid("descuento", "Una boleta o factura no puede salir en S/ 0."), nil
 	}
 
-	if err := model.Create(ctx, &c); err != nil {
-		return c, nil, err
-	}
-	for i := range lineas {
-		lineas[i].ComprobanteID = c.ID
-		if err := model.Create(ctx, &lineas[i]); err != nil {
-			return c, nil, err
-		}
-	}
-	c.Lineas = lineas
-
-	return c, nil, nil
+	return c, nil, Guardar(ctx, &c, lineas)
 }
 
 // Documento arma, desde lo guardado, el comprobante que se firma.
@@ -309,6 +334,12 @@ func Documento(c models.Comprobante, e models.Emisor) sunat.Comprobante {
 	}
 	if c.ClienteDireccion != nil {
 		doc.Cliente.Direccion = *c.ClienteDireccion
+	}
+	if a := c.Afectado; a != nil && c.MotivoCodigo != nil {
+		doc.Referencia = &sunat.Referencia{Tipo: a.Tipo, Documento: a.Documento(), Motivo: *c.MotivoCodigo}
+		if c.MotivoDescripcion != nil {
+			doc.Referencia.Descripcion = *c.MotivoDescripcion
+		}
 	}
 	for _, l := range c.Lineas {
 		linea := sunat.Linea{
@@ -343,7 +374,7 @@ func Enviar(ctx context.Context, id int64) (models.Comprobante, error) {
 		return models.Comprobante{}, err
 	}
 
-	c, err := model.Query[models.Comprobante]().WhereEq("id", id).With("lineas").First(ctx)
+	c, err := model.Query[models.Comprobante]().WhereEq("id", id).With("lineas", "afectado").First(ctx)
 	if err != nil || tomado == 0 {
 		return c, err
 	}

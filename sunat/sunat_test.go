@@ -49,38 +49,61 @@ func ejemplo() Comprobante {
 	}
 }
 
+// notaEjemplo anula la boleta de ejemplo con una nota de crédito.
+func notaEjemplo() Comprobante {
+	c := ejemplo()
+	c.Tipo, c.Serie = NotaCredito, "BC01"
+	c.Referencia = &Referencia{Tipo: Boleta, Documento: "B001-1", Motivo: "01", Descripcion: "Anulación de la operación"}
+	return c
+}
+
 func TestFirmaVerificable(t *testing.T) {
 	cert, err := CertificadoDePrueba("20000000001", "EMPRESA DE PRUEBAS SAC")
 	if err != nil {
 		t.Fatal(err)
 	}
-	firmado, hash, err := Firmar(ejemplo().XML(), cert)
-	if err != nil {
-		t.Fatal(err)
+
+	for raiz, c := range map[string]Comprobante{"Invoice": ejemplo(), "CreditNote": notaEjemplo()} {
+		firmado, hash, err := Firmar(c.XML(), cert)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var cualquiera any
+		if err := xml.Unmarshal(firmado, &cualquiera); err != nil {
+			t.Fatalf("%s: XML mal formado: %v", raiz, err)
+		}
+
+		// Sin la firma (transformación enveloped), el documento debe dar el mismo digest.
+		firma := regexp.MustCompile(`<ds:Signature .*</ds:Signature>`)
+		sinFirma := firma.ReplaceAll(firmado, nil)
+		digest := sha1.Sum(sinFirma[bytes.Index(sinFirma, []byte("<"+raiz+" ")):])
+		if base64.StdEncoding.EncodeToString(digest[:]) != hash {
+			t.Fatalf("%s: el digest no coincide con el documento", raiz)
+		}
+
+		ns := map[string]string{"Invoice": nsInvoice, "CreditNote": nsCreditNote}[raiz]
+		signedInfo := regexp.MustCompile(`<ds:SignedInfo>(.*)</ds:SignedInfo>`).FindSubmatch(firmado)[1]
+		valor := regexp.MustCompile(`<ds:SignatureValue>(.*)</ds:SignatureValue>`).FindSubmatch(firmado)[1]
+		firmaRSA, _ := base64.StdEncoding.DecodeString(string(valor))
+		canonico := sha1.Sum([]byte(`<ds:SignedInfo ` + espacios(ns) + `>` + string(signedInfo) + `</ds:SignedInfo>`))
+		if err := rsa.VerifyPKCS1v15(&cert.Clave.PublicKey, crypto.SHA1, canonico[:], firmaRSA); err != nil {
+			t.Fatalf("%s: la firma no verifica: %v", raiz, err)
+		}
+		if !strings.Contains(string(firmado), "Lomo saltado &amp; papas &lt;grandes&gt;") {
+			t.Fatalf("%s: el texto no se escapó como en C14N", raiz)
+		}
 	}
 
-	var cualquiera any
-	if err := xml.Unmarshal(firmado, &cualquiera); err != nil {
-		t.Fatalf("XML mal formado: %v", err)
+	nota := string(notaEjemplo().XML())
+	for _, parte := range []string{"<cac:CreditNoteLine>", "<cbc:CreditedQuantity", "<cbc:ResponseCode>01</cbc:ResponseCode>",
+		"<cbc:DocumentTypeCode>03</cbc:DocumentTypeCode>"} {
+		if !strings.Contains(nota, parte) {
+			t.Fatalf("a la nota le falta %s", parte)
+		}
 	}
-
-	// Sin la firma (transformación enveloped), el documento debe dar el mismo digest.
-	firma := regexp.MustCompile(`<ds:Signature .*</ds:Signature>`)
-	sinFirma := firma.ReplaceAll(firmado, nil)
-	digest := sha1.Sum(sinFirma[bytes.Index(sinFirma, []byte("<Invoice ")):])
-	if base64.StdEncoding.EncodeToString(digest[:]) != hash {
-		t.Fatal("el digest no coincide con el documento")
-	}
-
-	signedInfo := regexp.MustCompile(`<ds:SignedInfo>(.*)</ds:SignedInfo>`).FindSubmatch(firmado)[1]
-	valor := regexp.MustCompile(`<ds:SignatureValue>(.*)</ds:SignatureValue>`).FindSubmatch(firmado)[1]
-	firmaRSA, _ := base64.StdEncoding.DecodeString(string(valor))
-	canonico := sha1.Sum([]byte(`<ds:SignedInfo ` + raiz + `>` + string(signedInfo) + `</ds:SignedInfo>`))
-	if err := rsa.VerifyPKCS1v15(&cert.Clave.PublicKey, crypto.SHA1, canonico[:], firmaRSA); err != nil {
-		t.Fatalf("la firma no verifica: %v", err)
-	}
-	if !strings.Contains(string(firmado), "Lomo saltado &amp; papas &lt;grandes&gt;") || !strings.Contains(string(facturaEjemplo().XML()), "FormaPago") {
-		t.Fatal("el texto no se escapó como en C14N")
+	if strings.Contains(nota, "InvoiceTypeCode") || !strings.Contains(string(facturaEjemplo().XML()), "FormaPago") {
+		t.Fatal("la nota no lleva tipo de factura y la factura sí lleva forma de pago")
 	}
 
 	leido, err := LeerCertificado([]byte(cert.PEM()), "")

@@ -18,7 +18,7 @@ import { CuentaEnCabecera } from '@/components/PageHeader';
 import { Alert, Badge, Button, Input, Modal } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
-import { nombreComensal } from '@/lib/comensales';
+import { COMPARTIDO, nombreComensal } from '@/lib/comensales';
 import { usePermisos } from '@/lib/permisos';
 
 interface Producto {
@@ -336,7 +336,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
 
                         {/* Para quién van los platos que se toquen */}
                         <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 p-2">
-                            <span className="px-1 text-xs font-semibold text-slate-500">Para:</span>
+                            <span className="px-1 text-xs font-semibold text-slate-500">¿Para quién?</span>
                             {elegibles.map((n) => {
                                 const nino = n !== null && n > pedido.personas - pedido.ninos;
                                 return (
@@ -360,7 +360,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                         ) : (
                                             <User className="h-3 w-3" />
                                         )}
-                                        {n === null ? 'Mesa / compartir' : nombre(n)}
+                                        {nombre(n)}
                                     </button>
                                 );
                             })}
@@ -710,7 +710,7 @@ function ChipComensal({ nombre }: { nombre: string }) {
         <span
             className={cn(
                 'ml-1.5 inline-flex items-center rounded px-1.5 align-middle text-[10px] font-bold',
-                nombre === 'Mesa'
+                nombre === COMPARTIDO
                     ? 'bg-slate-100 text-slate-500'
                     : nombre.startsWith('Niño')
                       ? 'bg-amber-100 text-amber-800'

@@ -149,7 +149,14 @@ func Firmar(documento []byte, c Certificado) ([]byte, string, error) {
 	}
 
 	// C14N quita la declaración XML; el resto del documento ya está en forma canónica.
-	inicio := bytes.Index(documento, []byte("<Invoice "))
+	// SignedInfo hereda los espacios de nombres de la raíz (Invoice, CreditNote o DebitNote).
+	_, cuerpo, ok := bytes.Cut(documento, []byte("?>\n"))
+	raiz, _, cerrada := bytes.Cut(cuerpo, []byte(">"))
+	_, atributos, conEspacios := bytes.Cut(raiz, []byte(" "))
+	if !ok || !cerrada || !conEspacios {
+		return nil, "", errors.New("el XML no empieza como se espera")
+	}
+	inicio := len(documento) - len(cuerpo)
 	digest := sha1.Sum(documento[inicio:])
 	hash := base64.StdEncoding.EncodeToString(digest[:])
 
@@ -160,7 +167,7 @@ func Firmar(documento []byte, c Certificado) ([]byte, string, error) {
 		`<ds:DigestValue>` + hash + `</ds:DigestValue></ds:Reference>`
 
 	// En C14N inclusivo, SignedInfo lleva todos los espacios de nombres que hereda de la raíz.
-	canonico := sha1.Sum([]byte(`<ds:SignedInfo ` + raiz + `>` + signedInfo + `</ds:SignedInfo>`))
+	canonico := sha1.Sum([]byte(`<ds:SignedInfo ` + string(atributos) + `>` + signedInfo + `</ds:SignedInfo>`))
 	valor, err := rsa.SignPKCS1v15(rand.Reader, c.Clave, crypto.SHA1, canonico[:])
 	if err != nil {
 		return nil, "", err
