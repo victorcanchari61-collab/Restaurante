@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"strconv"
 	"testing"
 
 	"go.laravel.com/db"
@@ -70,4 +71,8 @@ func TestInactiveUsersAreDenied(t *testing.T) {
 	if err := models.Can("sucursal.list")(client.Context(), &user); err == nil {
 		t.Fatal("expected inactive user to be denied")
 	}
+}
+
+func itoa(id int64) string {
+	return strconv.FormatInt(id, 10)
 }

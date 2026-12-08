@@ -1,0 +1,55 @@
+package feature_test
+
+import (
+	"net/url"
+	"testing"
+
+	"app/database/factories"
+	"app/tests"
+)
+
+func TestGuestsAreSentToLogin(t *testing.T) {
+	client := tests.New(t)
+
+	client.Get("/dashboard").AssertRedirect("/login")
+	client.Get("/login").AssertOK().AssertInertia("Auth/Login")
+}
+
+func TestUsersCanLogInAndOut(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
+		AssertRedirect("/dashboard").
+		AssertAuthenticatedAs(&user)
+
+	client.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
+}
+
+func TestWrongPasswordIsRejected(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+
+	client.Post("/login", url.Values{"email": {user.Email}, "password": {"wrong"}}).
+		AssertInvalid("email").
+		AssertGuest()
+}
+
+func TestInactiveUsersCannotLogIn(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User.State(factories.Inactivo))
+
+	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
+		AssertInvalid("email").
+		AssertGuest()
+}
+
+func TestTheDashboardSharesThePermissions(t *testing.T) {
+	client := tests.New(t)
+	user := userWithRole(t, client, "Admin", "sucursal.list")
+
+	client.ActingAs(&user).Get("/dashboard").
+		AssertOK().
+		AssertInertia("Dashboard").
+		AssertProp("auth.permissions", []string{"sucursal.list"})
+}
