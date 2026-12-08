@@ -105,6 +105,40 @@ Campos del producto:
 - `precio` (obligatorio, texto como `"38.50"`).
 - `activo`.
 
+## Salón y pedidos (mesero)
+
+El flujo del mesero:
+1. Ve el plano con `GET /sucursales/{id}/areas` y los pedidos en curso con `GET /sucursales/{id}/pedidos`.
+2. Abre la mesa.
+3. Envía rondas de platos a cocina.
+4. Pide la cuenta.
+
+Para mostrar la carta usa `GET /categorias` y ofrece solo los productos con `activo: true`.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/pedidos` | `pedido.list` | `200`, pedidos abiertos o por cobrar, con su `user` (mesero) |
+| POST | `/mesas/{id}/pedidos` | `pedido.create` | `201` con el pedido nuevo; `200` si la mesa ya tenía uno abierto (devuelve ese) |
+| GET | `/pedidos/{id}` | `pedido.list` | `200`, pedido con `mesa`, `user` e `items` |
+| POST | `/pedidos/{id}/envios` | `pedido.create` | `201`, el pedido actualizado con sus `items` |
+| POST | `/pedidos/{id}/cuenta` | `pedido.cuenta` | `200`; el pedido y la mesa pasan a `por_cobrar` |
+| DELETE | `/pedidos/{id}` | `pedido.create` | `204`; libera la mesa. Solo si aún no se envió ningún plato |
+
+Abrir mesa: `{ "personas": 3 }` (de 1 a 50). La mesa pasa a `ocupada`.
+
+Enviar a cocina:
+
+```json
+{ "items": [ { "producto_id": 5, "cantidad": 2, "nota": "uno sin cebolla" } ] }
+```
+
+- Cada envío es una **ronda** (`ronda` 1, 2…).
+- Cada plato guarda una copia de su nombre, precio y estación. Si luego cambia la carta, el pedido no cambia.
+- Un producto inactivo responde `422` en `items.N.producto_id`.
+
+Estados del pedido: `abierto`, `por_cobrar`, `pagado`, `anulado`.
+Estados de cada plato: `enviado` (en cocina), `listo`, `entregado`, `anulado`.
+
 ## Errores
 
 | Código | Significado |

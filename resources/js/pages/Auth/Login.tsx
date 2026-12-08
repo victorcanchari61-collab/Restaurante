@@ -172,10 +172,17 @@ export default function Login({ status }: { status: string | null }) {
                                 <UtensilsCrossed className="h-5 w-5" />
                             </div>
                             <div>
-                                <span className={cn(jakarta, 'block text-lg leading-none font-extrabold tracking-tight text-zinc-900')}>
+                                <span
+                                    className={cn(
+                                        jakarta,
+                                        'block text-lg leading-none font-extrabold tracking-tight text-zinc-900',
+                                    )}
+                                >
                                     Restaurante
                                 </span>
-                                <span className="text-[11px] font-medium tracking-wide text-zinc-500">SUITE GASTRONÓMICA</span>
+                                <span className="text-[11px] font-medium tracking-wide text-zinc-500">
+                                    SUITE GASTRONÓMICA
+                                </span>
                             </div>
                         </div>
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-zinc-200/60 px-2.5 py-1 text-[11px] font-medium text-zinc-600">
@@ -265,7 +272,9 @@ export default function Login({ status }: { status: string | null }) {
                                         </label>
                                         <button
                                             type="button"
-                                            onClick={() => avisar('Pide a un administrador que restablezca tu contraseña.')}
+                                            onClick={() =>
+                                                avisar('Pide a un administrador que restablezca tu contraseña.')
+                                            }
                                             className="cursor-pointer text-xs font-medium text-zinc-500 transition hover:text-zinc-900"
                                         >
                                             ¿Olvidaste tu contraseña?
@@ -300,7 +309,9 @@ export default function Login({ status }: { status: string | null }) {
                                         onChange={(e) => form.setData('remember', e.target.checked)}
                                         className="h-4 w-4 rounded border-zinc-300 accent-zinc-900"
                                     />
-                                    <span className="text-xs font-medium text-zinc-600">Recordarme en este dispositivo</span>
+                                    <span className="text-xs font-medium text-zinc-600">
+                                        Recordarme en este dispositivo
+                                    </span>
                                 </label>
 
                                 <button
@@ -344,11 +355,20 @@ export default function Login({ status }: { status: string | null }) {
 
                                 <div className="mx-auto grid max-w-[276px] grid-cols-3 gap-2.5">
                                     {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-                                        <button key={d} type="button" onClick={() => agregarDigito(d)} className={tecla}>
+                                        <button
+                                            key={d}
+                                            type="button"
+                                            onClick={() => agregarDigito(d)}
+                                            className={tecla}
+                                        >
                                             {d}
                                         </button>
                                     ))}
-                                    <button type="button" onClick={() => setPin('')} className={cn(teclaGris, 'text-xs font-medium')}>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPin('')}
+                                        className={cn(teclaGris, 'text-xs font-medium')}
+                                    >
                                         Borrar
                                     </button>
                                     <button type="button" onClick={() => agregarDigito('0')} className={tecla}>
@@ -421,7 +441,8 @@ export default function Login({ status }: { status: string | null }) {
                                 </span>
                             </h2>
                             <p className="max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base">
-                                Sucursales, pedidos, cocina, caja e inventario con información consolidada para la administración.
+                                Sucursales, pedidos, cocina, caja e inventario con información consolidada para la
+                                administración.
                             </p>
                         </div>
 
@@ -430,7 +451,12 @@ export default function Login({ status }: { status: string | null }) {
                                 <div className="flex items-start justify-between">
                                     <div>
                                         <span className="block text-xs text-zinc-400">Ventas del turno</span>
-                                        <span className={cn(jakarta, 'mt-0.5 block text-2xl font-bold tracking-tight text-white sm:text-3xl')}>
+                                        <span
+                                            className={cn(
+                                                jakarta,
+                                                'mt-0.5 block text-2xl font-bold tracking-tight text-white sm:text-3xl',
+                                            )}
+                                        >
                                             {datos.revenue}
                                         </span>
                                     </div>
@@ -446,7 +472,10 @@ export default function Login({ status }: { status: string | null }) {
                                             <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
                                         </linearGradient>
                                     </defs>
-                                    <path d="M0,45 Q35,38 65,32 T130,22 T195,14 T260,4 L260,54 L0,54 Z" fill="url(#amberGrad)" />
+                                    <path
+                                        d="M0,45 Q35,38 65,32 T130,22 T195,14 T260,4 L260,54 L0,54 Z"
+                                        fill="url(#amberGrad)"
+                                    />
                                     <path
                                         key={sede}
                                         d="M0,45 Q35,38 65,32 T130,22 T195,14 T260,4"
@@ -497,9 +526,17 @@ export default function Login({ status }: { status: string | null }) {
                                     pillTono: 'bg-emerald-500/10 text-emerald-400',
                                 },
                             ].map(({ icon: Icono, tono, label, valor, pill, pillTono }) => (
-                                <div key={label} className={cn(tarjeta, 'flex items-center justify-between p-4 sm:col-span-6')}>
+                                <div
+                                    key={label}
+                                    className={cn(tarjeta, 'flex items-center justify-between p-4 sm:col-span-6')}
+                                >
                                     <div className="flex items-center gap-3">
-                                        <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', tono)}>
+                                        <div
+                                            className={cn(
+                                                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+                                                tono,
+                                            )}
+                                        >
                                             <Icono className="h-5 w-5" />
                                         </div>
                                         <div>
@@ -507,7 +544,9 @@ export default function Login({ status }: { status: string | null }) {
                                             <div className={cn(jakarta, 'text-sm font-bold text-white')}>{valor}</div>
                                         </div>
                                     </div>
-                                    <span className={cn('rounded-lg px-2.5 py-1 text-xs font-semibold', pillTono)}>{pill}</span>
+                                    <span className={cn('rounded-lg px-2.5 py-1 text-xs font-semibold', pillTono)}>
+                                        {pill}
+                                    </span>
                                 </div>
                             ))}
                         </div>

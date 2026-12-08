@@ -26,7 +26,7 @@ func TestMeseroAtiendeUnaMesaDeInicioAFin(t *testing.T) {
 	api := client.ActingAs(&mesero)
 
 	api.Get("/pos").AssertRedirect("/sucursales/" + itoa(sucursal.ID) + "/pedidos")
-	api.Get("/sucursales/"+itoa(sucursal.ID)+"/pedidos").AssertOK().AssertInertia("Pedidos/Index")
+	api.Get("/sucursales/" + itoa(sucursal.ID) + "/pedidos").AssertOK().AssertInertia("Pedidos/Index")
 
 	api.PostJSON("/mesas/"+itoa(mesa.ID)+"/pedidos", map[string]any{"personas": 3}).AssertRedirectContains("/pedidos/")
 	pedido, err := model.Query[models.Pedido]().WhereEq("mesa_id", mesa.ID).First(client.Context())
@@ -39,7 +39,7 @@ func TestMeseroAtiendeUnaMesaDeInicioAFin(t *testing.T) {
 	api.PostJSON("/mesas/"+itoa(mesa.ID)+"/pedidos", map[string]any{"personas": 2}).AssertRedirect("/pedidos/" + itoa(pedido.ID))
 	client.AssertDatabaseCount("pedidos", 1)
 
-	api.Get("/pedidos/"+itoa(pedido.ID)).AssertOK().AssertInertia("Pedidos/Show").AssertSee("Lomo saltado")
+	api.Get("/pedidos/" + itoa(pedido.ID)).AssertOK().AssertInertia("Pedidos/Show").AssertSee("Lomo saltado")
 
 	api.PostJSON("/pedidos/"+itoa(pedido.ID)+"/envios", map[string]any{"items": []any{}}).AssertInvalid("items")
 	api.PostJSON("/pedidos/"+itoa(pedido.ID)+"/envios", map[string]any{
@@ -125,7 +125,7 @@ func TestElegirSucursalActiva(t *testing.T) {
 	api := client.ActingAs(&admin)
 
 	api.Put("/sucursal-activa", nil).AssertInvalid("sucursal_id")
-	api.PutJSON("/sucursal-activa", map[string]any{"sucursal_id": norte.ID}).AssertRedirectBack()
+	api.From("/dashboard").PutJSON("/sucursal-activa", map[string]any{"sucursal_id": norte.ID}).AssertRedirect("/dashboard")
 	api.Get("/pos").AssertRedirect("/sucursales/" + itoa(norte.ID) + "/pedidos")
 }
 

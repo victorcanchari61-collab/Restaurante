@@ -107,11 +107,15 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
         setRonda((actual) => {
             const i = actual.findIndex((l) => l.producto_id === p.id && l.nota === '');
             if (i >= 0) return actual.map((l, j) => (j === i ? { ...l, cantidad: Math.min(99, l.cantidad + 1) } : l));
-            return [...actual, { producto_id: p.id, nombre: p.nombre, precio: Number(p.precio), cantidad: 1, nota: '' }];
+            return [
+                ...actual,
+                { producto_id: p.id, nombre: p.nombre, precio: Number(p.precio), cantidad: 1, nota: '' },
+            ];
         });
     }
 
-    const cambiar = (i: number, cambios: Partial<Linea>) => setRonda((actual) => actual.map((l, j) => (j === i ? { ...l, ...cambios } : l)));
+    const cambiar = (i: number, cambios: Partial<Linea>) =>
+        setRonda((actual) => actual.map((l, j) => (j === i ? { ...l, ...cambios } : l)));
     const quitar = (i: number) => setRonda((actual) => actual.filter((_, j) => j !== i));
 
     function enviar() {
@@ -139,7 +143,8 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
 
     function confirmarAccion() {
         const opciones = {
-            onError: (errores: Record<string, string>) => setError(Object.values(errores)[0] ?? 'No se pudo completar.'),
+            onError: (errores: Record<string, string>) =>
+                setError(Object.values(errores)[0] ?? 'No se pudo completar.'),
             onFinish: () => setConfirmar(null),
         };
         if (confirmar === 'cuenta') router.post(`/pedidos/${pedido.id}/cuenta`, {}, opciones);
@@ -151,7 +156,10 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
             <Head title={`Mesa ${pedido.mesa?.numero ?? ''}`} />
 
             <div className="mb-3 flex flex-wrap items-center gap-3">
-                <Link href={salon} className="flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline">
+                <Link
+                    href={salon}
+                    className="flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline"
+                >
                     <ArrowLeft className="h-4 w-4" /> Salón
                 </Link>
                 <h1 className="font-display text-xl font-extrabold text-warm-900">Mesa {pedido.mesa?.numero}</h1>
@@ -175,7 +183,12 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                 {abierto && (
                     <section className="min-w-0">
                         <div className="mb-3 max-w-sm">
-                            <Input icon={Search} placeholder="Buscar en la carta" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+                            <Input
+                                icon={Search}
+                                placeholder="Buscar en la carta"
+                                value={buscar}
+                                onChange={(e) => setBuscar(e.target.value)}
+                            />
                         </div>
                         {!texto && (
                             <div className="mb-3 flex flex-wrap gap-2">
@@ -197,7 +210,9 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                             </div>
                         )}
 
-                        {carta.length === 0 && <p className="text-sm text-warm-500">La carta no tiene productos a la venta.</p>}
+                        {carta.length === 0 && (
+                            <p className="text-sm text-warm-500">La carta no tiene productos a la venta.</p>
+                        )}
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
                             {productos.map((p) => (
                                 <button
@@ -207,26 +222,37 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                     className="flex min-h-24 cursor-pointer flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-primary-400 hover:shadow-md active:scale-[0.98]"
                                 >
                                     <span className="text-sm font-semibold text-warm-900">{p.nombre}</span>
-                                    <span className="mt-2 text-sm font-bold tabular-nums text-primary-700">S/ {p.precio}</span>
+                                    <span className="mt-2 text-sm font-bold tabular-nums text-primary-700">
+                                        S/ {p.precio}
+                                    </span>
                                 </button>
                             ))}
                         </div>
                     </section>
                 )}
 
-                <aside className={cn('rounded-xl border border-slate-200 bg-white shadow-sm', !abierto && 'lg:col-start-2')}>
+                <aside
+                    className={cn(
+                        'rounded-xl border border-slate-200 bg-white shadow-sm',
+                        !abierto && 'lg:col-start-2',
+                    )}
+                >
                     <div className="border-b border-slate-200 px-4 py-3">
                         <h2 className="font-semibold text-warm-900">Pedido</h2>
                     </div>
 
                     <div className="max-h-[50vh] overflow-y-auto px-4 py-2">
                         {items.length === 0 && ronda.length === 0 && (
-                            <p className="py-6 text-center text-sm text-warm-500">Toca los platos de la carta para agregarlos.</p>
+                            <p className="py-6 text-center text-sm text-warm-500">
+                                Toca los platos de la carta para agregarlos.
+                            </p>
                         )}
 
                         {rondas.map((n) => (
                             <div key={n} className="py-2">
-                                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-warm-500">Ronda {n}</p>
+                                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-warm-500">
+                                    Ronda {n}
+                                </p>
                                 {items
                                     .filter((i) => i.ronda === n)
                                     .map((i) => (
@@ -238,8 +264,12 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                                 {i.nota && <p className="text-xs text-warm-500">“{i.nota}”</p>}
                                             </div>
                                             <div className="flex shrink-0 items-center gap-2">
-                                                <Badge variant={estadoItem[i.estado].variant}>{estadoItem[i.estado].label}</Badge>
-                                                <span className="w-16 text-right tabular-nums">{soles(Number(i.precio) * i.cantidad)}</span>
+                                                <Badge variant={estadoItem[i.estado].variant}>
+                                                    {estadoItem[i.estado].label}
+                                                </Badge>
+                                                <span className="w-16 text-right tabular-nums">
+                                                    {soles(Number(i.precio) * i.cantidad)}
+                                                </span>
                                             </div>
                                         </div>
                                     ))}
@@ -258,16 +288,24 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                                 <button
                                                     type="button"
                                                     aria-label="Uno menos"
-                                                    onClick={() => (l.cantidad > 1 ? cambiar(i, { cantidad: l.cantidad - 1 }) : quitar(i))}
+                                                    onClick={() =>
+                                                        l.cantidad > 1
+                                                            ? cambiar(i, { cantidad: l.cantidad - 1 })
+                                                            : quitar(i)
+                                                    }
                                                     className="cursor-pointer p-1.5 text-slate-600 hover:text-slate-900"
                                                 >
                                                     <Minus className="h-3.5 w-3.5" />
                                                 </button>
-                                                <span className="w-6 text-center font-semibold tabular-nums">{l.cantidad}</span>
+                                                <span className="w-6 text-center font-semibold tabular-nums">
+                                                    {l.cantidad}
+                                                </span>
                                                 <button
                                                     type="button"
                                                     aria-label="Uno más"
-                                                    onClick={() => cambiar(i, { cantidad: Math.min(99, l.cantidad + 1) })}
+                                                    onClick={() =>
+                                                        cambiar(i, { cantidad: Math.min(99, l.cantidad + 1) })
+                                                    }
                                                     className="cursor-pointer p-1.5 text-slate-600 hover:text-slate-900"
                                                 >
                                                     <Plus className="h-3.5 w-3.5" />
@@ -278,7 +316,10 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                                 type="button"
                                                 aria-label="Agregar nota"
                                                 onClick={() => setNotaDe(notaDe === i ? null : i)}
-                                                className={cn('cursor-pointer p-1', l.nota ? 'text-primary-600' : 'text-slate-400 hover:text-slate-700')}
+                                                className={cn(
+                                                    'cursor-pointer p-1',
+                                                    l.nota ? 'text-primary-600' : 'text-slate-400 hover:text-slate-700',
+                                                )}
                                             >
                                                 <NotebookPen className="h-4 w-4" />
                                             </button>
@@ -323,25 +364,41 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                         </div>
 
                         {abierto && puede('pedido.create') && (
-                            <Button className="w-full" disabled={ronda.length === 0} loading={enviando} onClick={enviar}>
+                            <Button
+                                className="w-full"
+                                disabled={ronda.length === 0}
+                                loading={enviando}
+                                onClick={enviar}
+                            >
                                 <Send className="h-4 w-4" /> Enviar a cocina
                                 {ronda.length > 0 && ` (${ronda.reduce((t, l) => t + l.cantidad, 0)})`}
                             </Button>
                         )}
                         <div className="flex gap-2">
                             {abierto && pedido.rondas > 0 && puede('pedido.cuenta') && (
-                                <Button variant="secondary" className="flex-1" disabled={ronda.length > 0} onClick={() => setConfirmar('cuenta')}>
+                                <Button
+                                    variant="secondary"
+                                    className="flex-1"
+                                    disabled={ronda.length > 0}
+                                    onClick={() => setConfirmar('cuenta')}
+                                >
                                     Pedir cuenta
                                 </Button>
                             )}
                             {abierto && pedido.rondas === 0 && puede('pedido.create') && (
-                                <Button variant="ghost" className="flex-1 text-red-600" onClick={() => setConfirmar('cancelar')}>
+                                <Button
+                                    variant="ghost"
+                                    className="flex-1 text-red-600"
+                                    onClick={() => setConfirmar('cancelar')}
+                                >
                                     Liberar mesa
                                 </Button>
                             )}
                         </div>
                         {abierto && ronda.length > 0 && pedido.rondas > 0 && (
-                            <p className="text-xs text-warm-500">Envía o quita la nueva ronda antes de pedir la cuenta.</p>
+                            <p className="text-xs text-warm-500">
+                                Envía o quita la nueva ronda antes de pedir la cuenta.
+                            </p>
                         )}
                     </div>
                 </aside>

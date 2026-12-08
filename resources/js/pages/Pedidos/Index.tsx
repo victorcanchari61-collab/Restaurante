@@ -40,7 +40,9 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
     const area = areas.find((a) => a.id === areaId) ?? areas[0] ?? null;
     const mesas = area?.mesas ?? [];
     const pedidoDe = new Map(pedidos.filter((p) => p.mesa_id).map((p) => [p.mesa_id as number, p]));
-    const mesaPorId = new Map(areas.flatMap((a) => (a.mesas ?? []).map((m) => [m.id, { mesa: m, area: a.nombre }] as const)));
+    const mesaPorId = new Map(
+        areas.flatMap((a) => (a.mesas ?? []).map((m) => [m.id, { mesa: m, area: a.nombre }] as const)),
+    );
 
     function tocar(mesa: Mesa) {
         const pedido = pedidoDe.get(mesa.id);
@@ -103,7 +105,9 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
                         style={{ aspectRatio: `${ANCHO} / ${ALTO}` }}
                     >
                         {mesas.length === 0 && (
-                            <p className="absolute inset-0 flex items-center justify-center text-sm text-warm-500">Sin mesas en esta área</p>
+                            <p className="absolute inset-0 flex items-center justify-center text-sm text-warm-500">
+                                Sin mesas en esta área
+                            </p>
                         )}
                         {mesas.map((m) => {
                             const pedido = pedidoDe.get(m.id);
@@ -137,7 +141,9 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
                                     <span className="min-w-0">
                                         <span className="block font-semibold text-warm-900">
                                             Mesa {lugar?.mesa.numero ?? '—'}
-                                            <span className="ml-1.5 text-xs font-normal text-warm-500">{lugar?.area}</span>
+                                            <span className="ml-1.5 text-xs font-normal text-warm-500">
+                                                {lugar?.area}
+                                            </span>
                                         </span>
                                         <span className="mt-0.5 flex items-center gap-2 text-xs text-warm-500">
                                             <Users className="h-3 w-3" /> {p.personas}
@@ -146,7 +152,9 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
                                         </span>
                                     </span>
                                     <span className="shrink-0 text-right">
-                                        <span className="block font-semibold tabular-nums text-warm-900">S/ {p.total}</span>
+                                        <span className="block font-semibold tabular-nums text-warm-900">
+                                            S/ {p.total}
+                                        </span>
                                         <Badge variant={p.estado === 'por_cobrar' ? 'blue' : 'red'}>
                                             {p.estado === 'por_cobrar' ? 'Por cobrar' : 'Ocupada'}
                                         </Badge>

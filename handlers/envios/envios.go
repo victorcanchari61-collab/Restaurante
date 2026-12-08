@@ -94,7 +94,7 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 			return err
 		}
 		pedido = bloqueado
-		pedido.Rondas++
+		ronda := pedido.Rondas + 1
 
 		items := make([]models.PedidoItem, len(form.Items))
 		total := pedido.Total
@@ -108,7 +108,7 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 				Precio:     producto.Precio,
 				Cantidad:   envio.Cantidad,
 				Nota:       envio.Nota,
-				Ronda:      pedido.Rondas,
+				Ronda:      ronda,
 				Estado:     models.ItemEnviado,
 			}
 			total = total.Add(items[i].Subtotal())
@@ -117,7 +117,7 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 			return err
 		}
 
-		return model.Update(ctx, &pedido, db.Values{"rondas": pedido.Rondas, "total": total.Round(2)})
+		return model.Update(ctx, &pedido, db.Values{"rondas": ronda, "total": total.Round(2)})
 	})
 	if err != nil {
 		return pedido, web.Fail(err)

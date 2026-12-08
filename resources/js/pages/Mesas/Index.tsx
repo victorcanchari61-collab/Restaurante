@@ -2,7 +2,17 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Move, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { ALTO, ANCHO, LADO, LeyendaEstados, MesaEnPlano, estadosMesa, type Area, type EstadoMesa, type Mesa } from '@/components/Salon';
+import {
+    ALTO,
+    ANCHO,
+    LADO,
+    LeyendaEstados,
+    MesaEnPlano,
+    estadosMesa,
+    type Area,
+    type EstadoMesa,
+    type Mesa,
+} from '@/components/Salon';
 import { Button, Input, Modal, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -305,7 +315,9 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                                     onPointerMove={(e) => mover(e, m)}
                                     onPointerUp={() => soltar(m)}
                                     className={cn(
-                                        editarPlano ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer hover:shadow-md',
+                                        editarPlano
+                                            ? 'cursor-grab active:cursor-grabbing'
+                                            : 'cursor-pointer hover:shadow-md',
                                         enArrastre && 'z-10 shadow-lg',
                                     )}
                                 />
