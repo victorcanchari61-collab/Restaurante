@@ -31,7 +31,7 @@ func (f *SucursalForm) Rules() validation.Rules {
 	)
 }
 
-func (f *SucursalForm) fill(s *models.Sucursal) {
+func (f *SucursalForm) Fill(s *models.Sucursal) {
 	s.Nombre = f.Nombre
 	s.Direccion = f.Direccion
 	s.Telefono = f.Telefono
@@ -64,7 +64,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	var sucursal models.Sucursal
-	form.fill(&sucursal)
+	form.Fill(&sucursal)
 	if err := model.Create(r, &sucursal); err != nil {
 		return web.Fail(err)
 	}
@@ -89,7 +89,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	form.fill(&sucursal)
+	form.Fill(&sucursal)
 	if err := model.Save(r, &sucursal); err != nil {
 		return web.Fail(err)
 	}

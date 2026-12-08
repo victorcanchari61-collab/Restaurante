@@ -13,4 +13,5 @@ var All = []db.Migration{
 	{Name: "2026_12_07_023828_create_permission_role_table", Run: createPermissionRoleTable},
 	{Name: "2026_12_07_023833_create_role_user_table", Run: createRoleUserTable},
 	{Name: "2026_12_08_052131_add_pin_to_users_table", Run: addPinToUsersTable},
+	{Name: "2026_12_08_053248_create_api_tokens_table", Run: createApiTokensTable},
 }

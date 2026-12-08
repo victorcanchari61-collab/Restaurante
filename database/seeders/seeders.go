@@ -68,14 +68,14 @@ func rolesAndPermissions(ctx context.Context) error {
 	return nil
 }
 
-// Usuario local de desarrollo: admin@restaurante.com / password
+// Usuario local de desarrollo: admin@restaurante.com / 123456
 func superAdmin(ctx context.Context) error {
-	password, err := hash.Make(ctx, "password")
+	password, err := hash.Make(ctx, "123456")
 	if err != nil {
 		return err
 	}
 
-	user, _, err := model.FirstOrCreate[models.User](ctx,
+	user, _, err := model.UpdateOrCreate[models.User](ctx,
 		db.Values{"email": "admin@restaurante.com"},
 		db.Values{"name": "Super Admin", "username": "admin", "password": password, "activo": true},
 	)
@@ -92,14 +92,14 @@ func superAdmin(ctx context.Context) error {
 	return err
 }
 
-// Usuario local de desarrollo para el acceso por PIN: cajero@restaurante.com / PIN 2026
+// Usuario local de desarrollo para el acceso por PIN: cajero@restaurante.com / 123456 / PIN 2026
 func cajeroDemo(ctx context.Context) error {
-	password, err := hash.Make(ctx, "password")
+	password, err := hash.Make(ctx, "123456")
 	if err != nil {
 		return err
 	}
 
-	user, _, err := model.FirstOrCreate[models.User](ctx,
+	user, _, err := model.UpdateOrCreate[models.User](ctx,
 		db.Values{"email": "cajero@restaurante.com"},
 		db.Values{"name": "Lucía Paredes", "username": "cajero", "password": password, "activo": true},
 	)
