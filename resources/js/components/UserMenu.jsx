@@ -5,6 +5,7 @@ import {
     ChevronDown,
     EyeOff,
     Home,
+    Inbox,
     LogOut,
     Monitor,
     Moon,
@@ -13,6 +14,7 @@ import {
     PanelRight,
     PanelTop,
     Settings,
+    ShieldQuestion,
     Store,
     Sun,
 } from 'lucide-react';
@@ -122,6 +124,7 @@ export default function UserMenu({
     const sucursales = props.sucursales ?? [];
     const activa = sucursales.find((s) => s.id === props.sucursal_activa);
     const puedeConfigurar = user?.permisos?.includes('sucursal.list');
+    const pendientes = props.solicitudes_pendientes ?? 0;
     const [tema, setTema] = useTema();
     const [abierto, setAbierto] = useState(false);
     const ref = useRef(null);
@@ -311,6 +314,31 @@ export default function UserMenu({
                             </button>
                         ))}
                     </div>
+
+                    {pendientes > 0 && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => elegir(() => onIr('/accesos?tab=solicitudes'))}
+                            className="flex w-full cursor-pointer items-center gap-2 border-b border-slate-200 bg-amber-50 px-4 py-2.5 text-left text-sm text-amber-800 hover:bg-amber-100"
+                        >
+                            <Inbox size={16} className="text-amber-500" />
+                            <span className="flex-1">Solicitudes de permiso</span>
+                            <span className="rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">
+                                {pendientes}
+                            </span>
+                        </button>
+                    )}
+
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => elegir(() => window.dispatchEvent(new Event('solicitar-permiso')))}
+                        className="flex w-full cursor-pointer items-center gap-2 border-b border-slate-200 px-4 py-2.5 text-left text-sm text-slate-900 hover:bg-slate-50"
+                    >
+                        <ShieldQuestion size={16} className="text-slate-400" />
+                        Solicitar un permiso
+                    </button>
 
                     {puedeConfigurar && (
                         <button

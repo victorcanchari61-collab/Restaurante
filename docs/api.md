@@ -63,8 +63,14 @@ Campos: `nombre` (obligatorio), `direccion` (obligatorio), `telefono`, `horarios
 | POST | `/roles` | `role.create` | `201` |
 | PUT | `/roles/{id}` | `role.edit` | `200` |
 | DELETE | `/roles/{id}` | `role.delete` | `204`; `422` si es del sistema o tiene usuarios |
-| GET | `/accesos` | `acceso.list` | `200` `{ "data": roles, "catalogo": [...], "acciones": [...] }` |
+| GET | `/accesos` | `acceso.list` | `200` `{ "data": roles, "catalogo", "acciones", "horarios", "usuarios", "sueltos", "vigentes", "solicitudes" }` |
 | PUT | `/accesos/{rolId}` | `acceso.edit` | `200`, el rol con sus `permissions` |
+| PUT | `/roles/{rolId}/horarios` | `acceso.edit` | `200` `{ "data": [ { "permiso", "role_id", "desde", "hasta" } ] }` |
+| POST | `/usuarios/{id}/permisos` | `acceso.edit` | `201` `{ "data": [ ...permisos dados ] }` |
+| DELETE | `/permisos-usuario/{id}` | `acceso.edit` | `200` `{ "data": { ..., "revocado": true } }` |
+| GET | `/solicitudes-permiso/create` | cualquiera | `200` `{ "catalogo", "acciones", "tiene": [...] }` |
+| POST | `/solicitudes-permiso` | cualquiera | `201` `{ "data": solicitud }` |
+| POST | `/solicitudes-permiso/{id}/respuesta` | `acceso.edit` | `200` `{ "data": solicitud }` |
 
 Usuario: `name`, `email` (únicos), `username` (opcional, único), `password` (obligatoria al crear,
 6 a 72 caracteres; al editar, omitirla la conserva), `pin` (opcional, 4 dígitos, único; omitirlo lo
@@ -80,6 +86,20 @@ Accesos: el cuerpo es `{ "permisos": ["mesa.list", "mesa.edit", ...] }` y reempl
 permisos del rol. Cada permiso es `pantalla.accion` y debe existir en el `catalogo`, que lista
 cada pantalla (`clave`, `nombre`, `modulo`) con las `acciones` que admite. Nadie puede dar un
 permiso que él mismo no tiene (`422`). Super Admin tiene todos y no se configura.
+
+Horarios: `{ "horarios": [ { "permiso": "caja.abrir", "desde": "07:00", "hasta": "23:00" } ] }`
+reemplaza los horarios del rol (`desde` o `hasta` pueden faltar, no ambos; hora de Perú). Fuera
+del horario el rol no tiene ese permiso. Solo para permisos que el rol ya tiene.
+
+Permisos por persona: `{ "permisos": [...], "alcance": "una_vez" | "temporal" | "permanente",
+"expira_en": "2026-12-09T18:00:00-05:00", "motivo": "..." }`. Suman a los del rol, nunca quitan.
+`una_vez` se gasta solo cuando la operación sale bien (un `422` no lo gasta); `temporal` exige
+`expira_en` futuro. Revocar no borra: queda en el historial.
+
+Solicitudes: el usuario pide `{ "permiso": "mesa.delete", "motivo": "..." }`; si ya hay una
+pendiente del mismo permiso se devuelve esa. Responder: `{ "aprobada": true, "alcance": "una_vez",
+"expira_en": ..., "respuesta": "..." }` (al aprobar se le da el permiso) o `{ "aprobada": false,
+"respuesta": "..." }`. Una solicitud ya resuelta da `422`.
 
 ## Áreas y mesas
 
@@ -313,6 +333,6 @@ Serie: `{ "tipo": "03", "serie": "B001", "ultimo": 0 }`. Factura `F` + 3 caracte
 | Código | Significado |
 |---|---|
 | `401` | Falta el token, es inválido o fue revocado. Hay que volver a iniciar sesión. |
-| `403` | El usuario no tiene el permiso. |
+| `403` | El usuario no tiene el permiso: `{ "message": "...", "permiso": "mesa.delete" }`. La app puede ofrecer pedirlo con `POST /solicitudes-permiso`. |
 | `404` | El registro no existe. |
 | `422` | Datos inválidos: `{ "message": "...", "errors": { "campo": ["mensaje"] } }` |

@@ -12,7 +12,11 @@ export default function SelectorRol({
     onRol: (id: number) => void;
 }) {
     return (
-        <div role="tablist" aria-label="Rol a configurar" className="inline-flex flex-wrap gap-1 rounded-full bg-gray-100 p-1">
+        <div
+            role="tablist"
+            aria-label="Rol a configurar"
+            className="inline-flex flex-wrap gap-1 rounded-full bg-gray-100 p-1"
+        >
             {roles.map((r) => (
                 <button
                     key={r.id}
