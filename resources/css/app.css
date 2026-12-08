@@ -1,14 +1,365 @@
 @import 'tailwindcss';
+@import './themes.css';
 
 @source '../js';
 
 @source not '../../storage';
-
-@source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
-
 @theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+    --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    --font-display: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+
+    /* Pantalla de ingreso: noche azulada del panel del formulario y azul profundo del panel de marca. */
+    --color-night-900: #080c18;
+    --color-night-800: #0d1326;
+    --color-night-700: #131b36;
+    --color-night-600: #202c52;
+    --color-deep-900: #091648;
+    --color-deep-800: #0b1f5c;
+    --color-wheat-200: #efdcae;
+
+    /* Texto: gris oscuro y gris medio (antes marrones cálidos). */
+    --color-warm-900: #1f2937;
+    --color-warm-500: #6b7280;
+
+    /* Fondo de página gris; las tarjetas siguen en blanco para que resalten. */
+    --color-cream: #e9ecf0;
+    --color-field: #f9fafb;
+    --color-edge: #d4d8de;
+
+    /* Escritorio: las tarjetas suben al aparecer y las barras crecen. */
+    --animate-subir: subir 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    --animate-crecer: crecer 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s backwards;
+}
+
+@keyframes subir {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+}
+
+@keyframes crecer {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+/* Lo que todavía no entra en pantalla espera, y se anima al llegar. */
+.por-ver {
+    opacity: 0;
+}
+
+.por-ver * {
+    animation-name: none !important;
+}
+
+/*
+ * `primary-*` toma el color del módulo abierto (themes.css). Va en `inline` para
+ * que cada elemento lea la variable del `data-sys` más cercano.
+ */
+@theme inline {
+    --color-primary-50: var(--t-50);
+    --color-primary-100: var(--t-100);
+    --color-primary-200: var(--t-200);
+    --color-primary-300: var(--t-300);
+    --color-primary-400: var(--t-400);
+    --color-primary-500: var(--t-500);
+    --color-primary-600: var(--t-600);
+    --color-primary-700: var(--t-700);
+    --color-primary-800: var(--t-800);
+    --color-primary-900: var(--t-900);
+}
+
+/* Casilla del ingreso: la palomita sobre el azul del tema (el navegador no dibuja la suya con appearance:none). */
+.check-brava:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+/* Carrusel del ingreso: la barra del módulo activo se llena y pasa al siguiente. */
+@keyframes login-progress {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+/* Pantalla de ingreso: aparición única de titular y formulario. */
+@keyframes login-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Modales en celular: la hoja sube desde abajo. */
+@keyframes sheet-in {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateX(1rem);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes dropdown-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Submenú que sale del sidebar contraído. */
+@keyframes flyout-in {
+    from {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* Apertura de un grupo del sidebar desplegado. */
+@keyframes accordion-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* =========================================================
+   Tema oscuro. No se toca cada pantalla: con data-tema="oscuro" en <html>
+   cambian los colores del sistema y los de la paleta (grises invertidos,
+   pasteles oscurecidos). Los degradados de cada módulo quedan igual.
+   ========================================================= */
+:root[data-tema='oscuro'] {
+    color-scheme: dark;
+
+    --color-cream: #0b1120;
+    --color-field: #0f1729;
+    --color-edge: #2a3650;
+    --color-warm-900: #e5e7eb;
+    --color-warm-500: #9ca3af;
+
+    --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 14%, #111a2e);
+    --color-red-100: color-mix(in oklab, oklch(63.7% 0.237 25.331) 22%, #111a2e);
+    --color-red-200: color-mix(in oklab, oklch(63.7% 0.237 25.331) 34%, #111a2e);
+    --color-red-700: oklch(80.8% 0.114 19.571);
+    --color-red-800: oklch(88.5% 0.062 18.334);
+    --color-red-900: oklch(88.5% 0.062 18.334);
+    --color-rose-50: color-mix(in oklab, oklch(64.5% 0.246 16.439) 14%, #111a2e);
+    --color-rose-100: color-mix(in oklab, oklch(64.5% 0.246 16.439) 22%, #111a2e);
+    --color-rose-200: color-mix(in oklab, oklch(64.5% 0.246 16.439) 34%, #111a2e);
+    --color-rose-700: oklch(81% 0.117 11.638);
+    --color-rose-800: oklch(89.2% 0.058 10.001);
+    --color-rose-900: oklch(89.2% 0.058 10.001);
+    --color-orange-50: color-mix(in oklab, oklch(70.5% 0.213 47.604) 14%, #111a2e);
+    --color-orange-100: color-mix(in oklab, oklch(70.5% 0.213 47.604) 22%, #111a2e);
+    --color-orange-200: color-mix(in oklab, oklch(70.5% 0.213 47.604) 34%, #111a2e);
+    --color-orange-700: oklch(83.7% 0.128 66.29);
+    --color-orange-800: oklch(90.1% 0.076 70.697);
+    --color-orange-900: oklch(90.1% 0.076 70.697);
+    --color-amber-50: color-mix(in oklab, oklch(76.9% 0.188 70.08) 14%, #111a2e);
+    --color-amber-100: color-mix(in oklab, oklch(76.9% 0.188 70.08) 22%, #111a2e);
+    --color-amber-200: color-mix(in oklab, oklch(76.9% 0.188 70.08) 34%, #111a2e);
+    --color-amber-700: oklch(87.9% 0.169 91.605);
+    --color-amber-800: oklch(92.4% 0.12 95.746);
+    --color-amber-900: oklch(92.4% 0.12 95.746);
+    --color-yellow-50: color-mix(in oklab, oklch(79.5% 0.184 86.047) 14%, #111a2e);
+    --color-yellow-100: color-mix(in oklab, oklch(79.5% 0.184 86.047) 22%, #111a2e);
+    --color-yellow-200: color-mix(in oklab, oklch(79.5% 0.184 86.047) 34%, #111a2e);
+    --color-yellow-700: oklch(90.5% 0.182 98.111);
+    --color-yellow-800: oklch(94.5% 0.129 101.54);
+    --color-yellow-900: oklch(94.5% 0.129 101.54);
+    --color-lime-50: color-mix(in oklab, oklch(76.8% 0.233 130.85) 14%, #111a2e);
+    --color-lime-100: color-mix(in oklab, oklch(76.8% 0.233 130.85) 22%, #111a2e);
+    --color-lime-200: color-mix(in oklab, oklch(76.8% 0.233 130.85) 34%, #111a2e);
+    --color-lime-700: oklch(89.7% 0.196 126.665);
+    --color-lime-800: oklch(93.8% 0.127 124.321);
+    --color-lime-900: oklch(93.8% 0.127 124.321);
+    --color-green-50: color-mix(in oklab, oklch(72.3% 0.219 149.579) 14%, #111a2e);
+    --color-green-100: color-mix(in oklab, oklch(72.3% 0.219 149.579) 22%, #111a2e);
+    --color-green-200: color-mix(in oklab, oklch(72.3% 0.219 149.579) 34%, #111a2e);
+    --color-green-700: oklch(87.1% 0.15 154.449);
+    --color-green-800: oklch(92.5% 0.084 155.995);
+    --color-green-900: oklch(92.5% 0.084 155.995);
+    --color-emerald-50: color-mix(in oklab, oklch(69.6% 0.17 162.48) 14%, #111a2e);
+    --color-emerald-100: color-mix(in oklab, oklch(69.6% 0.17 162.48) 22%, #111a2e);
+    --color-emerald-200: color-mix(in oklab, oklch(69.6% 0.17 162.48) 34%, #111a2e);
+    --color-emerald-700: oklch(84.5% 0.143 164.978);
+    --color-emerald-800: oklch(90.5% 0.093 164.15);
+    --color-emerald-900: oklch(90.5% 0.093 164.15);
+    --color-teal-50: color-mix(in oklab, oklch(70.4% 0.14 182.503) 14%, #111a2e);
+    --color-teal-100: color-mix(in oklab, oklch(70.4% 0.14 182.503) 22%, #111a2e);
+    --color-teal-200: color-mix(in oklab, oklch(70.4% 0.14 182.503) 34%, #111a2e);
+    --color-teal-700: oklch(85.5% 0.138 181.071);
+    --color-teal-800: oklch(91% 0.096 180.426);
+    --color-teal-900: oklch(91% 0.096 180.426);
+    --color-cyan-50: color-mix(in oklab, oklch(71.5% 0.143 215.221) 14%, #111a2e);
+    --color-cyan-100: color-mix(in oklab, oklch(71.5% 0.143 215.221) 22%, #111a2e);
+    --color-cyan-200: color-mix(in oklab, oklch(71.5% 0.143 215.221) 34%, #111a2e);
+    --color-cyan-700: oklch(86.5% 0.127 207.078);
+    --color-cyan-800: oklch(91.7% 0.08 205.041);
+    --color-cyan-900: oklch(91.7% 0.08 205.041);
+    --color-sky-50: color-mix(in oklab, oklch(68.5% 0.169 237.323) 14%, #111a2e);
+    --color-sky-100: color-mix(in oklab, oklch(68.5% 0.169 237.323) 22%, #111a2e);
+    --color-sky-200: color-mix(in oklab, oklch(68.5% 0.169 237.323) 34%, #111a2e);
+    --color-sky-700: oklch(82.8% 0.111 230.318);
+    --color-sky-800: oklch(90.1% 0.058 230.902);
+    --color-sky-900: oklch(90.1% 0.058 230.902);
+    --color-blue-50: color-mix(in oklab, oklch(62.3% 0.214 259.815) 14%, #111a2e);
+    --color-blue-100: color-mix(in oklab, oklch(62.3% 0.214 259.815) 22%, #111a2e);
+    --color-blue-200: color-mix(in oklab, oklch(62.3% 0.214 259.815) 34%, #111a2e);
+    --color-blue-700: oklch(80.9% 0.105 251.813);
+    --color-blue-800: oklch(88.2% 0.059 254.128);
+    --color-blue-900: oklch(88.2% 0.059 254.128);
+    --color-indigo-50: color-mix(in oklab, oklch(58.5% 0.233 277.117) 14%, #111a2e);
+    --color-indigo-100: color-mix(in oklab, oklch(58.5% 0.233 277.117) 22%, #111a2e);
+    --color-indigo-200: color-mix(in oklab, oklch(58.5% 0.233 277.117) 34%, #111a2e);
+    --color-indigo-700: oklch(78.5% 0.115 274.713);
+    --color-indigo-800: oklch(87% 0.065 274.039);
+    --color-indigo-900: oklch(87% 0.065 274.039);
+    --color-violet-50: color-mix(in oklab, oklch(60.6% 0.25 292.717) 14%, #111a2e);
+    --color-violet-100: color-mix(in oklab, oklch(60.6% 0.25 292.717) 22%, #111a2e);
+    --color-violet-200: color-mix(in oklab, oklch(60.6% 0.25 292.717) 34%, #111a2e);
+    --color-violet-700: oklch(81.1% 0.111 293.571);
+    --color-violet-800: oklch(89.4% 0.057 293.283);
+    --color-violet-900: oklch(89.4% 0.057 293.283);
+    --color-purple-50: color-mix(in oklab, oklch(62.7% 0.265 303.9) 14%, #111a2e);
+    --color-purple-100: color-mix(in oklab, oklch(62.7% 0.265 303.9) 22%, #111a2e);
+    --color-purple-200: color-mix(in oklab, oklch(62.7% 0.265 303.9) 34%, #111a2e);
+    --color-purple-700: oklch(82.7% 0.119 306.383);
+    --color-purple-800: oklch(90.2% 0.063 306.703);
+    --color-purple-900: oklch(90.2% 0.063 306.703);
+    --color-fuchsia-50: color-mix(in oklab, oklch(66.7% 0.295 322.15) 14%, #111a2e);
+    --color-fuchsia-100: color-mix(in oklab, oklch(66.7% 0.295 322.15) 22%, #111a2e);
+    --color-fuchsia-200: color-mix(in oklab, oklch(66.7% 0.295 322.15) 34%, #111a2e);
+    --color-fuchsia-700: oklch(83.3% 0.145 321.434);
+    --color-fuchsia-800: oklch(90.3% 0.076 319.62);
+    --color-fuchsia-900: oklch(90.3% 0.076 319.62);
+    --color-pink-50: color-mix(in oklab, oklch(65.6% 0.241 354.308) 14%, #111a2e);
+    --color-pink-100: color-mix(in oklab, oklch(65.6% 0.241 354.308) 22%, #111a2e);
+    --color-pink-200: color-mix(in oklab, oklch(65.6% 0.241 354.308) 34%, #111a2e);
+    --color-pink-700: oklch(82.3% 0.12 346.018);
+    --color-pink-800: oklch(89.9% 0.061 343.231);
+    --color-pink-900: oklch(89.9% 0.061 343.231);
+    --color-slate-50: #162036;
+    --color-slate-100: #1c2740;
+    --color-slate-200: #283550;
+    --color-slate-300: #36445e;
+    --color-slate-400: #7a889f;
+    --color-slate-500: #97a3b6;
+    --color-slate-600: #b6c1d1;
+    --color-slate-700: #cdd5e1;
+    --color-slate-800: #e2e8f0;
+    --color-slate-900: #f1f5f9;
+    --color-slate-950: #f8fafc;
+    --color-gray-50: #162036;
+    --color-gray-100: #1c2740;
+    --color-gray-200: #283550;
+    --color-gray-300: #36445e;
+    --color-gray-400: #7a889f;
+    --color-gray-500: #97a3b6;
+    --color-gray-600: #b6c1d1;
+    --color-gray-700: #cdd5e1;
+    --color-gray-800: #e2e8f0;
+    --color-gray-900: #f1f5f9;
+    --color-gray-950: #f8fafc;
+    --color-zinc-50: #162036;
+    --color-zinc-100: #1c2740;
+    --color-zinc-200: #283550;
+    --color-zinc-300: #36445e;
+    --color-zinc-400: #7a889f;
+    --color-zinc-500: #97a3b6;
+    --color-zinc-600: #b6c1d1;
+    --color-zinc-700: #cdd5e1;
+    --color-zinc-800: #e2e8f0;
+    --color-zinc-900: #f1f5f9;
+    --color-zinc-950: #f8fafc;
+    --color-neutral-50: #162036;
+    --color-neutral-100: #1c2740;
+    --color-neutral-200: #283550;
+    --color-neutral-300: #36445e;
+    --color-neutral-400: #7a889f;
+    --color-neutral-500: #97a3b6;
+    --color-neutral-600: #b6c1d1;
+    --color-neutral-700: #cdd5e1;
+    --color-neutral-800: #e2e8f0;
+    --color-neutral-900: #f1f5f9;
+    --color-neutral-950: #f8fafc;
+}
+
+/* "Blanco" como fondo de tarjeta pasa a ser la superficie oscura; el texto blanco sigue blanco. */
+:root[data-tema='oscuro'] .bg-white,
+:root[data-tema='oscuro'] .hover\:bg-white:hover {
+    background-color: #111a2e;
+}
+:root[data-tema='oscuro'] .bg-white\/60,
+:root[data-tema='oscuro'] .bg-white\/70,
+:root[data-tema='oscuro'] .bg-white\/80,
+:root[data-tema='oscuro'] .bg-white\/90,
+:root[data-tema='oscuro'] .bg-white\/95 {
+    background-color: color-mix(in oklab, #111a2e 85%, transparent);
+}
+
+/* La escala de cada módulo: fondos suaves oscuros y textos claros. */
+:root[data-tema='oscuro'],
+:root[data-tema='oscuro'] [data-sys] {
+    --t-50: color-mix(in oklab, var(--t-600) 16%, #111a2e);
+    --t-100: color-mix(in oklab, var(--t-600) 24%, #111a2e);
+    --t-200: color-mix(in oklab, var(--t-600) 36%, #111a2e);
+    --t-700: color-mix(in oklab, var(--t-500) 55%, white);
+    --t-800: color-mix(in oklab, var(--t-500) 40%, white);
+    --t-900: color-mix(in oklab, var(--t-500) 30%, white);
+}
+
+/* Gráficos: rejilla y globos también en oscuro (Recharts los dibuja con colores fijos). */
+:root[data-tema='oscuro'] .recharts-cartesian-grid line {
+    stroke: #22304a;
+}
+:root[data-tema='oscuro'] .recharts-default-tooltip {
+    background-color: #111a2e !important;
+    border-color: #2a3650 !important;
+}
+:root[data-tema='oscuro'] .recharts-default-tooltip .recharts-tooltip-label {
+    color: #e5e7eb;
 }

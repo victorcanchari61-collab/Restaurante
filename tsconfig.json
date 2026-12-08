@@ -10,10 +10,24 @@
         "esModuleInterop": true,
         "skipLibCheck": true,
         "forceConsistentCasingInFileNames": true,
-        "types": ["vite/client", "node", "@vgpu/wgsl/wgsl-types"],
+        "types": [
+            "vite/client",
+            "node",
+            "@vgpu/wgsl/wgsl-types"
+        ],
         "paths": {
-            "@/*": ["./resources/js/*"]
-        }
+            "@/*": [
+                "./resources/js/*"
+            ]
+        },
+        "allowJs": true,
+        "checkJs": false
     },
-    "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "vite.config.ts"]
+    "include": [
+        "resources/js/**/*.ts",
+        "resources/js/**/*.tsx",
+        "resources/js/**/*.js",
+        "resources/js/**/*.jsx",
+        "vite.config.ts"
+    ]
 }

@@ -1,0 +1,102 @@
+/* =========================================================
+   Un color por módulo.
+
+   Cada módulo tiene dos colores vecinos y de ellos sale su escala completa. Los
+   componentes usan `primary-*` y `--grad*`, así que cambian solos con el
+   atributo más cercano:  <div data-sys="ventas">
+
+     --grad-start   color principal (el de acción)
+     --grad-end     segundo color del degradado
+     --t-50..900    escala que alimenta a `primary-*` (ver app.css)
+
+   Sin `data-sys` (el ingreso) y en Inicio queda el azul de la marca.
+   ========================================================= */
+
+:root,
+[data-sys='brand'] {
+    --grad-start: #2563eb;
+    --grad-end: #06b6d4;
+
+    --t-50: #eff6ff;
+    --t-100: #dbeafe;
+    --t-200: #bfdbfe;
+    --t-300: #93c5fd;
+    --t-400: #60a5fa;
+    --t-500: #3b82f6;
+    --t-600: #2563eb;
+    --t-700: #1d4ed8;
+    --t-800: #1e40af;
+    --t-900: #1e3a8a;
+}
+
+[data-sys='ventas'] {
+    --grad-start: #db2777;
+    --grad-end: #ea580c;
+}
+
+/* Catálogo e inventario: tonos algo más hondos para que el texto blanco se lea. */
+[data-sys='catalogo'] {
+    --grad-start: #4d7c0f;
+    --grad-end: #a16207;
+}
+
+[data-sys='compras'] {
+    --grad-start: #7c3aed;
+    --grad-end: #c026d3;
+}
+
+[data-sys='inventario'] {
+    --grad-start: #15803d;
+    --grad-end: #4d7c0f;
+}
+
+[data-sys='tesoreria'] {
+    --grad-start: #0284c7;
+    --grad-end: #0d9488;
+}
+
+[data-sys='reportes'] {
+    --grad-start: #4f46e5;
+    --grad-end: #0284c7;
+}
+
+[data-sys='gestion'] {
+    --grad-start: #14497f;
+    --grad-end: #0d9488;
+}
+
+/* Las variables se calculan en el mismo elemento que define los colores. */
+[data-sys]:not([data-sys='brand']) {
+    --t-50: color-mix(in oklab, var(--grad-start) 7%, white);
+    --t-100: color-mix(in oklab, var(--grad-start) 14%, white);
+    --t-200: color-mix(in oklab, var(--grad-start) 26%, white);
+    --t-300: color-mix(in oklab, var(--grad-start) 45%, white);
+    --t-400: color-mix(in oklab, var(--grad-start) 68%, white);
+    --t-500: color-mix(in oklab, var(--grad-start) 88%, white);
+    --t-600: var(--grad-start);
+    --t-700: color-mix(in oklab, var(--grad-start), black 16%);
+    --t-800: color-mix(in oklab, var(--grad-start), black 30%);
+    --t-900: color-mix(in oklab, var(--grad-start), black 44%);
+}
+
+:root,
+[data-sys] {
+    --grad: linear-gradient(135deg, var(--grad-start), var(--grad-end));
+}
+
+/* Fondo en degradado: cabeceras de tabla y botones principales. */
+@utility sys-gradient {
+    background-image: linear-gradient(135deg, var(--grad-start), var(--grad-end));
+}
+
+/* Letras con los dos colores del módulo, un poco más oscuros para que se lean. */
+@utility text-grad {
+    background-image: linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--grad-start), black 10%),
+        color-mix(in oklab, var(--grad-end), black 22%)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}

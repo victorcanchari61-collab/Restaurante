@@ -17,7 +17,8 @@ type Sucursal struct {
 	CreatedAt time.Time       `json:"created_at"`
 	UpdatedAt time.Time       `json:"updated_at"`
 
-	Users []User `json:"users,omitzero" model:"has_many"`
+	Users      []User `json:"users,omitzero" model:"has_many"`
+	UsersCount *int   `json:"users_count,omitzero" model:"count"`
 }
 
 func (Sucursal) TableName() string {

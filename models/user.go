@@ -48,6 +48,30 @@ func (u *User) HasPermission(ctx context.Context, permission string) (bool, erro
 		Exists(ctx)
 }
 
+func (u *User) PermissionNames(ctx context.Context) ([]string, error) {
+	query := model.Query[Permission]().OrderBy("name")
+
+	isSuperAdmin, err := u.HasRole(ctx, RoleSuperAdmin)
+	if err != nil {
+		return nil, err
+	}
+	if !isSuperAdmin {
+		query = query.WhereRelationEq("roles.users", "id", u.ID)
+	}
+
+	permissions, err := query.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	names := make([]string, len(permissions))
+	for i, p := range permissions {
+		names[i] = p.Name
+	}
+
+	return names, nil
+}
+
 func Can(permission string) auth.Ability[User] {
 	return func(ctx context.Context, user *User) error {
 		ok, err := user.HasPermission(ctx, permission)
