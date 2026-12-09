@@ -97,10 +97,6 @@ export default function Index({ estaciones }: { estaciones: Estacion[] }) {
                     puede('estacion.create') && <CreateButton onClick={() => abrir(null)}>Nueva estación</CreateButton>
                 }
             />
-            <p className="mb-4 text-sm text-warm-500">
-                Cada producto se prepara en una estación: cocina caliente, cocina fría, parrilla, bar… La cocina de cada
-                sucursal verá sus pedidos separados por estación.
-            </p>
 
             <ConResumen cifras={cifrasDe.estaciones(estaciones)}>
                 <DataTable columns={columnas} rows={estaciones} searchPlaceholder="Buscar estaciones..." />

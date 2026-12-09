@@ -169,11 +169,6 @@ export default function Index({ insumos, unidades, categorias }: Props) {
                     puede('insumo.create') && <CreateButton onClick={() => abrir(null)}>Nuevo insumo</CreateButton>
                 }
             />
-            <p className="mb-4 text-sm text-warm-500">
-                Todo lo que se compra: ingredientes, bebidas, licores, artículos de limpieza y descartables. Los de
-                cocina, bebidas y bar se descuentan solos al vender, según la receta de cada producto; los demás salen a
-                mano desde Stock.
-            </p>
 
             <ConResumen cifras={cifrasDe.insumos(insumos)}>
                 <DataTable columns={columnas} rows={insumos} searchPlaceholder="Buscar insumos..." />

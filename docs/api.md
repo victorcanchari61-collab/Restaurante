@@ -262,6 +262,76 @@ Cada entrada crea un lote. Lo que sale (salida, ajuste a la baja o venta) se gas
 - Baja: `{ "motivo": "Vencido" }`. Saca lo que queda del lote como `merma`. Si el lote ya está en cero responde `422`.
 - El insumo tiene `perecible` (boolean) en su formulario.
 
+## Activos fijos
+
+Los bienes de cada sucursal: mobiliario, equipos, menaje y electrónica. No se gastan al vender.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/activos` | `activo.list` | `200`, `{ data: [activo] }` con `area`, `responsable` y `movimientos` |
+| GET | `/activos/{id}` | `activo.list` | `200`, `{ data: activo }` con su hoja de vida (`movimientos`) |
+| POST | `/sucursales/{id}/activos` | `activo.create` | `201`, `{ data: activo }` |
+| PUT | `/activos/{id}` | `activo.edit` | `200`, `{ data: activo }` |
+| DELETE | `/activos/{id}` | `activo.delete` | `204` |
+| POST | `/activos/{id}/traslado` | `activo.trasladar` | `200`, `{ data: activo }` |
+| POST | `/activos/{id}/baja` | `activo.baja` | `200`, `{ data: activo }` |
+
+**Crear y editar**
+
+```json
+{
+  "nombre": "Televisor 55",
+  "categoria": "electronica",
+  "codigo": "TV-01",
+  "area_id": 3,
+  "marca": "LG",
+  "modelo": "UQ80",
+  "serie": "X123",
+  "cantidad": 1,
+  "estado": "bueno",
+  "costo": "1800",
+  "comprado_en": "2026-11-20",
+  "responsable_id": 5,
+  "nota": "Garantía 1 año"
+}
+```
+
+- `categoria`: `mobiliario`, `cocina`, `menaje`, `electronica`, `decoracion` u `otro`.
+- `estado`: `bueno`, `regular` o `malogrado`. La baja tiene su propio paso.
+- Sin `codigo`, se genera `AF-00001` según su número. El código se guarda en mayúsculas y no se repite.
+- `area_id` debe ser de la sucursal del bien.
+- Lo barato y repetido (vasos, cubiertos) se registra como un bien con su `cantidad`.
+- Los cambios de estado, cantidad, área y responsable quedan en la hoja de vida.
+
+**Eliminar**
+
+- Solo para un registro hecho por error.
+- Si el bien ya tiene historia, responde `422` en `activo`: hay que darlo de baja.
+
+**Trasladar**
+
+```json
+{ "sucursal_id": 2, "area_id": 7, "motivo": "Se necesita allá" }
+```
+
+- El usuario debe trabajar en la sucursal de destino.
+- Si el bien cambia de sucursal, se le quita el responsable.
+
+**Dar de baja**
+
+`{ "motivo": "Pantalla rota" }`. El bien deja de contarse, pero su hoja de vida se conserva.
+
+**Hoja de vida**
+
+Cada movimiento tiene `tipo` (`alta`, `cambio`, `traslado` o `baja`), `detalle`, `user` y `created_at`.
+
+Los bienes (ítems sin insumo) que llegan al atender un requerimiento se registran solos como activos de esa sucursal:
+
+- categoría `otro` y estado `bueno`;
+- con la cantidad recibida, redondeada a entero;
+- con el costo y la fecha de compra;
+- con `requerimiento_item_id`.
+
 ## Requerimientos
 
 Lo que una sucursal pide comprar. Estados, en orden:

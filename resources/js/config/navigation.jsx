@@ -102,6 +102,13 @@ export const navigation = [
         children: [
             { label: 'Insumos', icon: Package, to: '/insumos', permiso: 'insumo.list' },
             {
+                label: 'Activos fijos',
+                icon: Armchair,
+                to: '/activos',
+                permiso: 'activo.list',
+                coincide: /^\/activos$|^\/sucursales\/\d+\/activos$/,
+            },
+            {
                 label: 'Requerimientos',
                 icon: ClipboardCheck,
                 to: '/requerimientos',

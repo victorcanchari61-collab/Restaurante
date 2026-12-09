@@ -8,6 +8,9 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/api/accesos"
+	"app/handlers/api/activobajas"
+	"app/handlers/api/activos"
+	"app/handlers/api/activotraslados"
 	"app/handlers/api/areas"
 	"app/handlers/api/cajacierres"
 	"app/handlers/api/cajamovimientos"
@@ -119,6 +122,14 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/inventario-movimientos", inventariomovimientos.Store).Name("api.inventario-movimientos.store")
 		route.Get("/sucursales/{sucursal}/lotes", lotes.Index).Name("api.lotes.index")
 		route.Post("/lotes/{lote}/baja", lotebajas.Store).Name("api.lote-bajas.store")
+
+		route.Get("/sucursales/{sucursal}/activos", activos.Index).Name("api.activos.index")
+		route.Post("/sucursales/{sucursal}/activos", activos.Store).Name("api.activos.store")
+		route.Get("/activos/{activo}", activos.Show).Name("api.activos.show")
+		route.Put("/activos/{activo}", activos.Update).Name("api.activos.update")
+		route.Delete("/activos/{activo}", activos.Destroy).Name("api.activos.destroy")
+		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("api.activo-traslados.store")
+		route.Post("/activos/{activo}/baja", activobajas.Store).Name("api.activo-bajas.store")
 
 		route.Get("/sucursales/{sucursal}/requerimientos", requerimientos.Index).Name("api.requerimientos.index")
 		route.Post("/sucursales/{sucursal}/requerimientos", requerimientos.Store).Name("api.requerimientos.store")

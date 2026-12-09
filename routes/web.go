@@ -9,6 +9,9 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/accesos"
+	"app/handlers/activobajas"
+	"app/handlers/activos"
+	"app/handlers/activotraslados"
 	"app/handlers/areas"
 	"app/handlers/cajacierres"
 	"app/handlers/cajamovimientos"
@@ -124,6 +127,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/sucursales/{sucursal}/stock", stock.Show).Name("stock.show")
 		route.Post("/sucursales/{sucursal}/inventario-movimientos", inventariomovimientos.Store).Name("inventario-movimientos.store")
 		route.Post("/lotes/{lote}/baja", lotebajas.Store).Name("lote-bajas.store")
+
+		route.Get("/activos", activos.Index).Name("activos")
+		route.Get("/sucursales/{sucursal}/activos", activos.Show).Name("activos.show")
+		route.Post("/sucursales/{sucursal}/activos", activos.Store).Name("activos.store")
+		route.Put("/activos/{activo}", activos.Update).Name("activos.update")
+		route.Delete("/activos/{activo}", activos.Destroy).Name("activos.destroy")
+		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("activo-traslados.store")
+		route.Post("/activos/{activo}/baja", activobajas.Store).Name("activo-bajas.store")
 
 		route.Get("/requerimientos", requerimientos.Index).Name("requerimientos")
 		route.Get("/sucursales/{sucursal}/requerimientos", requerimientos.Show).Name("requerimientos.show")

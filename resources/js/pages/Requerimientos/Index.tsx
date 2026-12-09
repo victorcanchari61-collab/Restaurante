@@ -247,11 +247,6 @@ export default function RequerimientosIndex({
                     </div>
                 }
             />
-            <p className="mb-4 text-sm text-warm-500">
-                Cocina, bar o cualquier área pide lo que falta. Lo revisa el administrador de la sucursal; si pide
-                bienes o pasa de {soles(umbral)}, lo aprueba gerencia. Al registrar la compra, los insumos entran al
-                stock.
-            </p>
 
             <ConResumen cifras={cifras}>
                 <DataTable columns={columnas} rows={requerimientos} searchPlaceholder="Buscar requerimientos..." />

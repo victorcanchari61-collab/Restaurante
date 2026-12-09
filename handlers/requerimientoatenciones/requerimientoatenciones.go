@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/activos"
 	"app/handlers/requerimientos"
 	"app/inventario"
 	"app/models"
@@ -110,7 +111,13 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 			if err != nil {
 				return err
 			}
-			if recibido.Sign() <= 0 || item.InsumoID == nil {
+			if recibido.Sign() <= 0 {
+				continue
+			}
+			if item.InsumoID == nil {
+				if err := altaDeBien(ctx, requerimiento, item, f, recibido, user.ID); err != nil {
+					return err
+				}
 				continue
 			}
 			cambios = append(cambios, inventario.Cambio{
@@ -145,6 +152,36 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 	}
 
 	return requerimiento, nil
+}
+
+// altaDeBien registra en Activos fijos el bien comprado, en la sucursal que lo pidió. Lo que se
+// recibió se redondea a unidades enteras; la categoría queda en "otro" hasta que alguien la ajuste.
+func altaDeBien(ctx context.Context, requerimiento models.Requerimiento, item models.RequerimientoItem,
+	f RecibidoForm, recibido numeric.Decimal, userID int64) error {
+	cantidad := int(recibido.Round(0).Float64())
+	if cantidad < 1 {
+		cantidad = 1
+	}
+	costo := item.Costo
+	if f.Costo != nil && f.Costo.Sign() > 0 {
+		costo = *f.Costo
+	}
+	hoy := date.Of(models.Ahora())
+	activo := models.Activo{
+		SucursalID:          requerimiento.SucursalID,
+		Nombre:              item.Descripcion,
+		Categoria:           "otro",
+		Cantidad:            cantidad,
+		Estado:              models.ActivoBueno,
+		CompradoEn:          &hoy,
+		RequerimientoItemID: &item.ID,
+	}
+	if costo.Sign() > 0 {
+		c := costo.Round(2)
+		activo.Costo = &c
+	}
+
+	return activos.Alta(ctx, &activo, &userID, fmt.Sprintf("Comprado por el requerimiento #%d", requerimiento.ID))
 }
 
 func Store(r *web.Request) *web.Response {
