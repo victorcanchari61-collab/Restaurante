@@ -686,7 +686,7 @@ Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/lotes
 |---|---|---|---|
 | GET | `/cuentas-por-pagar` | `porpagar.list` | `200`, `{ data: [compra] }` con `proveedor` |
 
-Las compras no anuladas que aún deben algo, de las sucursales del usuario; primero la que vence antes. Se pagan con `POST /compras/{id}/pagos` (ver [Compras](#compras)).
+Las compras no anuladas que aún deben algo al proveedor (`total - detraccion_monto - retencion_monto > pagado`) o que tienen una detracción sin depositar (`detraccion_monto > 0` y `detraccion_constancia` en `null`), de las sucursales del usuario; primero la que vence antes. Se pagan con `POST /compras/{id}/pagos` y la detracción se deposita con `POST /compras/{id}/detraccion` (ver [Detracciones y retenciones en compras](#detracciones-y-retenciones-en-compras)).
 
 ### Cuentas por cobrar
 
@@ -1001,6 +1001,7 @@ Comunes a todas las sucursales.
 - `tipo_doc`: `ruc` (11 dígitos, empieza con 10, 15, 17 o 20), `dni` (8 dígitos) u `otro` (número opcional). El número no se repite.
 - `rubro`: `abarrotes`, `carnes`, `verduras`, `bebidas`, `limpieza`, `equipos`, `servicios` u `otro`.
 - `dias_credito` calcula el vencimiento de sus compras a crédito.
+- `exento_retencion` (booleano, solo RUC): no se le retiene aunque la empresa sea agente de retención (buen contribuyente, agente de retención o de percepción).
 - Con compras, no se borra (`422` en `proveedor`): se desactiva.
 
 ## Compras
@@ -1014,6 +1015,8 @@ Lo que una sucursal compra. Los insumos entran al stock como lotes (con motivo `
 | POST | `/sucursales/{id}/compras` | `compra.create` | `201`, `{ data: compra }` |
 | POST | `/compras/{id}/pagos` | `compra.pagar` | `201`, `{ data: pago }` |
 | POST | `/compras/{id}/anulacion` | `compra.anular` | `200`, `{ data: compra }` |
+| POST | `/compras/{id}/detraccion` | `compra.pagar` | `201`, `{ data: compra }` |
+| POST | `/compras/{id}/retencion` | `compra.pagar` | `200`, `{ data: compra }` |
 
 **Registrar**
 
@@ -1041,7 +1044,9 @@ Lo que una sucursal compra. Los insumos entran al stock como lotes (con motivo `
 - `condicion: "credito"` exige `proveedor_id`. `vence_en` es opcional: por defecto, la fecha más los `dias_credito` del proveedor.
 - `costo` es por unidad; `subtotal` y `total` los calcula el servidor. Los perecibles exigen `vence_en` futuro.
 
-La compra trae `total`, `pagado`, `estado` (`registrada` o `anulada`) y `requerimiento_id` si viene de uno. Lo que se debe es `total - pagado`.
+- Solo con factura (opcionales): `igv` (el IGV del comprobante; menor que el total), `detraccion_codigo` y `detraccion_porcentaje` (ver abajo).
+
+La compra trae `total`, `igv`, `pagado`, `estado` (`registrada` o `anulada`) y `requerimiento_id` si viene de uno. Lo que se debe al proveedor es `total - detraccion_monto - retencion_monto - pagado`; al contado se registra pagado solo eso.
 
 **Pagar**
 
@@ -1056,6 +1061,30 @@ La compra trae `total`, `pagado`, `estado` (`registrada` o `anulada`) y `requeri
 
 - Los insumos salen del lote que abrieron; los bienes se dan de baja.
 - El efectivo pagado desde una caja que sigue abierta vuelve a ella como ingreso.
+- Si la detracción ya se depositó, ese movimiento del banco también se anula.
+
+### Detracciones y retenciones en compras
+
+**Detracción (SPOT).** Una factura de un bien o servicio sujeto lleva `"detraccion_codigo": "037"` (del [catálogo](#catálogo-de-detracciones)). `detraccion_porcentaje` es opcional y reemplaza el % del catálogo.
+
+- Solo con `tipo_doc: "factura"` y un proveedor con RUC; si no, `422` en `detraccion_codigo` / `proveedor_id`. Un código inexistente o inactivo, `422` en `detraccion_codigo`.
+- Aplica cuando el total pasa el mínimo del código (S/ 700 casi siempre); si no, `422` ("La detracción de … aplica desde S/ 700.00.").
+- `detraccion_monto` = total × % redondeado a soles enteros (así se deposita en el Banco de la Nación). Ejemplo: factura de S/ 1,180 con código 037 (12 %) → detracción S/ 142.00 y al proveedor S/ 1,038.00.
+- Al proveedor se le paga el neto; la detracción queda aparte, pendiente hasta registrar su depósito.
+
+**Depositar la detracción** (`POST /compras/{id}/detraccion`):
+
+`{ "cuenta_id": 3, "operacion": "000555", "constancia": "000123456789", "fecha": "2026-12-09" }`
+
+- `cuenta_id` (obligatoria): la cuenta de [Bancos](#bancos-y-medios-de-cobro) de la que sale. Se registra en ella un egreso con origen `detraccion` y concepto `Detracción compra #id · proveedor`.
+- `operacion`: N° de operación, obligatorio igual que en los pagos desde un banco (`422` en `operacion` si falta o ya está en esa cuenta).
+- `constancia`: N° de la constancia de depósito (4 a 20 letras, números o guiones; se guarda en mayúsculas).
+- `fecha`: por defecto hoy; no puede ser futura. Se guarda en `detraccion_fecha` y es la que va al Registro de Compras.
+- Una compra anulada, sin detracción o ya depositada: `422` en `constancia`.
+
+**Retención.** Si la empresa es agente de retención (ver [Configuración](#configuración-administrador)), a una factura de más de `retencion_minimo` (S/ 700) de un proveedor con RUC se le retiene `retencion_tasa` (3 %) del total, con 2 decimales. No se retiene a un proveedor con `exento_retencion: true` (buen contribuyente, agente de retención o de percepción), ni a una compra con detracción, ni a boletas u otros documentos. La compra guarda `retencion_porcentaje` y `retencion_monto`.
+
+**Comprobante de retención** (`POST /compras/{id}/retencion`): `{ "comprobante": "R001-15", "fecha": "2026-12-09" }`. Serie `R` + 3 caracteres y número; se guarda en mayúsculas en `retencion_comprobante` y no se repite entre compras. Si a la compra no se le retuvo, `422` en `comprobante`.
 
 ## Gastos
 
@@ -1313,6 +1342,7 @@ Para emitir, agrega `comprobante` al cobro (sin `comprobante`, o con `tipo` vac�
 - Los precios de la carta incluyen IGV: el total del comprobante es `total - descuento` (la propina no entra).
 - La respuesta del cobro trae `comprobantes` con el comprobante emitido y su `estado`.
 - Para imprimirlo, pide su PDF en `ticket` (80 mm, con mesa, pagos y vuelto) o `a4`. Boletas y facturas llevan el QR y el resumen (hash) que exige SUNAT.
+- Factura con detracción: `"detraccion_codigo": "037"` en `comprobante`. Solo factura (`422` en `comprobante.detraccion_codigo` si es otro tipo), con la cuenta de detracciones configurada y un total que pase el mínimo del código. El comprobante guarda `detraccion_codigo`, `detraccion_porcentaje`, `detraccion_monto` (redondeado a soles) y `detraccion_cuenta`. El XML sale con tipo de operación `1001`, la leyenda `2006` ("Operación sujeta a detracción") y `PaymentMeans` / `PaymentTerms` con la cuenta del Banco de la Nación, el código, el % y el monto. El cobro se registra igual por el total: el depósito que hace el cliente no se descuenta.
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
@@ -1367,7 +1397,46 @@ Empresa: `ruc`, `razon_social`, `nombre_comercial` (opcional), `direccion`, `ubi
 
 Certificado: `multipart/form-data` con `archivo` (.pem o .pfx, hasta 512 KB) y `clave` (la del .pfx). En beta, `{ "prueba": true }` genera un certificado de prueba.
 
+**Detracciones y retenciones**
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| PUT | `/facturacion/tributos` | `facturacion.config` | `200`, `{ data: emisor }`. `422` en `cuenta_detracciones` si aún no hay empresa |
+
+`{ "cuenta_detracciones": "00-099-025344", "agente_retencion": true, "retencion_tasa": "3", "retencion_minimo": "700" }`. `cuenta_detracciones` es la cuenta de la empresa en el Banco de la Nación (dígitos y guiones; `null` la quita); sin ella no se emiten facturas con detracción. `retencion_tasa` es obligatoria si `agente_retencion` es `true`.
+
+### Catálogo de detracciones
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/detracciones` | (sesión) | `200`, `{ data: [codigo] }` por código |
+| POST | `/detracciones` | `facturacion.config` | `201`, `{ data: codigo }` |
+| PUT | `/detracciones/{id}` | `facturacion.config` | `200`, `{ data: codigo }` |
+| DELETE | `/detracciones/{id}` | `facturacion.config` | `204`. `422` en `codigo` si ya se usó en compras o comprobantes (desactívalo) |
+
+`{ "codigo": "037", "descripcion": "Demás servicios gravados con el IGV", "porcentaje": "12", "minimo": "700", "activo": true }`. `codigo` son 3 dígitos (catálogo 54 de SUNAT) y no se repite. Viene cargado con los códigos vigentes (por ejemplo `001` azúcar 10 %, `014` carnes 4 %, `022` intermediación laboral 12 %, `027` transporte de carga 4 % desde S/ 400, `037` demás servicios 12 %); los % cambian por resolución de SUNAT, así que se editan aquí. Solo los `activo` se pueden elegir.
+
 Serie: `{ "tipo": "03", "serie": "B001", "ultimo": 0 }`. Factura `F` + 3 caracteres, boleta `B` + 3, notas de crédito (`07`) y débito (`08`) `F` o `B` + 3 (según lo que corrijan), nota de venta hasta 4. `ultimo` es el último número ya usado (para seguir la numeración de otro sistema).
+
+## Libros electrónicos (PLE)
+
+Los registros de ventas y de compras del mes, listos para el PLE de SUNAT o para el contador.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/libros/ventas?periodo=2026-11&formato=txt&sucursales=1,2` | `ple.export` | El archivo (descarga) |
+| GET | `/libros/compras?periodo=2026-11&formato=csv` | `ple.export` | El archivo (descarga) |
+
+- `periodo`: `AAAA-MM`; por defecto el mes anterior. `formato`: `txt` (por defecto) o `csv`. `sucursales`: ids separados por coma; por defecto todas las del usuario. Otro libro: `404`.
+- Sin datos de la empresa: `422` en `periodo`.
+- `txt`: el formato del PLE, un registro por línea, campos separados y terminados en `|`, fin de línea CRLF, fechas `dd/mm/aaaa`, importes con 2 decimales. Nombre: `LE` + RUC + `AAAAMM` + `00` + libro (`140100` ventas, `080100` compras) + `00` + `1` + `1` con datos o `0` vacío + `1` (soles) + `1` + `.txt`; por ejemplo `LE2000000000120261100140100001111.txt`.
+- `csv`: las mismas columnas con encabezado, separadas por `;`, en UTF-8 con BOM (se abre directo en Excel). Nombre `registro-ventas-2026-11.csv`.
+
+**Ventas (14.1, 35 campos):** facturas, boletas y notas de crédito y débito emitidos en el mes (hora de Lima). No van las notas de venta. Un comprobante rechazado va con estado `2` e importes en cero; los demás con estado `1`. Las notas de crédito van en negativo y con la fecha, tipo, serie y número del comprobante que modifican. Una boleta a "CLIENTES VARIOS" va sin documento del cliente.
+
+**Compras (8.1, 42 campos):** compras registradas (no anuladas) del mes con factura (`01`), boleta (`03`) o ticket (`12`); no van guías ni compras sin comprobante. La factura va como adquisición gravada con su `igv` (o, si no se escribió, el 18 % incluido en el total) y estado `1`; boletas y tickets como no gravadas y estado `0`. Llevan la fecha y el número de la constancia de depósito de la detracción (campos 32 y 33) y la marca de retención (`1`, campo 34).
+
+**SIRE:** pendiente. Desde 2024 SUNAT reemplaza estos registros por el SIRE (propuesta de RVIE y RCE vía su API, con credenciales de la empresa y un formato propio); eso no se pudo implementar ni probar sin acceso a ese servicio. Los TXT del PLE sirven para los contribuyentes aún no obligados y como respaldo para el contador.
 
 ## Errores
 

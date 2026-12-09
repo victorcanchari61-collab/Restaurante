@@ -5,6 +5,7 @@ import {
     CircleDollarSign,
     Eye,
     FileText,
+    Landmark,
     Plus,
     ReceiptText,
     ShoppingCart,
@@ -37,8 +38,6 @@ interface CodigoDetraccion {
     descripcion: string;
     porcentaje: string;
     minimo: string;
-}| null;
-    dias_credito: number;
 }
 
 interface Insumo {
@@ -91,7 +90,7 @@ interface Compra {
     retencion_monto: string;
     retencion_comprobante: string | null;
     retencion_fecha: string | null;
-    estado: 'registrada' | 'anulada';| 'anulada';
+    estado: 'registrada' | 'anulada';
     nota: string | null;
     motivo_anulacion: string | null;
     proveedor?: Proveedor | null;
@@ -456,7 +455,10 @@ function NuevaCompra({
                     <span className="mr-auto text-sm text-warm-500">
                         Total <strong className="text-lg text-warm-900">{soles(total)}</strong>
                         {netoProveedor !== total && (
-                            <> · al proveedor <strong className="text-warm-900">{soles(netoProveedor)}</strong></>
+                            <>
+                                {' '}
+                                · al proveedor <strong className="text-warm-900">{soles(netoProveedor)}</strong>
+                            </>
                         )}
                     </span>
                     <Button variant="secondary" onClick={onClose}>
@@ -884,6 +886,22 @@ function Detalle({
                             </td>
                             <td className="py-1.5 text-right font-bold text-warm-900">{soles(c.total)}</td>
                         </tr>
+                        {Number(c.detraccion_monto) > 0 && (
+                            <tr>
+                                <td colSpan={3} className="py-0.5 text-right text-warm-500">
+                                    Detracción {c.detraccion_codigo} ({Number(c.detraccion_porcentaje)}%)
+                                </td>
+                                <td className="py-0.5 text-right">−{soles(c.detraccion_monto)}</td>
+                            </tr>
+                        )}
+                        {Number(c.retencion_monto) > 0 && (
+                            <tr>
+                                <td colSpan={3} className="py-0.5 text-right text-warm-500">
+                                    Retención ({Number(c.retencion_porcentaje)}%)
+                                </td>
+                                <td className="py-0.5 text-right">−{soles(c.retencion_monto)}</td>
+                            </tr>
+                        )}
                         <tr>
                             <td colSpan={3} className="py-0.5 text-right text-warm-500">
                                 Pagado
@@ -919,6 +937,8 @@ function Detalle({
                         </ul>
                     </div>
                 )}
+
+                {c.estado !== 'anulada' && <TributosCompra compra={c} cuentas={cuentas} />}
 
                 {falta > 0 && puede('compra.pagar') && (
                     <form
@@ -992,5 +1012,136 @@ function Detalle({
                 )}
             </div>
         </Modal>
+    );
+}
+
+/** La detracción por depositar (con su constancia) y el comprobante de lo retenido. */
+function TributosCompra({ compra: c, cuentas }: { compra: Compra; cuentas: CuentaPago[] }) {
+    const puede = usePermisos();
+    const deposito = useForm({ cuenta_id: '' as number | '', operacion: '', constancia: '', fecha: '' });
+    const retencion = useForm({
+        comprobante: c.retencion_comprobante ?? '',
+        fecha: c.retencion_fecha?.slice(0, 10) ?? '',
+    });
+    const conDetraccion = Number(c.detraccion_monto) > 0;
+    const conRetencion = Number(c.retencion_monto) > 0;
+    if (!conDetraccion && !conRetencion) return null;
+
+    function depositar(e: FormEvent) {
+        e.preventDefault();
+        deposito.transform((x) => ({ ...x, fecha: x.fecha || null, operacion: x.operacion || null }));
+        deposito.post(`/compras/${c.id}/detraccion`, { preserveScroll: true });
+    }
+
+    function retener(e: FormEvent) {
+        e.preventDefault();
+        retencion.transform((x) => ({ ...x, fecha: x.fecha || null }));
+        retencion.post(`/compras/${c.id}/retencion`, { preserveScroll: true });
+    }
+
+    return (
+        <div className="space-y-3">
+            {conDetraccion && (
+                <div className="rounded-xl border border-slate-200 p-3">
+                    <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-warm-900">
+                        <Landmark className="h-4 w-4 text-primary-600" /> Detracción {soles(c.detraccion_monto)}
+                        {c.detraccion_constancia ? (
+                            <Badge variant="green">Depositada</Badge>
+                        ) : (
+                            <Badge variant="blue">Pendiente</Badge>
+                        )}
+                    </h3>
+                    {c.detraccion_constancia ? (
+                        <p className="text-sm text-warm-600">
+                            Constancia {c.detraccion_constancia}
+                            {c.detraccion_fecha && ` · ${fechaCorta(c.detraccion_fecha)}`}
+                        </p>
+                    ) : (
+                        puede('compra.pagar') && (
+                            <form onSubmit={depositar} className="grid grid-cols-4 items-start gap-2">
+                                <Select
+                                    label="Desde la cuenta"
+                                    icon={null}
+                                    value={deposito.data.cuenta_id}
+                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                        deposito.setData('cuenta_id', e.target.value ? Number(e.target.value) : '')
+                                    }
+                                    error={deposito.errors.cuenta_id}
+                                    options={[
+                                        { value: '', label: 'Elige…' },
+                                        ...cuentas.map((x) => ({ value: x.id, label: x.nombre })),
+                                    ]}
+                                />
+                                <Input
+                                    label="N° de operación"
+                                    value={deposito.data.operacion}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                        deposito.setData('operacion', e.target.value)
+                                    }
+                                    error={deposito.errors.operacion}
+                                />
+                                <Input
+                                    label="Constancia"
+                                    value={deposito.data.constancia}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                        deposito.setData('constancia', e.target.value)
+                                    }
+                                    error={deposito.errors.constancia}
+                                />
+                                <Input
+                                    label="Fecha"
+                                    type="date"
+                                    opcional
+                                    value={deposito.data.fecha}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                        deposito.setData('fecha', e.target.value)
+                                    }
+                                    error={deposito.errors.fecha}
+                                />
+                                <div className="col-span-4 flex justify-end">
+                                    <Button type="submit" loading={deposito.processing}>
+                                        Registrar depósito
+                                    </Button>
+                                </div>
+                            </form>
+                        )
+                    )}
+                </div>
+            )}
+            {conRetencion && (
+                <div className="rounded-xl border border-slate-200 p-3">
+                    <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-warm-900">
+                        <ReceiptText className="h-4 w-4 text-primary-600" /> Retención {soles(c.retencion_monto)}
+                        {c.retencion_comprobante && <Badge variant="green">{c.retencion_comprobante}</Badge>}
+                    </h3>
+                    {puede('compra.pagar') && (
+                        <form onSubmit={retener} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                            <Input
+                                label="Comprobante de retención"
+                                placeholder="R001-123"
+                                value={retencion.data.comprobante}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                    retencion.setData('comprobante', e.target.value)
+                                }
+                                error={retencion.errors.comprobante}
+                            />
+                            <Input
+                                label="Fecha"
+                                type="date"
+                                opcional
+                                value={retencion.data.fecha}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                    retencion.setData('fecha', e.target.value)
+                                }
+                                error={retencion.errors.fecha}
+                            />
+                            <Button type="submit" variant="secondary" loading={retencion.processing}>
+                                Guardar
+                            </Button>
+                        </form>
+                    )}
+                </div>
+            )}
+        </div>
     );
 }

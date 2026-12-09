@@ -84,7 +84,7 @@ func TestLibrosElectronicosParaElContador(t *testing.T) {
 	deOtra.SucursalID = otra.ID
 	emitido(t, client, deOtra)
 
-	txt := api.Get("/api/libros/ventas?periodo=2026-11&formato=txt&sucursales=" + itoa(sucursal.ID)).AssertOK().
+	txt := api.Get("/api/libros/ventas?periodo=2026-11&formato=txt&sucursales="+itoa(sucursal.ID)).AssertOK().
 		AssertHeaderContains("Content-Disposition", "LE2000000000120261100140100001111.txt")
 	ventas := lineasDe(t, txt.Body, 35)
 	if len(ventas) != 4 {

@@ -87,10 +87,30 @@ export default function LibrosIndex({ periodo, sucursales, elegidas, emisor, res
             )}
 
             <div className="mb-4 grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-                <TarjetaResumen label="Comprobantes de venta" valor={String(resumen.ventas)} icono={ReceiptText} tono="modulo" />
-                <TarjetaResumen label="Ventas del mes" valor={soles(resumen.total_ventas)} icono={HandCoins} tono="verde" />
-                <TarjetaResumen label="Compras anotadas" valor={String(resumen.compras)} icono={ShoppingCart} tono="neutro" />
-                <TarjetaResumen label="Compras del mes" valor={soles(resumen.total_compras)} icono={Landmark} tono="ambar" />
+                <TarjetaResumen
+                    label="Comprobantes de venta"
+                    valor={String(resumen.ventas)}
+                    icono={ReceiptText}
+                    tono="modulo"
+                />
+                <TarjetaResumen
+                    label="Ventas del mes"
+                    valor={soles(resumen.total_ventas)}
+                    icono={HandCoins}
+                    tono="verde"
+                />
+                <TarjetaResumen
+                    label="Compras anotadas"
+                    valor={String(resumen.compras)}
+                    icono={ShoppingCart}
+                    tono="neutro"
+                />
+                <TarjetaResumen
+                    label="Compras del mes"
+                    valor={soles(resumen.total_compras)}
+                    icono={Landmark}
+                    tono="ambar"
+                />
             </div>
 
             <div className="grid gap-4 xl:grid-cols-2">

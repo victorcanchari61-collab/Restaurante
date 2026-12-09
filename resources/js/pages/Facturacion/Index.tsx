@@ -641,7 +641,13 @@ function Tributos({ emisor, codigos }: { emisor: Emisor | null; codigos: CodigoD
         codigo.clearErrors();
         codigo.setData(
             c
-                ? { codigo: c.codigo, descripcion: c.descripcion, porcentaje: c.porcentaje, minimo: c.minimo, activo: c.activo }
+                ? {
+                      codigo: c.codigo,
+                      descripcion: c.descripcion,
+                      porcentaje: c.porcentaje,
+                      minimo: c.minimo,
+                      activo: c.activo,
+                  }
                 : codigoVacio,
         );
         setEditando(c ?? 'nuevo');
@@ -711,7 +717,9 @@ function Tributos({ emisor, codigos }: { emisor: Emisor | null; codigos: CodigoD
                                     )}
                                 </td>
                                 <td className="py-1.5 text-right">{Number(c.porcentaje)}%</td>
-                                <td className="py-1.5 text-right whitespace-nowrap">S/ {Number(c.minimo).toFixed(2)}</td>
+                                <td className="py-1.5 text-right whitespace-nowrap">
+                                    S/ {Number(c.minimo).toFixed(2)}
+                                </td>
                                 <td className="py-1.5 text-right">
                                     <button
                                         type="button"

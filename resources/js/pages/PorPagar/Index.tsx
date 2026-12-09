@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { AlarmClock, CalendarClock, FileClock, HandCoins, Wallet } from 'lucide-react';
+import { AlarmClock, CalendarClock, FileClock, HandCoins, Landmark, Wallet } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import FuentePago, { fuente, type CuentaPago } from '@/components/FuentePago';
 import PageHeader from '@/components/PageHeader';
@@ -18,6 +18,10 @@ interface Compra {
     vence_en: string | null;
     total: string;
     pagado: string;
+    detraccion_codigo: string | null;
+    detraccion_monto: string;
+    detraccion_constancia: string | null;
+    retencion_monto: string;
     proveedor?: { razon_social: string } | null;
 }
 
@@ -32,7 +36,8 @@ interface Props {
 
 const COLORES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7c3aed', '#94a3b8'];
 const fecha = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
-const debe = (c: Compra) => Number(c.total) - Number(c.pagado);
+const debe = (c: Compra) => Number(c.total) - Number(c.detraccion_monto) - Number(c.retencion_monto) - Number(c.pagado);
+const detraccionPendiente = (c: Compra) => (c.detraccion_constancia ? 0 : Number(c.detraccion_monto));
 
 function sumarDias(f: string, n: number) {
     const d = new Date(`${f}T12:00:00`);
@@ -44,6 +49,8 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
     const puede = usePermisos();
     const [sucursal, setSucursal] = useState(0);
     const [pagando, setPagando] = useState<Compra | null>(null);
+    const [depositando, setDepositando] = useState<Compra | null>(null);
+    const deposito = useForm({ cuenta_id: '' as number | '', operacion: '', constancia: '', fecha: '' });
     const pago = useForm({
         metodo: 'transferencia',
         monto: '',
@@ -84,7 +91,24 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
         pago.post(`/compras/${pagando.id}/pagos`, { preserveScroll: true, onSuccess: () => setPagando(null) });
     }
 
+    function abrirDeposito(c: Compra) {
+        deposito.setData({ cuenta_id: '', operacion: '', constancia: '', fecha: '' });
+        deposito.clearErrors();
+        setDepositando(c);
+    }
+
+    function depositar(e: FormEvent) {
+        e.preventDefault();
+        if (!depositando) return;
+        deposito.transform((x) => ({ ...x, fecha: x.fecha || null, operacion: x.operacion || null }));
+        deposito.post(`/compras/${depositando.id}/detraccion`, {
+            preserveScroll: true,
+            onSuccess: () => setDepositando(null),
+        });
+    }
+
     const suma = (l: Compra[]) => l.reduce((t, c) => t + debe(c), 0);
+    const detracciones = filas.filter((c) => detraccionPendiente(c) > 0);
     const total = filas.length;
     const tarjeta = (label: string, icono: unknown, tono: string, filtro: (c: Compra) => boolean) => {
         const lista = filas.filter(filtro);
@@ -108,6 +132,18 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
             tarjeta('Vencido', AlarmClock, 'rojo', vencida),
             tarjeta('Vence en 7 días', CalendarClock, 'ambar', porVencer),
             tarjeta('Al día', HandCoins, 'verde', (c) => !vencida(c) && !porVencer(c)),
+            ...(detracciones.length > 0
+                ? [
+                      {
+                          label: `Detracciones por depositar (${detracciones.length})`,
+                          valor: soles(detracciones.reduce((t, c) => t + detraccionPendiente(c), 0)),
+                          icono: Landmark,
+                          tono: 'neutro',
+                          filtro: (c: Compra) => detraccionPendiente(c) > 0,
+                          parte: total ? detracciones.length / total : 0,
+                      },
+                  ]
+                : []),
         ],
         reparto: {
             titulo: 'Por proveedor',
@@ -159,6 +195,25 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
                 ),
         },
         { key: 'total', label: 'Total', align: 'right', render: (c: Compra) => soles(c.total) },
+        {
+            key: 'detraccion',
+            label: 'Detracción',
+            align: 'right',
+            getSortValue: detraccionPendiente,
+            render: (c: Compra) =>
+                Number(c.detraccion_monto) > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        {soles(c.detraccion_monto)}
+                        {c.detraccion_constancia ? (
+                            <Badge variant="green">Depositada</Badge>
+                        ) : (
+                            <Badge variant="blue">Pendiente</Badge>
+                        )}
+                    </span>
+                ) : (
+                    <span className="text-warm-400">—</span>
+                ),
+        },
         { key: 'pagado', label: 'Pagado', align: 'right', render: (c: Compra) => soles(c.pagado) },
         {
             key: 'debe',
@@ -169,19 +224,33 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
         },
         {
             type: 'actions',
-            width: '80px',
+            width: '100px',
             key: 'actions',
             label: 'Acciones',
             actions: (c: Compra) =>
                 puede('compra.pagar') && (
-                    <button
-                        aria-label="Pagar"
-                        title="Pagar"
-                        onClick={() => abrir(c)}
-                        className={claseAccion('confirmar')}
-                    >
-                        <HandCoins className="h-4 w-4" />
-                    </button>
+                    <>
+                        {debe(c) > 0 && (
+                            <button
+                                aria-label="Pagar"
+                                title="Pagar"
+                                onClick={() => abrir(c)}
+                                className={claseAccion('confirmar')}
+                            >
+                                <HandCoins className="h-4 w-4" />
+                            </button>
+                        )}
+                        {detraccionPendiente(c) > 0 && (
+                            <button
+                                aria-label="Depositar detracción"
+                                title="Depositar detracción"
+                                onClick={() => abrirDeposito(c)}
+                                className={claseAccion('enviar')}
+                            >
+                                <Landmark className="h-4 w-4" />
+                            </button>
+                        )}
+                    </>
                 ),
         },
     ];
@@ -272,6 +341,65 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
                             error={pago.errors.nota}
                         />
                     </div>
+                </form>
+            </Modal>
+
+            <Modal
+                open={depositando !== null}
+                onClose={() => setDepositando(null)}
+                title={`Detracción de la compra #${depositando?.id ?? ''}`}
+                size="md"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setDepositando(null)}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="form-detraccion" loading={deposito.processing}>
+                            Registrar depósito
+                        </Button>
+                    </>
+                }
+            >
+                <form id="form-detraccion" onSubmit={depositar} className="grid grid-cols-2 gap-3">
+                    <p className="col-span-2 text-sm text-warm-600">
+                        {depositando?.proveedor?.razon_social ?? 'Sin proveedor'} · código{' '}
+                        {depositando?.detraccion_codigo} · {depositando && soles(depositando.detraccion_monto)}
+                    </p>
+                    <div className="col-span-2">
+                        <Select
+                            label="Desde la cuenta"
+                            icon={null}
+                            value={deposito.data.cuenta_id}
+                            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                deposito.setData('cuenta_id', e.target.value ? Number(e.target.value) : '')
+                            }
+                            error={deposito.errors.cuenta_id}
+                            options={[
+                                { value: '', label: 'Elige…' },
+                                ...cuentas.map((x) => ({ value: x.id, label: x.nombre })),
+                            ]}
+                        />
+                    </div>
+                    <Input
+                        label="N° de operación"
+                        value={deposito.data.operacion}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => deposito.setData('operacion', e.target.value)}
+                        error={deposito.errors.operacion}
+                    />
+                    <Input
+                        label="Constancia"
+                        value={deposito.data.constancia}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => deposito.setData('constancia', e.target.value)}
+                        error={deposito.errors.constancia}
+                    />
+                    <Input
+                        label="Fecha"
+                        type="date"
+                        opcional
+                        value={deposito.data.fecha}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => deposito.setData('fecha', e.target.value)}
+                        error={deposito.errors.fecha}
+                    />
                 </form>
             </Modal>
         </AppLayout>

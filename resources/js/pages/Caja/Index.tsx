@@ -852,7 +852,9 @@ function CobroModal({
                     ...comprobante,
                     cliente_direccion: comprobante.cliente_direccion || null,
                     detraccion_codigo:
-                        comprobante.tipo === '01' && comprobante.detraccion_codigo ? comprobante.detraccion_codigo : null,
+                        comprobante.tipo === '01' && comprobante.detraccion_codigo
+                            ? comprobante.detraccion_codigo
+                            : null,
                 },
             },
             {
