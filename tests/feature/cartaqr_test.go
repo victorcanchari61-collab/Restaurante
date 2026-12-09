@@ -160,7 +160,7 @@ func TestCartaQRSoloParaVer(t *testing.T) {
 	admin := userWithRole(t, client, models.RoleAdmin, "cartaqr.list", "cartaqr.edit")
 	url := "/sucursales/" + itoa(s.sucursal.ID) + "/carta-qr"
 
-	client.ActingAs(&admin).PutJSON(url, map[string]any{"carta_pedidos": false}).AssertRedirectBack()
+	client.ActingAs(&admin).From(url).PutJSON(url, map[string]any{"carta_pedidos": false}).AssertRedirect(url)
 	client.AssertDatabaseHas("sucursales", db.Values{"id": s.sucursal.ID, "carta_pedidos": false})
 
 	client.Get(s.carta()).AssertOK().AssertProp("acepta_pedidos", false)
@@ -236,7 +236,7 @@ func TestMeseroConfirmaPedidoQREnUnaMesaLibre(t *testing.T) {
 
 	// El cliente sigue su pedido a medida que la cocina avanza.
 	estado := func() string {
-		return client.Get("/mi-pedido/"+solicitud.Codigo).AssertOK().Prop[string]("pedido.estado")
+		return client.Get("/mi-pedido/" + solicitud.Codigo).AssertOK().Prop[string]("pedido.estado")
 	}
 	if e := estado(); e != "confirmado" {
 		t.Errorf("recién confirmado: %s", e)
@@ -363,11 +363,11 @@ func TestCodigosQRDeLasMesas(t *testing.T) {
 
 	// Quien solo ve no regenera ni apaga.
 	client.ActingAs(&soloVer).Get(pagina).AssertOK()
-	client.ActingAs(&soloVer).Post("/mesas/"+itoa(s.mesa.ID)+"/qr", nil).AssertForbidden()
+	client.ActingAs(&soloVer).PostJSON("/mesas/"+itoa(s.mesa.ID)+"/qr", nil).AssertForbidden()
 	client.ActingAs(&soloVer).PutJSON(pagina, map[string]any{"carta_pedidos": false}).AssertForbidden()
 
 	// Regenerar invalida el código anterior.
-	client.ActingAs(&admin).Post("/mesas/"+itoa(s.mesa.ID)+"/qr", nil).AssertRedirectBack()
+	client.ActingAs(&admin).From(pagina).Post("/mesas/"+itoa(s.mesa.ID)+"/qr", nil).AssertRedirect(pagina)
 	nuevo := recargarMesa(t, client, s.mesa.ID)
 	if *nuevo.QrToken == viejo {
 		t.Fatal("el token no cambió")

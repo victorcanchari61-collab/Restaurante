@@ -334,7 +334,7 @@ func (c consulta) porCobrar(ctx context.Context) ([]Alerta, error) {
 
 func (c consulta) porPagar(ctx context.Context) ([]Alerta, error) {
 	deudas := func() *db.Query {
-		return db.Table("compras").WhereEq("estado", models.CompraRegistrada).WhereRaw("total > pagado").
+		return db.Table("compras").WhereEq("estado", models.CompraRegistrada).WhereRaw(models.CompraDebeSQL).
 			WhereNotNull("vence_en")
 	}
 	var vencidas, porVencer []conteo

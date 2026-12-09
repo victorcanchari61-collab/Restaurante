@@ -128,9 +128,12 @@ func (c Comprobante) XML() []byte {
 	w.el("cbc:IssueDate", emision.Format("2006-01-02"))
 	w.el("cbc:IssueTime", emision.Format("15:04:05"))
 	if c.Referencia == nil {
-		w.el("cbc:InvoiceTypeCode", c.Tipo, "listID", "0101")
+		w.el("cbc:InvoiceTypeCode", c.Tipo, "listID", c.TipoOperacion())
 	}
 	w.el("cbc:Note", Leyenda(c.Total), "languageLocaleID", "1000")
+	if c.Detraccion != nil {
+		w.el("cbc:Note", TextoLeyendaDetraccion, "languageLocaleID", LeyendaDetraccion)
+	}
 	w.el("cbc:DocumentCurrencyCode", moneda)
 	if r := c.Referencia; r != nil {
 		w.abrir("cac:DiscrepancyResponse")
@@ -212,6 +215,9 @@ func (c Comprobante) XML() []byte {
 	w.cerrar("cac:Party")
 	w.cerrar("cac:AccountingCustomerParty")
 
+	if d := c.Detraccion; d != nil {
+		w.detraccion(*d)
+	}
 	if c.Tipo == Factura {
 		w.abrir("cac:PaymentTerms")
 		w.el("cbc:ID", "FormaPago")
@@ -292,4 +298,23 @@ func (c Comprobante) XML() []byte {
 	w.WriteString("</" + doc.raiz + ">")
 
 	return []byte(w.String())
+}
+
+// detraccion va antes de la forma de pago: la cuenta del Banco de la Nación donde se deposita y el
+// código, porcentaje y monto de la detracción (siempre en soles).
+func (w *escritor) detraccion(d Detraccion) {
+	w.abrir("cac:PaymentMeans")
+	w.el("cbc:ID", "Detraccion")
+	w.el("cbc:PaymentMeansCode", DepositoEnCuenta)
+	w.abrir("cac:PayeeFinancialAccount")
+	w.el("cbc:ID", d.Cuenta)
+	w.cerrar("cac:PayeeFinancialAccount")
+	w.cerrar("cac:PaymentMeans")
+
+	w.abrir("cac:PaymentTerms")
+	w.el("cbc:ID", "Detraccion")
+	w.el("cbc:PaymentMeansID", d.Codigo)
+	w.el("cbc:PaymentPercent", dos(d.Porcentaje))
+	w.monto("cbc:Amount", d.Monto, "PEN")
+	w.cerrar("cac:PaymentTerms")
 }

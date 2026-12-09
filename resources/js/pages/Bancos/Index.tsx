@@ -82,6 +82,7 @@ const ORIGENES: Record<string, string> = {
     nota: 'Nota de crédito/débito',
     compra: 'Pago de compra',
     gasto: 'Gasto',
+    detraccion: 'Detracción',
 };
 const COLORES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7c3aed', '#94a3b8'];
 const corta = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
@@ -278,7 +279,7 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, medios, 
     };
 
     const nombreCuenta = (id: number) => cuentas.find((c) => c.id === id)?.nombre ?? '—';
-    const anulable = (m: Movimiento) => m.estado === 'vigente' && !['compra', 'gasto'].includes(m.origen);
+    const anulable = (m: Movimiento) => m.estado === 'vigente' && !['compra', 'gasto', 'detraccion'].includes(m.origen);
     const mediosDe = (cuentaId: number) => medios.filter((m) => m.cuenta_id === cuentaId && m.activo);
     const columnas = [
         {

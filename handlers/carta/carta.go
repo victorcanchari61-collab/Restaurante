@@ -104,7 +104,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	var mesa map[string]any
+	var mesa any
 	if lugar.Mesa != nil {
 		mesa = map[string]any{"numero": lugar.Mesa.Numero, "area": lugar.Mesa.Area.Nombre}
 	}

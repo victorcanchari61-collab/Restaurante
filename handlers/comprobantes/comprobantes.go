@@ -47,6 +47,8 @@ type ComprobanteForm struct {
 	ClienteNumDoc    string  `json:"cliente_num_doc"`
 	ClienteNombre    string  `json:"cliente_nombre"`
 	ClienteDireccion *string `json:"cliente_direccion"`
+	// Solo facturas de servicios sujetos a detracción (catering, eventos): el código del catálogo.
+	DetraccionCodigo *string `json:"detraccion_codigo"`
 }
 
 func (f *ComprobanteForm) Rules() validation.Rules {
@@ -57,6 +59,7 @@ func (f *ComprobanteForm) Rules() validation.Rules {
 		rule.Field(&f.ClienteNumDoc, reglas.MaxTexto(15)).Label("número de documento"),
 		rule.Field(&f.ClienteNombre, reglas.MaxTexto(200)).Label("nombre del cliente"),
 		rule.Field(&f.ClienteDireccion, reglas.MaxTexto(200)).Label("dirección"),
+		rule.Field(&f.DetraccionCodigo, reglas.Formato(`^\d{3}$`, "Elige un código de detracción.")).Label("detracción"),
 	)
 }
 
@@ -316,6 +319,11 @@ func Crear(ctx context.Context, pedido models.Pedido, f ComprobanteForm, cliente
 	if c.Electronico() && pedido.Total.Sub(pedido.Descuento).Add(pedido.Envio).Sign() <= 0 {
 		return c, web.Invalid("descuento", "Una boleta o factura no puede salir en S/ 0."), nil
 	}
+	if f.DetraccionCodigo != nil && *f.DetraccionCodigo != "" {
+		if fail, err := Detraer(ctx, &c, *f.DetraccionCodigo, lineas, emisor); err != nil || fail != nil {
+			return c, fail, err
+		}
+	}
 
 	return c, nil, Guardar(ctx, &c, lineas)
 }
@@ -334,6 +342,7 @@ func Documento(c models.Comprobante, e models.Emisor) sunat.Comprobante {
 		OpInafectas:  c.OpInafectas,
 		IGV:          c.IGV,
 		Total:        c.Total,
+		Detraccion:   detraccionDe(c),
 	}
 	if e.NombreComercial != nil {
 		doc.Empresa.NombreComercial = *e.NombreComercial

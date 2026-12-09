@@ -63,4 +63,9 @@ var All = []db.Migration{
 	{Name: "2026_12_09_203814_create_mantenimiento_tables", Run: createMantenimientoTables},
 	{Name: "2026_12_09_205544_add_carta_qr_to_mesas_and_sucursales", Run: addCartaQrToMesasAndSucursales},
 	{Name: "2026_12_09_205550_create_pedidos_qr_tables", Run: createPedidosQrTables},
+	{Name: "2026_12_09_211918_create_detraccion_codigos_table", Run: createDetraccionCodigosTable},
+	{Name: "2026_12_09_211928_add_tributos_to_emisores_table", Run: addTributosToEmisoresTable},
+	{Name: "2026_12_09_211940_add_exento_retencion_to_proveedores_table", Run: addExentoRetencionToProveedoresTable},
+	{Name: "2026_12_09_211953_add_tributos_to_compras_table", Run: addTributosToComprasTable},
+	{Name: "2026_12_09_212004_add_detraccion_to_comprobantes_table", Run: addDetraccionToComprobantesTable},
 }

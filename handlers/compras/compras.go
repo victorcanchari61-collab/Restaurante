@@ -23,6 +23,8 @@ import (
 	"app/handlers/areas"
 	"app/handlers/bancos"
 	"app/handlers/cajas"
+	"app/handlers/comprobantes"
+	"app/handlers/detracciones"
 	"app/handlers/sucursalactiva"
 	"app/inventario"
 	"app/models"
@@ -44,6 +46,11 @@ type CompraForm struct {
 	Pagos []bancos.Parte `json:"pagos"`
 	Nota  *string        `json:"nota"`
 	Items []ItemForm     `json:"items"`
+	// El IGV de la factura (para el Registro de Compras); sin él se calcula con la tasa general.
+	IGV *numeric.Decimal `json:"igv"`
+	// Si la operación está sujeta a detracción: el código del catálogo y, si difiere, su porcentaje.
+	DetraccionCodigo     *string          `json:"detraccion_codigo"`
+	DetraccionPorcentaje *numeric.Decimal `json:"detraccion_porcentaje"`
 }
 
 func (f *CompraForm) Rules() validation.Rules {
@@ -66,6 +73,10 @@ func (f *CompraForm) Rules() validation.Rules {
 		).Label("método de pago"),
 		rule.Field(&f.Nota, reglas.MaxTexto(255)).Label("nota"),
 		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
+		rule.Field(&f.IGV, reglas.MinNumero(0), reglas.MaxNumero(99999999)).Label("IGV").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.DetraccionCodigo, reglas.Formato(`^\d{3}$`, "Elige un código de detracción.")).Label("detracción"),
+		rule.Field(&f.DetraccionPorcentaje, reglas.MinNumero(0), reglas.MaxNumero(100)).
+			Label("porcentaje de detracción").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Items,
 			rule.Required.Message("Agrega al menos un ítem."),
 			rule.Max(80).Message("Registra como máximo :max ítems por compra."),
@@ -111,17 +122,10 @@ type Pago = bancos.Parte
 // Registrar guarda la compra y sus ítems: los insumos entran al stock como lotes (y su costo pasa
 // a ser el último pagado) y los bienes se dan de alta en Activos fijos. Si es al contado, se paga
 // entera con las partes de contado, que deben sumar el total (o bancos.NoCuadran; una sola parte sin
-// monto se lleva todo). Debe correr en una transacción. origen se agrega al motivo del kardex.
+// monto se lleva todo). Con detracción o retención, al contado se paga solo el neto del proveedor.
+// Debe correr en una transacción. origen se agrega al motivo del kardex.
 func Registrar(ctx context.Context, compra *models.Compra, lineas []Linea, contado []Pago, userID int64, origen string) error {
-	total := numeric.Decimal{}
-	for n := range lineas {
-		item := &lineas[n].Item
-		item.Cantidad = item.Cantidad.Round(3)
-		item.Costo = item.Costo.Round(4)
-		item.Subtotal = item.Cantidad.Mul(item.Costo).Round(2)
-		total = total.Add(item.Subtotal)
-	}
-	compra.Total = total
+	compra.Total = Totalizar(lineas)
 	compra.Pagado = numeric.Decimal{}
 	compra.Estado = models.CompraRegistrada
 	compra.UserID = &userID
@@ -182,10 +186,11 @@ func Registrar(ctx context.Context, compra *models.Compra, lineas []Linea, conta
 	}
 	compra.Items = items
 
-	if len(contado) == 0 || total.Sign() <= 0 {
+	neto := compra.Neto()
+	if len(contado) == 0 || neto.Sign() <= 0 {
 		return nil
 	}
-	if contado, err = bancos.Completar(contado, total); err != nil {
+	if contado, err = bancos.Completar(contado, neto); err != nil {
 		return err
 	}
 	for _, p := range contado {
@@ -195,6 +200,20 @@ func Registrar(ctx context.Context, compra *models.Compra, lineas []Linea, conta
 	}
 
 	return nil
+}
+
+// Totalizar redondea cantidades y costos de los ítems, saca sus subtotales y devuelve el total.
+func Totalizar(lineas []Linea) numeric.Decimal {
+	total := numeric.Decimal{}
+	for n := range lineas {
+		item := &lineas[n].Item
+		item.Cantidad = item.Cantidad.Round(3)
+		item.Costo = item.Costo.Round(4)
+		item.Subtotal = item.Cantidad.Mul(item.Costo).Round(2)
+		total = total.Add(item.Subtotal)
+	}
+
+	return total
 }
 
 // altaDeBien registra en Activos fijos el bien comprado; la cantidad se redondea a unidades.
@@ -391,6 +410,13 @@ func Crear(r *web.Request) (models.Compra, *web.Response) {
 	}
 
 	compra = models.CompraDe(sucursal.ID, form.ProveedorID, form.TipoDoc, numero, fecha, form.Condicion, activos.Limpio(form.Nota))
+	compra.Total = Totalizar(lineas)
+	if fail, err := Tributos(r, &compra, form); err != nil || fail != nil {
+		if err != nil {
+			return compra, web.Fail(err)
+		}
+		return compra, fail
+	}
 	if form.Condicion == models.CompraCredito {
 		vence, err := venceCredito(r, form.VenceEn, form.ProveedorID, fecha)
 		if err != nil {
@@ -462,6 +488,8 @@ func Show(r *web.Request) *web.Response {
 		proveedores []models.Proveedor
 		insumos     []models.Insumo
 		caja        *models.Caja
+		codigos     []models.DetraccionCodigo
+		emisor      *models.Emisor
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -482,6 +510,14 @@ func Show(r *web.Request) *web.Response {
 		},
 		func(ctx context.Context) (err error) {
 			caja, err = cajas.Abierta(ctx, sucursal.ID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			codigos, err = detracciones.Activos(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			emisor, err = comprobantes.EmisorActual(ctx)
 			return err
 		},
 	)
@@ -507,6 +543,8 @@ func Show(r *web.Request) *web.Response {
 		"unidades":     models.Unidades,
 		"metodos":      models.MetodosPago,
 		"hoy":          date.Of(models.Ahora()),
+		"detracciones": codigos,
+		"retencion":    RetencionDe(emisor),
 	})
 }
 

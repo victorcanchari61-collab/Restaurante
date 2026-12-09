@@ -28,7 +28,7 @@ func Anular(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 	switch {
 	case mov.Estado == models.MovimientoAnulado:
 		return mov, web.Invalid("movimiento", "Este movimiento ya está anulado.")
-	case mov.Origen == models.OrigenCompra:
+	case mov.Origen == models.OrigenCompra, mov.Origen == models.OrigenDetraccion:
 		return mov, web.Invalid("movimiento", "Este movimiento es el pago de una compra: anula la compra.")
 	case mov.Origen == models.OrigenGasto:
 		return mov, web.Invalid("movimiento", "Este movimiento es un gasto: anúlalo desde Gastos o Pagos al personal.")

@@ -20,6 +20,7 @@ interface Proveedor {
     direccion: string | null;
     contacto: string | null;
     dias_credito: number;
+    exento_retencion: boolean;
     activo: boolean;
     compras_count?: number;
 }
@@ -40,9 +41,10 @@ const vacio = {
     direccion: '',
     contacto: '',
     dias_credito: '0',
+    exento_retencion: false,
     activo: true,
 };
-type Campo = Exclude<keyof typeof vacio, 'activo'>;
+type Campo = Exclude<keyof typeof vacio, 'activo' | 'exento_retencion'>;
 const opciones = { preserveScroll: true };
 const colores = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7c3aed', '#94a3b8'];
 
@@ -70,6 +72,7 @@ export default function ProveedoresIndex({ proveedores, rubros }: Props) {
                       direccion: p.direccion ?? '',
                       contacto: p.contacto ?? '',
                       dias_credito: String(p.dias_credito),
+                      exento_retencion: p.exento_retencion,
                       activo: p.activo,
                   }
                 : vacio,
@@ -316,6 +319,17 @@ export default function ProveedoresIndex({ proveedores, rubros }: Props) {
                         />
                         Proveedor activo
                     </label>
+                    {form.data.tipo_doc === 'ruc' && (
+                        <label className="col-span-2 flex items-center gap-2 text-sm text-gray-700">
+                            <input
+                                type="checkbox"
+                                checked={form.data.exento_retencion}
+                                onChange={(e) => form.setData('exento_retencion', e.target.checked)}
+                                className="h-4 w-4 rounded border-gray-300 accent-primary-600"
+                            />
+                            No se le retiene (buen contribuyente o agente de retención/percepción)
+                        </label>
+                    )}
                 </form>
             </Modal>
 

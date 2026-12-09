@@ -22,6 +22,7 @@ import {
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Contador from '@/components/Contador';
 import { CuentaEnCabecera } from '@/components/PageHeader';
+import PedidosQrPorConfirmar, { type PedidoQr } from '@/components/PedidosQr';
 import { type Area, type EstadoMesa, type Mesa } from '@/components/Salon';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -52,6 +53,7 @@ interface Props {
     sucursal: { id: number; nombre: string };
     areas: Area[];
     pedidos: Pedido[];
+    pedidos_qr: PedidoQr[];
 }
 
 type Filtro = EstadoMesa | 'todas';
@@ -123,7 +125,7 @@ function sillas(capacidad: number, forma: Mesa['forma']) {
 const ordenPlano = (a: Mesa, b: Mesa) =>
     Math.round(a.posicion_y / 100) - Math.round(b.posicion_y / 100) || a.posicion_x - b.posicion_x;
 
-export default function Index({ sucursal, areas, pedidos }: Props) {
+export default function Index({ sucursal, areas, pedidos, pedidos_qr }: Props) {
     const puede = usePermisos();
     const { auth } = usePage<{ auth: { user: { name: string } } }>().props;
     const [areaId, setAreaId] = useState<number | null>(areas[0]?.id ?? null);
@@ -135,7 +137,7 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
     const inspector = useRef<HTMLElement>(null);
 
     // Otros meseros abren y cierran mesas: el salón se actualiza solo.
-    useRespaldo(10000, { only: ['areas', 'pedidos'] });
+    useRespaldo(10000, { only: ['areas', 'pedidos', 'pedidos_qr'] });
 
     const area = areas.find((a) => a.id === areaId) ?? areas[0] ?? null;
     const mesas = [...(area?.mesas ?? [])].sort(ordenPlano);
@@ -273,6 +275,7 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
+                        <PedidosQrPorConfirmar pedidos={pedidos_qr} puedeAtender={puede('pedido.create')} />
                         {areas.length > 0 && (
                             <div className="flex flex-wrap items-center gap-2">
                                 <Pildora activa={filtro === 'todas'} onClick={() => setFiltro('todas')}>

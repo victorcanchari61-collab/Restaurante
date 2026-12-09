@@ -83,6 +83,7 @@ Lo que necesita atención en las sucursales del usuario (solo la suya si tiene u
 | `certificado` | advertencia / critica | Certificado digital que vence en 30 días o menos / ya vencido (sin sucursal) | `facturacion.config` |
 | `mantenimiento_vencido` | critica | Planes de mantenimiento activos, de bienes que no están de baja, con `proxima_en` pasada | `mantenimiento.list` |
 | `mantenimiento_por_vencer` | advertencia | Planes de mantenimiento activos que tocan hoy o en los próximos 3 días | `mantenimiento.list` |
+| `pedidos_qr` | advertencia | Pedidos de la carta QR `pendiente` (esperan que el mozo los confirme o rechace); `link` al salón | `pedido.create` |
 
 ## Sucursales
 
@@ -96,7 +97,7 @@ Lo que necesita atención en las sucursales del usuario (solo la suya si tiene u
 
 Campos: `nombre` (obligatorio), `direccion` (obligatorio), `telefono`, `horarios`,
 `impuesto` (obligatorio, de 0 a 100, enviado como texto, por ejemplo `"18.00"`) y `activo` (booleano).
-La sucursal trae además `food_cost_objetivo` (35.00 al crearla), que se cambia aparte (ver [Costo por plato](#costo-por-plato-food-cost)).
+La sucursal trae además `food_cost_objetivo` (35.00 al crearla), que se cambia aparte (ver [Costo por plato](#costo-por-plato-food-cost)), y `carta_pedidos` (si su carta QR recibe pedidos, ver [Carta QR](#carta-qr-y-pedidos-desde-la-mesa)).
 
 ## Usuarios, roles y accesos
 
@@ -209,7 +210,7 @@ Un usuario con sucursal asignada solo ve la suya; las demás responden `404`.
 Campos del área: `nombre` (obligatorio, único en la sucursal), `orden` (número) y `activo`.
 Campos de la mesa: `numero` (obligatorio, único en el área), `capacidad` (1 a 50) y `forma` (`cuadrada`, `rectangular` o `redonda`).
 En el plano la rectangular ocupa el doble de ancho (180 × 90); las otras, 90 × 90.
-Una mesa nueva empieza `libre`. `estado` acepta `libre`, `ocupada` o `reservada`.
+Una mesa nueva empieza `libre` y con su código QR encendido (`qr_activo`, ver [Carta QR](#carta-qr-y-pedidos-desde-la-mesa)). `estado` acepta `libre`, `ocupada` o `reservada`.
 `posicion_x` (0 a 1000) y `posicion_y` (0 a 600) ubican la mesa en un plano de 1000 × 600.
 
 **Mesas juntas** (para un grupo grande): `POST /mesas/{principal}/juntas` con `{ "mesas": [2, 3] }` une esas mesas a la principal.
@@ -330,6 +331,58 @@ Estados de cada plato: `enviado` (en cocina), `preparando`, `listo`, `entregado`
 
 Cuando la cocina marca un plato `listo`, el mesero lo lleva y lo marca `entregado` con
 `PUT /pedido-items/estado` (ver Cocina).
+
+## Carta QR y pedidos desde la mesa
+
+Cada mesa tiene un código QR con una URL pública e imposible de adivinar. El cliente la abre en su celular, ve la carta y manda su pedido **sin iniciar sesión**. El pedido **no va directo a cocina**: queda como pedido QR `pendiente` hasta que el personal lo confirma (sus platos entran al pedido de la mesa como una ronda más y llegan a cocina) o lo rechaza con un motivo.
+
+### Páginas públicas (web, sin token)
+
+No son de la API: son páginas web para el celular del cliente.
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/carta/{token}` | La carta: sucursal, mesa, categorías y productos activos. `404` si el token no existe, está apagado o la sucursal está inactiva |
+| POST | `/carta/{token}/pedidos` | Manda un pedido (solo con el token de una mesa). Lleva a `/mi-pedido/{codigo}` |
+| GET | `/mi-pedido/{codigo}` | Cómo va el pedido; la página se vuelve a pedir sola cada 10 segundos |
+
+- El token de la mesa sale en su QR. Cada sucursal tiene además un QR general (`/carta/{token}` de la sucursal) que **solo muestra** la carta.
+- Cuerpo del pedido: `{ "cliente": "Ana", "items": [ { "producto_id": 5, "cantidad": 2, "nota": "sin cebolla" } ] }`. `cliente` es opcional (hasta 60 letras); `nota` hasta 120.
+- Límites: hasta 20 platos distintos, de 1 a 10 de cada uno y 30 en total por pedido; una mesa junta como mucho 3 pedidos `pendiente`; 10 envíos por minuto por IP (luego `429`). Un producto inactivo responde `422` en `items.N.producto_id`.
+- Si la sucursal apagó los pedidos (`carta_pedidos: false`) la carta se ve igual pero no recibe pedidos (`422` en `items`).
+- Estados que ve el cliente: `pendiente` → `confirmado` → `preparando` (algún plato en cocina) → `listo` (todos listos) → `servido` (todos entregados); o `rechazado` (con `motivo`), o `anulado` si se anularon todos sus platos.
+
+### Pedidos QR por confirmar (personal)
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/pedidos-qr` | `pedido.list` | `200`, `{ data: [pedido_qr] }`, los `pendiente`, del más antiguo al más nuevo, con `mesa` e `items` |
+| POST | `/pedidos-qr/{id}/confirmacion` | `pedido.create` | `201`, `{ data: pedido }`: el pedido de la mesa con sus `items` |
+| POST | `/pedidos-qr/{id}/rechazo` | `pedido.create` | `200`, `{ data: pedido_qr }` |
+
+```json
+{ "id": 7, "sucursal_id": 1, "mesa_id": 4, "cliente_nombre": "Ana", "total": "75.00", "estado": "pendiente",
+  "pedido_id": null, "ronda": null, "user_id": null, "motivo": null, "resuelto_en": null,
+  "mesa": { "id": 4, "numero": "4", "...": "..." },
+  "items": [ { "id": 1, "producto_id": 5, "nombre": "Lomo saltado", "precio": "25.00", "cantidad": 2, "nota": "sin cebolla" } ] }
+```
+
+- **Confirmar**: cuerpo opcional `{ "personas": 3 }` (de 0 a 50), que solo se usa si la mesa no tenía pedido y hay que abrirlo (sin él, 1 persona). Los platos se envían a cocina como una ronda del pedido abierto de la mesa (o de la mesa principal, si está unida a otra), con el precio actual de la carta. El pedido QR pasa a `confirmado` con su `pedido_id` y `ronda`.
+- `422` en `pedido` si ya se confirmó o rechazó, o si la mesa ya pidió la cuenta; `422` en `items.N.producto_id` si un producto dejó de estar a la venta (en ese caso, recházalo).
+- **Rechazar**: `{ "motivo": "Se acabó el lomo" }` (obligatorio, hasta 150). El cliente lo ve en su pantalla.
+- Un pedido QR de otra sucursal responde `404`.
+- Un pedido QR nuevo avisa en vivo (módulo `carta`, `sucursal_id: null`), así el salón lo ve sin recargar.
+
+### Códigos QR de las mesas
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/carta-qr` | `cartaqr.list` | `200`, `{ data: { areas, general, carta_pedidos } }` |
+| PUT | `/sucursales/{id}/carta-qr` | `cartaqr.edit` | `200`, `{ data: sucursal }`. `{ "carta_pedidos": false }` deja la carta solo para ver |
+| POST | `/mesas/{id}/qr` | `cartaqr.edit` | `200`, `{ data: mesa }`. Regenera el token: el QR anterior deja de funcionar |
+| PUT | `/mesas/{id}/qr` | `cartaqr.edit` | `200`, `{ data: mesa }`. `{ "qr_activo": false }` apaga el QR de la mesa (su carta responde `404`) |
+
+`areas` trae cada área con sus `mesas`: `{ "id": 4, "numero": "4", "activo": true, "url": "http://.../carta/ABC...", "qr": "data:image/png;base64,..." }`. `general` es `{ url, qr }` de la carta de la sucursal. El token no viaja en los datos de la mesa: solo dentro de `url`.
 
 ## Inventario
 

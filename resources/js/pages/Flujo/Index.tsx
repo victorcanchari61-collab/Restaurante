@@ -33,7 +33,11 @@ interface Props {
 }
 
 const COLORES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7c3aed', '#e11d48', '#0891b2', '#94a3b8'];
-const SALIDAS: Record<string, string> = { compras: 'Pagos a proveedores', ...CATEGORIAS_GASTO };
+const SALIDAS: Record<string, string> = {
+    compras: 'Pagos a proveedores',
+    detracciones: 'Detracciones (Banco de la Nación)',
+    ...CATEGORIAS_GASTO,
+};
 const corta = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 
 function sumarDias(fecha: string, dias: number) {

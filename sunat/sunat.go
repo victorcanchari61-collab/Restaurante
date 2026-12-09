@@ -111,6 +111,34 @@ type Comprobante struct {
 
 	// Solo en notas: el comprobante que modifican y por qué.
 	Referencia *Referencia
+
+	// Solo en facturas sujetas a detracción (SPOT).
+	Detraccion *Detraccion
+}
+
+// Detraccion es lo que el cliente deposita en la cuenta del emisor en el Banco de la Nación.
+type Detraccion struct {
+	Codigo     string // catálogo 54: bien o servicio sujeto
+	Porcentaje numeric.Decimal
+	Monto      numeric.Decimal // siempre en soles
+	Cuenta     string          // cuenta de detracciones del emisor
+}
+
+// Catálogo 51: tipo de operación; catálogo 52: código de la leyenda; catálogo 59: medio de pago.
+const (
+	VentaInterna           = "0101"
+	OperacionConDetraccion = "1001"
+	LeyendaDetraccion      = "2006"
+	TextoLeyendaDetraccion = "Operación sujeta a detracción"
+	DepositoEnCuenta       = "001"
+)
+
+// TipoOperacion es el del catálogo 51: venta interna, o sujeta a detracción.
+func (c Comprobante) TipoOperacion() string {
+	if c.Detraccion != nil {
+		return OperacionConDetraccion
+	}
+	return VentaInterna
 }
 
 type Referencia struct {

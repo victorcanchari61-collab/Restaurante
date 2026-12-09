@@ -40,6 +40,10 @@ type Emisor struct {
 	Provincia          string                   `json:"provincia"`
 	Distrito           string                   `json:"distrito"`
 	TasaIGV            numeric.Decimal          `json:"tasa_igv" db:"tasa_igv"`
+	CuentaDetracciones *string                  `json:"cuenta_detracciones"`
+	AgenteRetencion    bool                     `json:"agente_retencion"`
+	RetencionTasa      numeric.Decimal          `json:"retencion_tasa" db:",default"`
+	RetencionMinimo    numeric.Decimal          `json:"retencion_minimo" db:",default"`
 	Entorno            string                   `json:"entorno"`
 	UsuarioSOL         *string                  `json:"usuario_sol" db:"usuario_sol"`
 	ClaveSOL           *crypt.Encrypted[string] `json:"-" db:"clave_sol"`
@@ -93,14 +97,19 @@ type Comprobante struct {
 	OpInafectas      numeric.Decimal `json:"op_inafectas"`
 	IGV              numeric.Decimal `json:"igv" db:"igv"`
 	Total            numeric.Decimal `json:"total"`
-	Estado           string          `json:"estado"`
-	Hash             *string         `json:"hash"`
-	XML              *string         `json:"-" db:"xml"`
-	CDR              *string         `json:"-" db:"cdr"`
-	SunatCodigo      *string         `json:"sunat_codigo"`
-	SunatMensaje     *string         `json:"sunat_mensaje"`
-	SunatNotas       *string         `json:"sunat_notas"`
-	EnviadoEn        *time.Time      `json:"enviado_en"`
+	// Factura sujeta a detracción: el cliente deposita este monto en nuestra cuenta del Banco de la Nación.
+	DetraccionCodigo     *string          `json:"detraccion_codigo"`
+	DetraccionPorcentaje *numeric.Decimal `json:"detraccion_porcentaje"`
+	DetraccionMonto      numeric.Decimal  `json:"detraccion_monto"`
+	DetraccionCuenta     *string          `json:"detraccion_cuenta"`
+	Estado               string           `json:"estado"`
+	Hash                 *string          `json:"hash"`
+	XML                  *string          `json:"-" db:"xml"`
+	CDR                  *string          `json:"-" db:"cdr"`
+	SunatCodigo          *string          `json:"sunat_codigo"`
+	SunatMensaje         *string          `json:"sunat_mensaje"`
+	SunatNotas           *string          `json:"sunat_notas"`
+	EnviadoEn            *time.Time       `json:"enviado_en"`
 	// En las notas: el comprobante que corrigen y por qué.
 	AfectadoID        *int64    `json:"afectado_id"`
 	MotivoCodigo      *string   `json:"motivo_codigo"`

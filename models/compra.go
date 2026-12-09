@@ -35,6 +35,7 @@ type Proveedor struct {
 	Direccion       *string   `json:"direccion"`
 	Contacto        *string   `json:"contacto"`
 	DiasCredito     int       `json:"dias_credito"`
+	ExentoRetencion bool      `json:"exento_retencion"`
 	Activo          bool      `json:"activo"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
@@ -48,24 +49,37 @@ func (Proveedor) TableName() string {
 }
 
 type Compra struct {
-	ID              int64           `json:"id"`
-	SucursalID      int64           `json:"sucursal_id"`
-	ProveedorID     *int64          `json:"proveedor_id"`
-	RequerimientoID *int64          `json:"requerimiento_id"`
-	UserID          *int64          `json:"user_id"`
-	TipoDoc         string          `json:"tipo_doc"`
-	Numero          *string         `json:"numero"`
-	Fecha           date.Date       `json:"fecha"`
-	Condicion       string          `json:"condicion"`
-	VenceEn         *date.Date      `json:"vence_en"`
-	Total           numeric.Decimal `json:"total"`
-	Pagado          numeric.Decimal `json:"pagado"`
-	Estado          string          `json:"estado"`
-	Nota            *string         `json:"nota"`
-	AnuladaEn       *time.Time      `json:"anulada_en"`
-	MotivoAnulacion *string         `json:"motivo_anulacion"`
-	CreatedAt       time.Time       `json:"created_at"`
-	UpdatedAt       time.Time       `json:"updated_at"`
+	ID              int64            `json:"id"`
+	SucursalID      int64            `json:"sucursal_id"`
+	ProveedorID     *int64           `json:"proveedor_id"`
+	RequerimientoID *int64           `json:"requerimiento_id"`
+	UserID          *int64           `json:"user_id"`
+	TipoDoc         string           `json:"tipo_doc"`
+	Numero          *string          `json:"numero"`
+	Fecha           date.Date        `json:"fecha"`
+	Condicion       string           `json:"condicion"`
+	VenceEn         *date.Date       `json:"vence_en"`
+	Total           numeric.Decimal  `json:"total"`
+	IGV             *numeric.Decimal `json:"igv" db:"igv"`
+	Pagado          numeric.Decimal  `json:"pagado"`
+	// Sujeta a detracción: lo que se deposita en la cuenta del proveedor en el Banco de la Nación y la constancia.
+	DetraccionCodigo       *string          `json:"detraccion_codigo"`
+	DetraccionPorcentaje   *numeric.Decimal `json:"detraccion_porcentaje"`
+	DetraccionMonto        numeric.Decimal  `json:"detraccion_monto"`
+	DetraccionConstancia   *string          `json:"detraccion_constancia"`
+	DetraccionFecha        *date.Date       `json:"detraccion_fecha"`
+	DetraccionMovimientoID *int64           `json:"detraccion_movimiento_id"`
+	// Si somos agente de retención: lo retenido al proveedor (se declara a SUNAT) y su comprobante.
+	RetencionPorcentaje  *numeric.Decimal `json:"retencion_porcentaje"`
+	RetencionMonto       numeric.Decimal  `json:"retencion_monto"`
+	RetencionComprobante *string          `json:"retencion_comprobante"`
+	RetencionFecha       *date.Date       `json:"retencion_fecha"`
+	Estado               string           `json:"estado"`
+	Nota                 *string          `json:"nota"`
+	AnuladaEn            *time.Time       `json:"anulada_en"`
+	MotivoAnulacion      *string          `json:"motivo_anulacion"`
+	CreatedAt            time.Time        `json:"created_at"`
+	UpdatedAt            time.Time        `json:"updated_at"`
 
 	Proveedor *Proveedor   `json:"proveedor,omitzero" model:"belongs_to"`
 	User      *User        `json:"user,omitzero" model:"belongs_to"`
@@ -77,13 +91,34 @@ func (Compra) TableName() string {
 	return "compras"
 }
 
+// Condiciones SQL de Debe y DetraccionPendiente, para filtrar las compras registradas.
+const (
+	CompraDebeSQL          = "total - detraccion_monto - retencion_monto > pagado"
+	DetraccionPendienteSQL = "(detraccion_monto > 0 and detraccion_constancia is null)"
+)
+
+// Neto es lo que se le paga al proveedor: el total sin la detracción (va a su cuenta del Banco de la
+// Nación) ni la retención (se le paga a SUNAT).
+func (c Compra) Neto() numeric.Decimal {
+	return c.Total.Sub(c.DetraccionMonto).Sub(c.RetencionMonto)
+}
+
 // Debe es lo que falta pagarle al proveedor.
 func (c Compra) Debe() numeric.Decimal {
 	if c.Estado == CompraAnulada {
 		return numeric.Decimal{}
 	}
 
-	return c.Total.Sub(c.Pagado)
+	return c.Neto().Sub(c.Pagado)
+}
+
+// DetraccionPendiente es la detracción que aún no se deposita.
+func (c Compra) DetraccionPendiente() numeric.Decimal {
+	if c.Estado == CompraAnulada || c.DetraccionConstancia != nil {
+		return numeric.Decimal{}
+	}
+
+	return c.DetraccionMonto
 }
 
 type CompraItem struct {

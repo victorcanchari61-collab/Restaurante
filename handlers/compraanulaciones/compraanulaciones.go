@@ -83,6 +83,11 @@ func Anular(r *web.Request) (models.Compra, *web.Response) {
 		if err := devolverEfectivo(ctx, compra.ID, userID, detalle); err != nil {
 			return err
 		}
+		if compra.DetraccionMovimientoID != nil {
+			if err := bancos.Anular(ctx, *compra.DetraccionMovimientoID, userID); err != nil {
+				return err
+			}
+		}
 
 		return model.Update(ctx, &compra, db.Values{
 			"estado":           models.CompraAnulada,

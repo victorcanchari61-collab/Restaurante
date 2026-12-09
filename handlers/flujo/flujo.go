@@ -191,6 +191,13 @@ func Calcular(ctx context.Context, sucursales []models.Sucursal, p reportes.Peri
 		sale(p.CreatedAt.In(models.Lima).Format(dia), sucursalDeCompra[p.CompraID], p.Monto)
 		salidas["compras"] = salidas["compras"].Add(p.Monto)
 	}
+	for _, c := range compras {
+		if c.DetraccionFecha == nil || c.DetraccionFecha.String() < p.Desde || c.DetraccionFecha.String() > p.Hasta {
+			continue
+		}
+		sale(c.DetraccionFecha.String(), c.SucursalID, c.DetraccionMonto)
+		salidas["detracciones"] = salidas["detracciones"].Add(c.DetraccionMonto)
+	}
 	for _, g := range gastos {
 		sale(g.Fecha.String(), g.SucursalID, g.Monto)
 		salidas[g.Categoria] = salidas[g.Categoria].Add(g.Monto)

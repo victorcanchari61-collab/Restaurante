@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Move, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { Move, Pencil, Plus, QrCode, Trash2, Users } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import {
@@ -200,6 +200,14 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                                     aria-label="Sucursal"
                                 />
                             </div>
+                        )}
+                        {puede('cartaqr.list') && (
+                            <Button
+                                variant="secondary"
+                                onClick={() => router.visit(`/sucursales/${sucursal.id}/carta-qr`)}
+                            >
+                                <QrCode className="h-4 w-4" /> Códigos QR
+                            </Button>
                         )}
                         {puede('area.create') && (
                             <Button variant="secondary" onClick={() => abrirArea(null)}>

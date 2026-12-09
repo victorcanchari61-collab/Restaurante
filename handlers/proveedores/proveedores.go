@@ -27,7 +27,9 @@ type ProveedorForm struct {
 	Direccion       *string `json:"direccion"`
 	Contacto        *string `json:"contacto"`
 	DiasCredito     int     `json:"dias_credito"`
-	Activo          bool    `json:"activo"`
+	// Buen contribuyente o agente de retención o percepción: no se le retiene.
+	ExentoRetencion bool `json:"exento_retencion"`
+	Activo          bool `json:"activo"`
 
 	actual *models.Proveedor
 }
@@ -66,6 +68,7 @@ func (f *ProveedorForm) Fill(p *models.Proveedor) {
 	p.Direccion = activos.Limpio(f.Direccion)
 	p.Contacto = activos.Limpio(f.Contacto)
 	p.DiasCredito = f.DiasCredito
+	p.ExentoRetencion = f.ExentoRetencion
 	p.Activo = f.Activo
 }
 

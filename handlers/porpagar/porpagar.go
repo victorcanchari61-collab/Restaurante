@@ -31,14 +31,15 @@ func EnSucursales(col string, ids []int64) (string, []any) {
 	return col + " in (" + strings.Join(marcas, ", ") + ")", args
 }
 
-// Deudas son las compras con saldo por pagar de esas sucursales, la que vence antes primero.
+// Deudas son las compras de esas sucursales con algo por pagar, la que vence antes primero: el neto al
+// proveedor o la detracción que falta depositar en su cuenta del Banco de la Nación.
 func Deudas(ctx context.Context, sucursales []int64) ([]models.Compra, error) {
 	filtro, args := EnSucursales("sucursal_id", sucursales)
 
 	return model.Query[models.Compra]().
 		WhereRaw(filtro, args...).
 		WhereEq("estado", models.CompraRegistrada).
-		WhereRaw("total > pagado").
+		WhereRaw("(" + models.CompraDebeSQL + " or " + models.DetraccionPendienteSQL + ")").
 		With("proveedor").
 		OrderBy("vence_en").OrderBy("fecha").
 		Get(ctx)

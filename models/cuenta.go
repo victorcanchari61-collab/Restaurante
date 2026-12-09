@@ -37,6 +37,7 @@ const (
 	OrigenVenta         = "venta"
 	OrigenNota          = "nota"
 	OrigenCobranza      = "cobranza"
+	OrigenDetraccion    = "detraccion"
 
 	MovimientoVigente = "vigente"
 	MovimientoAnulado = "anulado"
