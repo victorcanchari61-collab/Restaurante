@@ -69,11 +69,11 @@ func TestInventarioRecetaDescuentaAlEnviarACocina(t *testing.T) {
 	api.PostJSON(movimientos, map[string]any{"insumo_id": carne.ID, "tipo": "ajuste", "cantidad": "4.5"}).
 		AssertCreated().AssertJSONPath("data.cantidad", "-0.100").AssertJSONPath("data.saldo", "4.500")
 
-	api.GetJSON("/api/sucursales/" + itoa(sucursal.ID) + "/stock").AssertOK().
+	api.GetJSON("/api/sucursales/"+itoa(sucursal.ID)+"/stock").AssertOK().
 		AssertJSONPath("data.0.nombre", "Detergente").
 		AssertJSONPath("data.1.cantidad", "4.500").
 		AssertJSONPath("data.1.valor", "202.50")
-	api.GetJSON(movimientos + "?insumo=" + itoa(carne.ID)).AssertOK().AssertJSONCount("data", 3)
+	api.GetJSON(movimientos+"?insumo="+itoa(carne.ID)).AssertOK().AssertJSONCount("data", 3)
 
 	api.DeleteJSON("/api/insumos/" + itoa(carne.ID)).AssertInvalid("insumo")
 	api.DeleteJSON("/api/insumos/" + itoa(limpieza.ID)).AssertNoContent()

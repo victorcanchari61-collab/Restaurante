@@ -334,7 +334,9 @@
 
 /* "Blanco" como fondo de tarjeta pasa a ser la superficie oscura; el texto blanco sigue blanco. */
 :root[data-tema='oscuro'] .bg-white,
-:root[data-tema='oscuro'] .hover\:bg-white:hover {
+:root[data-tema='oscuro'] .hover\:bg-white:hover,
+:root[data-tema='oscuro'] .focus\:bg-white:focus,
+:root[data-tema='oscuro'] .focus-within\:bg-white:focus-within {
     background-color: #111a2e;
 }
 :root[data-tema='oscuro'] .bg-white\/60,

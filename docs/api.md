@@ -206,6 +206,47 @@ Estados de cada plato: `enviado` (en cocina), `preparando`, `listo`, `entregado`
 Cuando la cocina marca un plato `listo`, el mesero lo lleva y lo marca `entregado` con
 `PUT /pedido-items/estado` (ver Cocina).
 
+## Inventario
+
+### Insumos (catálogo común a todas las sucursales)
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/insumos` | `insumo.list` | `200`, `{ data: [insumo] }` con `recetas_count` |
+| POST | `/insumos` | `insumo.create` | `201`, `{ data: insumo }` |
+| PUT | `/insumos/{id}` | `insumo.edit` | `200`, `{ data: insumo }` |
+| DELETE | `/insumos/{id}` | `insumo.delete` | `204`. `422` en `insumo` si está en una receta o tiene movimientos: desactívalo |
+
+Cuerpo: `{ "nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg", "costo": "45.00", "stock_minimo": "2", "activo": true }`.
+
+- `categoria`: `cocina`, `bebida`, `bar`, `limpieza`, `descartable` u `otro`.
+- `unidad`: `kg`, `g`, `l`, `ml` o `und`.
+- `costo` es el de una unidad (hasta 4 decimales). `stock_minimo` marca el insumo como bajo.
+- `activo` va siempre: si no se envía, el insumo queda inactivo.
+
+### Recetas
+
+`PUT /productos/{id}/receta` (`producto.edit`): `{ "insumos": [{ "insumo_id": 1, "cantidad": "0.2" }] }`.
+
+- Reemplaza la receta del producto; una lista vacía la borra.
+- `cantidad` es lo que lleva una porción, en la unidad del insumo.
+- Al enviar platos a cocina (`/pedidos/{id}/envios`) se descuenta del stock de la sucursal la receta por cantidad. Queda en el kardex como `venta`.
+- El stock puede quedar negativo.
+
+### Stock y kardex por sucursal
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/stock` | `stock.list` | `200`, `{ data: [insumo + cantidad + valor] }` |
+| GET | `/sucursales/{id}/inventario-movimientos?insumo=ID` | `stock.list` | `200`, `{ data: [movimiento] }` (últimos 300, con `insumo` y `user`) |
+| POST | `/sucursales/{id}/inventario-movimientos` | `stock.movimiento` | `201`, `{ data: movimiento }` |
+
+Registrar: `{ "insumo_id": 1, "tipo": "entrada" | "salida" | "ajuste", "cantidad": "5", "motivo": "Compra" }`.
+
+- `entrada` suma y `salida` resta. En ambas `cantidad` debe ser mayor que 0, y en `salida` el motivo es obligatorio.
+- `ajuste`: `cantidad` es lo contado. El movimiento guarda la diferencia.
+- Cada movimiento trae `cantidad` (con signo) y `saldo` (lo que quedó).
+
 ## Para llevar y delivery
 
 Pedidos sin mesa. Después de crearlos siguen el mismo camino que uno de mesa:
