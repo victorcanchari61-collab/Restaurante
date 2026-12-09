@@ -19,6 +19,7 @@ interface Pedido {
     total: string;
     descuento: string;
     propina: string;
+    envio: string;
     cliente_nombre: string | null;
     created_at: string;
     cobrado_en: string | null;
@@ -62,7 +63,7 @@ const METODOS: Record<string, { nombre: string; color: string }> = {
 };
 
 const soles = (v: string | number) => `S/ ${Number(v || 0).toFixed(2)}`;
-const porPagar = (p: Pedido) => Number(p.total) - Number(p.descuento) + Number(p.propina);
+const porPagar = (p: Pedido) => Number(p.total) - Number(p.descuento) + Number(p.envio) + Number(p.propina);
 const hora = (s: string) =>
     new Date(s).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 

@@ -55,6 +55,7 @@ interface Pedido {
     rondas: number;
     descuento: string;
     propina: string;
+    envio?: string;
     cobrado_en: string | null;
     mesa?: { numero: string } | null;
     user?: { name: string };
@@ -433,7 +434,9 @@ function TarjetaCuenta({
                     {pidio ? 'Pidió la cuenta' : 'En mesa'}
                 </span>
             </div>
-            <p className="mt-3 text-2xl font-extrabold text-slate-900">{soles(cent(pedido.total))}</p>
+            <p className="mt-3 text-2xl font-extrabold text-slate-900">
+                {soles(cent(pedido.total) + cent(pedido.envio ?? '0'))}
+            </p>
             <p className="mt-0.5 flex items-center gap-3 text-xs text-slate-500">
                 <span className="flex items-center gap-1">
                     <Users className="h-3.5 w-3.5" /> {pedido.personas}
@@ -469,7 +472,7 @@ function Cobradas({ cobrados }: { cobrados: Pedido[] }) {
                                     <span className="text-xs font-normal text-slate-400">{hora(p.cobrado_en)}</span>
                                 </span>
                                 <span className="font-bold text-slate-900">
-                                    {soles(cent(p.total) - cent(p.descuento) + cent(p.propina))}
+                                    {soles(cent(p.total) - cent(p.descuento) + cent(p.envio ?? '0') + cent(p.propina))}
                                 </span>
                             </div>
                             <div className="mt-1 flex flex-wrap gap-1">
@@ -666,6 +669,7 @@ function CobroModal({
 }) {
     const platos = platosDe(pedido);
     const total = cent(pedido.total);
+    const envio = cent(pedido.envio ?? '0');
     const [descuento, setDescuento] = useState('');
     const [propina, setPropina] = useState('');
     const [modo, setModo] = useState<Modo>('uno');
@@ -681,7 +685,7 @@ function CobroModal({
         cliente_direccion: '',
     });
 
-    const porPagar = Math.max(0, total - cent(descuento) + cent(propina));
+    const porPagar = Math.max(0, total - cent(descuento) + envio + cent(propina));
 
     // Cada vez que cambia la forma de dividir o el monto, se vuelven a calcular las partes (los métodos se conservan).
     useEffect(() => {
@@ -849,6 +853,7 @@ function CobroModal({
                     <div className="rounded-xl bg-slate-50 p-3 text-sm">
                         <Linea etiqueta="Consumo" valor={soles(total)} />
                         {cent(descuento) > 0 && <Linea etiqueta="Descuento" valor={`− ${soles(cent(descuento))}`} />}
+                        {envio > 0 && <Linea etiqueta="Delivery" valor={`+ ${soles(envio)}`} />}
                         {cent(propina) > 0 && <Linea etiqueta="Propina" valor={`+ ${soles(cent(propina))}`} />}
                         <Linea etiqueta="A pagar" valor={soles(porPagar)} fuerte />
                     </div>
@@ -926,7 +931,7 @@ function CobroModal({
                             datos={comprobante}
                             facturacion={facturacion}
                             clientes={clientes}
-                            monto={total - cent(descuento)}
+                            monto={total - cent(descuento) + envio}
                             onCambiar={(c) => setComprobante((d) => ({ ...d, ...c }))}
                         />
                     )}

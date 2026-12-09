@@ -22,6 +22,8 @@ interface Pedido {
     cliente_nombre: string | null;
     telefono: string | null;
     direccion: string | null;
+    envio: string;
+    zona?: { nombre: string } | null;
     created_at: string;
     user?: { name: string } | null;
     items?: Item[] | null;
@@ -38,6 +40,7 @@ interface Props {
         direccion: string | null;
         num_doc: string | null;
     }[];
+    zonas: { id: number; nombre: string; tarifa: string; minutos: number }[];
 }
 
 const ESTILO_TIPO = {
@@ -57,7 +60,7 @@ function avance(items: Item[]) {
     return { total, listos };
 }
 
-export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes }: Props) {
+export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes, zonas }: Props) {
     const puede = usePermisos();
     const [abierto, setAbierto] = useState(false);
     const form = useForm({
@@ -66,6 +69,7 @@ export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes }:
         cliente_nombre: '',
         telefono: '',
         direccion: '',
+        zona_id: '' as number | '',
     });
     const delivery = form.data.tipo === 'delivery';
 
@@ -73,6 +77,7 @@ export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes }:
 
     function crear(e: FormEvent) {
         e.preventDefault();
+        form.transform((d) => ({ ...d, zona_id: d.tipo === 'delivery' && d.zona_id ? d.zona_id : null }));
         form.post(`/sucursales/${sucursal.id}/llevar`, { onSuccess: () => form.reset() });
     }
 
@@ -161,6 +166,11 @@ export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes }:
                                             <p className="flex items-center gap-1.5">
                                                 <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
                                                 <span className="truncate">{p.direccion}</span>
+                                                {p.zona && (
+                                                    <span className="shrink-0 rounded-full bg-violet-50 px-1.5 text-[11px] font-semibold text-violet-700">
+                                                        {p.zona.nombre}
+                                                    </span>
+                                                )}
                                             </p>
                                         )}
                                     </div>
@@ -171,7 +181,9 @@ export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes }:
                                         <Clock className="h-4 w-4" />
                                         {minutos(p.created_at)} min · {p.user?.name}
                                     </span>
-                                    <span className="font-bold text-slate-900">S/ {Number(p.total).toFixed(2)}</span>
+                                    <span className="font-bold text-slate-900">
+                                        S/ {(Number(p.total) + Number(p.envio)).toFixed(2)}
+                                    </span>
                                 </div>
                                 <div>
                                     <div className="mb-1 flex justify-between text-xs text-slate-500">
@@ -283,6 +295,24 @@ export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes }:
                             onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('direccion', e.target.value)}
                             error={form.errors.direccion}
                             placeholder="Av. Larco 345, dpto. 502 · ref. frente al parque"
+                        />
+                    )}
+                    {delivery && zonas.length > 0 && (
+                        <Select
+                            label="Zona"
+                            icon={null}
+                            value={form.data.zona_id}
+                            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                form.setData('zona_id', e.target.value ? Number(e.target.value) : '')
+                            }
+                            error={form.errors.zona_id}
+                            options={[
+                                { value: '', label: 'Sin zona (envío gratis)' },
+                                ...zonas.map((z) => ({
+                                    value: z.id,
+                                    label: `${z.nombre} · S/ ${Number(z.tarifa).toFixed(2)}`,
+                                })),
+                            ]}
                         />
                     )}
                 </form>

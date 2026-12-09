@@ -16,6 +16,7 @@ import (
 	"app/handlers/areas"
 	"app/handlers/clientes"
 	"app/handlers/sucursalactiva"
+	"app/handlers/zonas"
 	"app/models"
 	"app/reglas"
 )
@@ -26,6 +27,7 @@ type LlevarForm struct {
 	ClienteNombre string  `json:"cliente_nombre"`
 	Telefono      *string `json:"telefono"`
 	Direccion     *string `json:"direccion"`
+	ZonaID        *int64  `json:"zona_id"`
 }
 
 func (f *LlevarForm) Rules() validation.Rules {
@@ -38,6 +40,7 @@ func (f *LlevarForm) Rules() validation.Rules {
 		rule.Field(&f.ClienteNombre, reglas.Requerido, reglas.MaxTexto(150)).Label("cliente"),
 		rule.Field(&f.Telefono, rule.When(delivery, reglas.Requerido), reglas.MaxTexto(30)).Label("teléfono"),
 		rule.Field(&f.Direccion, rule.When(delivery, reglas.Requerido), reglas.MaxTexto(255)).Label("dirección"),
+		rule.Field(&f.ZonaID).Label("zona").Invalid(reglas.NoEsNumero),
 	)
 }
 
@@ -47,7 +50,7 @@ func EnCurso(ctx context.Context, sucursalID int64) ([]models.Pedido, error) {
 		WhereEq("sucursal_id", sucursalID).
 		WhereIn("tipo", []string{models.PedidoParaLlevar, models.PedidoDelivery}).
 		WhereIn("estado", []string{models.PedidoAbierto, models.PedidoPorCobrar}).
-		With("user", "items").
+		With("user", "items", "zona").
 		OrderBy("id").
 		Get(ctx)
 }
@@ -80,6 +83,18 @@ func Abrir(r *web.Request) (models.Pedido, *web.Response) {
 	}
 	if form.Tipo == models.PedidoDelivery {
 		pedido.Direccion = limpio(form.Direccion)
+		reparto := models.RepartoPreparando
+		pedido.Reparto = &reparto
+		if form.ZonaID != nil {
+			zona, fail, err := zonas.Elegible(r, *form.ZonaID, sucursal.ID)
+			if err != nil {
+				return pedido, web.Fail(err)
+			}
+			if fail != nil {
+				return pedido, fail
+			}
+			pedido.ZonaID, pedido.Envio = &zona.ID, zona.Tarifa
+		}
 	}
 	pedido.ClienteID = form.ClienteID
 	if pedido.ClienteID == nil {
@@ -126,6 +141,7 @@ func Show(r *web.Request) *web.Response {
 		pedidos    []models.Pedido
 		sucursales []models.Sucursal
 		frecuentes []models.Cliente
+		lista      []models.Zona
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -140,6 +156,10 @@ func Show(r *web.Request) *web.Response {
 			frecuentes, err = clientes.Frecuentes(ctx)
 			return err
 		},
+		func(ctx context.Context) (err error) {
+			lista, err = zonas.DeLaSucursal(ctx, sucursal.ID, true)
+			return err
+		},
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -152,6 +172,7 @@ func Show(r *web.Request) *web.Response {
 		"sucursales": sucursales,
 		"pedidos":    pedidos,
 		"clientes":   frecuentes,
+		"zonas":      lista,
 	})
 }
 

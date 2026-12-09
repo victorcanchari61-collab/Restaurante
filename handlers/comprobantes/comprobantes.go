@@ -289,6 +289,12 @@ func Crear(ctx context.Context, pedido models.Pedido, f ComprobanteForm, cliente
 	}
 
 	lineas := Calcular(items, pedido.Descuento, tasa)
+	if pedido.Envio.Sign() > 0 {
+		envio := Linea("Servicio de delivery", "ZZ", numeric.FromInt(1), pedido.Envio, tasa)
+		codigo := "DELIVERY"
+		envio.Codigo = &codigo
+		lineas = append(lineas, envio)
+	}
 	c := models.Comprobante{
 		PedidoID:       &pedido.ID,
 		SucursalID:     pedido.SucursalID,
@@ -307,7 +313,7 @@ func Crear(ctx context.Context, pedido models.Pedido, f ComprobanteForm, cliente
 	if cliente.Direccion != "" {
 		c.ClienteDireccion = &cliente.Direccion
 	}
-	if c.Electronico() && pedido.Total.Sub(pedido.Descuento).Sign() <= 0 {
+	if c.Electronico() && pedido.Total.Sub(pedido.Descuento).Add(pedido.Envio).Sign() <= 0 {
 		return c, web.Invalid("descuento", "Una boleta o factura no puede salir en S/ 0."), nil
 	}
 

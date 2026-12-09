@@ -65,6 +65,7 @@ import (
 	"app/handlers/productos"
 	"app/handlers/proveedores"
 	"app/handlers/recetas"
+	"app/handlers/repartos"
 	"app/handlers/reportes"
 	"app/handlers/requerimientoatenciones"
 	"app/handlers/requerimientodecisiones"
@@ -82,6 +83,7 @@ import (
 	"app/handlers/transferencias"
 	"app/handlers/usuarios"
 	"app/handlers/ventas"
+	"app/handlers/zonas"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -246,6 +248,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("comensales.update")
 		route.Post("/pedidos/{pedido}/cobro", cobros.Store).Name("cobros.store")
 
+		route.Get("/delivery", repartos.Index).Name("delivery")
+		route.Get("/sucursales/{sucursal}/delivery", repartos.Show).Name("delivery.show")
+		route.Put("/pedidos/{pedido}/reparto", repartos.Update).Name("repartos.update")
+		route.Get("/zonas", zonas.Index).Name("zonas")
+		route.Get("/sucursales/{sucursal}/zonas", zonas.Show).Name("zonas.show")
+		route.Post("/sucursales/{sucursal}/zonas", zonas.Store).Name("zonas.store")
+		route.Put("/zonas/{zona}", zonas.Update).Name("zonas.update")
+		route.Delete("/zonas/{zona}", zonas.Destroy).Name("zonas.destroy")
 		route.Get("/llevar", llevar.Index).Name("llevar")
 		route.Get("/sucursales/{sucursal}/llevar", llevar.Show).Name("llevar.show")
 		route.Post("/sucursales/{sucursal}/llevar", llevar.Store).Name("llevar.store")

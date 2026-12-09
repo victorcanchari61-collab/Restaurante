@@ -58,6 +58,7 @@ import (
 	"app/handlers/api/productos"
 	"app/handlers/api/proveedores"
 	"app/handlers/api/recetas"
+	"app/handlers/api/repartos"
 	"app/handlers/api/reportes"
 	"app/handlers/api/requerimientoatenciones"
 	"app/handlers/api/requerimientodecisiones"
@@ -73,6 +74,7 @@ import (
 	"app/handlers/api/tokens"
 	"app/handlers/api/usuarios"
 	"app/handlers/api/ventas"
+	"app/handlers/api/zonas"
 	"app/handlers/apitokens"
 	"app/handlers/comprobantearchivos"
 )
@@ -227,6 +229,12 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("api.comensales.update")
 		route.Post("/pedidos/{pedido}/cobro", cobros.Store).Name("api.cobros.store")
 		route.Get("/sucursales/{sucursal}/cocina", cocina.Index).Name("api.cocina.index")
+		route.Get("/sucursales/{sucursal}/delivery", repartos.Index).Name("api.delivery.index")
+		route.Put("/pedidos/{pedido}/reparto", repartos.Update).Name("api.repartos.update")
+		route.Get("/sucursales/{sucursal}/zonas", zonas.Index).Name("api.zonas.index")
+		route.Post("/sucursales/{sucursal}/zonas", zonas.Store).Name("api.zonas.store")
+		route.Put("/zonas/{zona}", zonas.Update).Name("api.zonas.update")
+		route.Delete("/zonas/{zona}", zonas.Destroy).Name("api.zonas.destroy")
 		route.Get("/sucursales/{sucursal}/llevar", llevar.Index).Name("api.llevar.index")
 		route.Post("/sucursales/{sucursal}/llevar", llevar.Store).Name("api.llevar.store")
 		route.Get("/sucursales/{sucursal}/ventas", ventas.Index).Name("api.ventas.index")

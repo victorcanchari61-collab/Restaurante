@@ -154,7 +154,7 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 
 		var cliente sunat.Cliente
 		if form.Comprobante.Tipo != "" {
-			if cliente, fail = comprobantes.Cliente(form.Comprobante, pedido.Total.Sub(pedido.Descuento)); fail != nil {
+			if cliente, fail = comprobantes.Cliente(form.Comprobante, pedido.Total.Sub(pedido.Descuento).Add(pedido.Envio)); fail != nil {
 				return nil
 			}
 		}

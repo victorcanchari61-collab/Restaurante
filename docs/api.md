@@ -748,13 +748,48 @@ Pedidos sin mesa. Después de crearlos siguen el mismo camino que uno de mesa:
 | GET | `/sucursales/{id}/llevar` | `pedido.list` | `200`, `{ data: [pedido] }`: los `abierto` o `por_cobrar`, con `user` e `items` |
 | POST | `/sucursales/{id}/llevar` | `pedido.create` | `201`, `{ data: pedido }` |
 
-Crear: `{ "tipo": "llevar" | "delivery", "cliente_id": 4, "cliente_nombre": "Ana", "telefono": "987654321", "direccion": "Av. Larco 345" }`.
+Crear: `{ "tipo": "llevar" | "delivery", "cliente_id": 4, "cliente_nombre": "Ana", "telefono": "987654321", "direccion": "Av. Larco 345", "zona_id": 2 }`.
 
 - `cliente_id` es opcional. Sin él, si hay teléfono, el pedido se une al cliente de ese teléfono o se crea uno (ver [Clientes](#clientes)).
 
 - `cliente_nombre` es obligatorio (hasta 150 caracteres).
 - En `delivery`, `telefono` y `direccion` también son obligatorios. En `llevar`, el teléfono es opcional y la dirección no se guarda.
 - El pedido tiene `tipo` (`mesa`, `llevar` o `delivery`), `mesa_id: null` y `personas: 1`.
+- `zona_id` (opcional, solo `delivery`): una zona activa de la sucursal (si no, `422` en `zona_id`). El pedido toma su tarifa en `envio`. Un delivery empieza con `reparto: "preparando"` (ver [Delivery](#delivery)).
+
+## Delivery
+
+### Zonas de reparto
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/zonas` | `zona.list` | `200`, `{ data: [zona] }` (activas o no) |
+| POST | `/sucursales/{id}/zonas` | `zona.create` | `201`, `{ data: zona }` |
+| PUT | `/zonas/{id}` | `zona.edit` | `200`, `{ data: zona }` |
+| DELETE | `/zonas/{id}` | `zona.delete` | `204` |
+
+Cuerpo: `{ "nombre": "Miraflores", "tarifa": "5", "minutos": 25, "activo": true }`.
+
+- `nombre` es obligatorio y no se repite en la sucursal. `tarifa` es el costo de envío (0 = gratis). `minutos` es la demora estimada.
+- Una zona con pedidos no se borra (`422` en `zona`): se desactiva.
+
+### Pedidos en reparto
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/delivery` | `reparto.list` | `200`, `{ data: [pedido], repartidores: [empleado] }` |
+| PUT | `/pedidos/{id}/reparto` | `reparto.estado` | `200`, `{ data: pedido }` |
+
+- `data`: los delivery sin cobrar o sin entregar, más todos los de hoy, con `zona`, `repartidor` e `items`.
+- `repartidores`: los empleados activos de la sucursal con cargo `delivery`.
+- Cada pedido trae `envio`, `zona_id`, `repartidor_id`, `reparto` (`preparando`, `en_camino` o `entregado`), `salio_en` y `entregado_en`.
+
+Mover: `{ "estado": "en_camino", "repartidor_id": 7, "zona_id": 2 }`. Se manda siempre el repartidor y la zona que debe quedar.
+
+- `en_camino` y `entregado` necesitan `repartidor_id`, un empleado activo de la misma sucursal (`422` en `repartidor_id`).
+- Cambiar `zona_id` cambia el `envio`; ya cobrada la cuenta no se puede (`422` en `zona_id`).
+- `salio_en` se marca al pasar a `en_camino` y `entregado_en` al pasar a `entregado`. Volver a `preparando` las borra.
+- El delivery se cobra en caja como cualquier pedido: antes (pago adelantado) o al volver el repartidor (contra entrega).
 
 ## Historial de ventas
 
@@ -822,7 +857,7 @@ Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cob
 ```
 
 - `metodo`: `efectivo`, `tarjeta`, `yape`, `plin` o `transferencia`.
-- La suma de los `monto` debe ser exactamente `total - descuento + propina`; si no, `422` en `pagos`.
+- La suma de los `monto` debe ser exactamente `total - descuento + envio + propina`; si no, `422` en `pagos`. En un delivery, el comprobante lleva el envío como la línea "Servicio de delivery".
 - `recibido` (opcional, solo en efectivo) es lo que entrega el cliente; el `vuelto` se calcula. Si no alcanza: `422` en `pagos.N.recibido`.
 - Para dividir la cuenta (por comensal o en partes iguales) se mandan varios pagos.
 - Sin caja abierta: `422` en `pedido` con "Abre la caja antes de cobrar.". Una cuenta ya cobrada: `422` en `pedido`.

@@ -34,14 +34,23 @@ type Pedido struct {
 	Propina    numeric.Decimal `json:"propina"`
 	CobradoEn  *time.Time      `json:"cobrado_en"`
 	// Solo para llevar y delivery.
-	ClienteID     *int64    `json:"cliente_id"`
-	ClienteNombre *string   `json:"cliente_nombre"`
-	Telefono      *string   `json:"telefono"`
-	Direccion     *string   `json:"direccion"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ClienteID     *int64  `json:"cliente_id"`
+	ClienteNombre *string `json:"cliente_nombre"`
+	Telefono      *string `json:"telefono"`
+	Direccion     *string `json:"direccion"`
+	// Solo delivery.
+	ZonaID       *int64          `json:"zona_id"`
+	Envio        numeric.Decimal `json:"envio"`
+	RepartidorID *int64          `json:"repartidor_id"`
+	Reparto      *string         `json:"reparto"`
+	SalioEn      *time.Time      `json:"salio_en"`
+	EntregadoEn  *time.Time      `json:"entregado_en"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
 
 	Mesa       *Mesa        `json:"mesa,omitzero" model:"belongs_to"`
+	Zona       *Zona        `json:"zona,omitzero" model:"belongs_to"`
+	Repartidor *Empleado    `json:"repartidor,omitzero" model:"belongs_to"`
 	User       *User        `json:"user,omitzero" model:"belongs_to"`
 	Items      []PedidoItem `json:"items,omitzero" model:"has_many"`
 	ItemsCount *int         `json:"items_count,omitzero" model:"count"`
@@ -50,9 +59,9 @@ type Pedido struct {
 	Comprobantes []Comprobante `json:"comprobantes,omitzero" model:"has_many"`
 }
 
-// PorPagar es lo que se cobra: el total de los platos, menos el descuento, más la propina.
+// PorPagar es lo que se cobra: el total de los platos, menos el descuento, más el envío y la propina.
 func (p Pedido) PorPagar() numeric.Decimal {
-	return p.Total.Sub(p.Descuento).Add(p.Propina)
+	return p.Total.Sub(p.Descuento).Add(p.Envio).Add(p.Propina)
 }
 
 func (Pedido) TableName() string {

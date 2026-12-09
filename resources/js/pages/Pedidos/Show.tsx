@@ -63,6 +63,7 @@ interface Pedido {
     cliente_nombre: string | null;
     telefono: string | null;
     direccion: string | null;
+    envio: string;
     mesa?: { numero: string; capacidad: number } | null;
     user?: { name: string };
     items: Item[] | null;
@@ -671,6 +672,12 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                             <span>Consumo enviado</span>
                             <span className="tabular-nums">S/ {pedido.total}</span>
                         </div>
+                        {Number(pedido.envio) > 0 && (
+                            <div className="flex items-center justify-between text-sm text-warm-700">
+                                <span>Delivery</span>
+                                <span className="tabular-nums">{soles(Number(pedido.envio))}</span>
+                            </div>
+                        )}
                         {ronda.length > 0 && (
                             <div className="flex items-center justify-between text-sm text-primary-700">
                                 <span>Nueva ronda</span>
@@ -679,7 +686,9 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                         )}
                         <div className="flex items-center justify-between font-semibold text-warm-900">
                             <span>Total</span>
-                            <span className="text-lg tabular-nums">{soles(Number(pedido.total) + totalRonda)}</span>
+                            <span className="text-lg tabular-nums">
+                                {soles(Number(pedido.total) + Number(pedido.envio) + totalRonda)}
+                            </span>
                         </div>
 
                         {abierto && puede('pedido.create') && (
@@ -768,7 +777,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                 size="sm"
                 mensaje={
                     confirmar === 'cuenta'
-                        ? `${titulo} pasa a caja con un total de S/ ${pedido.total}. Ya no se podrán agregar platos.`
+                        ? `${titulo} pasa a caja con un total de ${soles(Number(pedido.total) + Number(pedido.envio))}. Ya no se podrán agregar platos.`
                         : enMesa
                           ? `La mesa ${pedido.mesa?.numero} vuelve a quedar libre.`
                           : `Se cancela ${titulo}.`

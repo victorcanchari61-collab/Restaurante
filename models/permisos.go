@@ -41,6 +41,9 @@ var Catalogo = []Pantalla{
 	{"cuenta", "Bancos y billeteras", "Tesorería", []string{"list", "create", "edit", "delete", "movimiento"}},
 	{"flujo", "Flujo de caja", "Tesorería", []string{"list"}},
 
+	{"reparto", "Pedidos delivery", "Delivery", []string{"list", "estado"}},
+	{"zona", "Zonas de reparto", "Delivery", []string{"list", "create", "edit", "delete"}},
+
 	{"empleado", "Empleados", "Personal", []string{"list", "create", "edit", "delete"}},
 	{"asistencia", "Asistencia", "Personal", []string{"list", "marcar"}},
 	{"planilla", "Pagos al personal", "Personal", []string{"list", "pagar", "anular"}},
