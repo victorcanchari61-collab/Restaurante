@@ -1,6 +1,7 @@
 import '../css/app.css';
 import { createInertiaApp, socketId } from '@inertiajs/react';
 import { configureEcho, echo } from '@laravel/echo-react';
+import type { AuthorizerCallback } from 'pusher-js';
 
 // Los avisos en vivo llegan por Reverb a través del mismo dominio de la página (el servidor web
 // pasa /app/ a Reverb), así una tablet en la red no necesita otro puerto. Cada petición manda su
@@ -15,6 +16,25 @@ configureEcho({
     wssPort: puerto,
     forceTLS: seguro,
     enabledTransports: ['ws', 'wss'],
+    // El token CSRF se lee de la cookie en cada pedido: cambia al iniciar sesión.
+    authorizer: (channel: { name: string }) => ({
+        authorize: (socketId: string, listo: AuthorizerCallback) => {
+            const xsrf = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1];
+            fetch('/broadcasting/auth', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-XSRF-TOKEN': xsrf ? decodeURIComponent(xsrf) : '',
+                },
+                body: new URLSearchParams({ socket_id: socketId, channel_name: channel.name }),
+            })
+                .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`auth ${r.status}`))))
+                .then((datos) => listo(null, datos))
+                .catch((e: Error) => listo(e, null));
+        },
+    }),
 });
 socketId.resolveUsing(() => echo().socketId());
 
