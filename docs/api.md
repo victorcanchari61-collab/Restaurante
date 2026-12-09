@@ -241,11 +241,86 @@ Cuerpo: `{ "nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg", "costo"
 | GET | `/sucursales/{id}/inventario-movimientos?insumo=ID` | `stock.list` | `200`, `{ data: [movimiento] }` (últimos 300, con `insumo` y `user`) |
 | POST | `/sucursales/{id}/inventario-movimientos` | `stock.movimiento` | `201`, `{ data: movimiento }` |
 
-Registrar: `{ "insumo_id": 1, "tipo": "entrada" | "salida" | "ajuste", "cantidad": "5", "motivo": "Compra" }`.
+Registrar: `{ "insumo_id": 1, "tipo": "entrada" | "salida" | "ajuste", "cantidad": "5", "motivo": "Compra", "vence_en": "2026-12-20", "codigo": "L-12", "costo": "11.50" }`.
+
+- `vence_en`, `codigo` y `costo` solo sirven en una `entrada`. Si el insumo es `perecible`, `vence_en` es obligatorio y no puede haber pasado. Si viene `costo`, pasa a ser el costo del insumo.
 
 - `entrada` suma y `salida` resta. En ambas `cantidad` debe ser mayor que 0, y en `salida` el motivo es obligatorio.
 - `ajuste`: `cantidad` es lo contado. El movimiento guarda la diferencia.
-- Cada movimiento trae `cantidad` (con signo) y `saldo` (lo que quedó).
+- Cada movimiento trae `cantidad` (con signo) y `saldo` (lo que quedó). El `tipo` puede ser además `venta` o `merma`.
+
+### Lotes y vencimientos
+
+Cada entrada crea un lote. Lo que sale (salida, ajuste a la baja o venta) se gasta primero del lote que vence antes; los lotes sin fecha van al final.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/lotes` | `stock.list` | `200`, `{ data: [lote] }` con saldo, del que vence antes al que no vence |
+| POST | `/lotes/{id}/baja` | `stock.movimiento` | `201`, `{ data: movimiento }` |
+
+- Lote: `{ id, insumo_id, codigo, vence_en, cantidad_inicial, cantidad, costo, insumo }`.
+- Baja: `{ "motivo": "Vencido" }`. Saca lo que queda del lote como `merma`. Si el lote ya está en cero responde `422`.
+- El insumo tiene `perecible` (boolean) en su formulario.
+
+## Requerimientos
+
+Lo que una sucursal pide comprar. Estados, en orden:
+
+1. `pendiente`: espera la revisión del administrador de la sucursal.
+2. `por_aprobar`: espera a gerencia. Llega aquí si pide bienes o si el total pasa de S/ 500.
+3. `aprobado`, que después pasa a `atendido`. O bien `rechazado`.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/requerimientos` | `requerimiento.list` | `200`, `{ data: [requerimiento] }` con `items`, `user`, `revisor`, `aprobador`, `rechazador`, `atendedor` |
+| POST | `/sucursales/{id}/requerimientos` | `requerimiento.create` | `201`, `{ data: requerimiento }` |
+| POST | `/requerimientos/{id}/decision` | `requerimiento.revisar` (si está `pendiente`) o `requerimiento.aprobar` (si está `por_aprobar`) | `200`, `{ data: requerimiento }` |
+| POST | `/requerimientos/{id}/atencion` | `requerimiento.atender` | `200`, `{ data: requerimiento }` |
+
+**Crear**
+
+```json
+{
+  "prioridad": "normal",
+  "nota": "Para el sábado",
+  "items": [
+    { "insumo_id": 3, "cantidad": "20" },
+    { "descripcion": "Licuadora", "unidad": "und", "cantidad": "1", "costo": "350" }
+  ]
+}
+```
+
+- `prioridad` es `normal` o `urgente`.
+- Sin `insumo_id`, el ítem es un bien y la `descripcion` es obligatoria.
+- `total` es el estimado: el costo del insumo, o el `costo` enviado.
+
+**Decidir**
+
+```json
+{ "aprobar": true, "items": [{ "id": 10, "cantidad": "15" }] }
+```
+
+- Para rechazar: `{ "aprobar": false, "motivo": "..." }`.
+- En `items` se ajusta lo aprobado; `0` quita el ítem. Los ítems que no vengan quedan como estaban.
+- Si quien revisa también puede aprobar, el requerimiento queda `aprobado` en el mismo paso.
+- Si el requerimiento ya fue resuelto, responde `422` en `requerimiento`.
+
+**Atender**
+
+```json
+{ "items": [{ "id": 10, "cantidad": "14", "vence_en": "2026-12-20", "codigo": "L-1", "costo": "11.50" }] }
+```
+
+- Solo se atiende un requerimiento `aprobado`.
+- Los insumos recibidos entran al stock como lotes. Los perecibles exigen `vence_en`.
+- Si viene `costo`, se actualiza el costo del insumo.
+
+### Avisos
+
+Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/stock": m }`.
+
+- En `/requerimientos` se cuentan los requerimientos que esperan el paso que el usuario puede resolver.
+- En `/stock` se cuentan los lotes vencidos o que vencen en 3 días.
 
 ## Para llevar y delivery
 

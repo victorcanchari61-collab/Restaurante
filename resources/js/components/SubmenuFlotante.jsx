@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { useAccesosAlPasar } from './accesos/useAccesosAlPasar';
 import { cn } from './ui';
 import { IconoModulo } from './iconos';
+import { Contador, useAvisos } from '../lib/avisos';
 
 const ANCHO = 224; // w-56
 
@@ -26,6 +27,7 @@ export default function SubmenuFlotante({
     colocacion = 'abajo',
     lado = 'izquierda',
 }) {
+    const aviso = useAvisos();
     const ref = useRef(null);
     const [visible, setVisible] = useState(false);
     const [pos, setPos] = useState(null);
@@ -145,6 +147,7 @@ export default function SubmenuFlotante({
                         >
                             <IconoModulo icon={item.icon} sys={group.sys} size={15} className="shrink-0" />
                             <span className="flex-1 truncate text-left">{item.label}</span>
+                            <Contador n={aviso(item.to)} />
                             {/* Avisa que al lado hay más: los botones de esa vista. */}
                             {accesos.tieneAccesos(item.to) && (
                                 <ChevronRight

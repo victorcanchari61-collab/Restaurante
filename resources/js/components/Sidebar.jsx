@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { coincideRuta, gruposPara, navGroups } from '../config/navigation';
 import { useAuth } from '../lib/auth';
+import { Contador, useAvisos } from '../lib/avisos';
 import SubmenuFlotante from './SubmenuFlotante';
 import { useAccesosAlPasar } from './accesos/useAccesosAlPasar';
 import { cn } from './ui';
@@ -299,6 +300,7 @@ export default function Sidebar({
 }
 
 function NavGroupBlock({ group, active, collapsed, lado, open, onToggle, onSelect, accesos }) {
+    const aviso = useAvisos();
     const hasActive = group.items.some((item) => coincideRuta(active, item.to));
     const GroupIcon = group.icon;
     const derecha = lado === 'derecha';
@@ -376,6 +378,7 @@ function NavGroupBlock({ group, active, collapsed, lado, open, onToggle, onSelec
                         {group.items.map((item) => (
                             <NavButton
                                 key={item.to}
+                                aviso={aviso(item.to)}
                                 icon={<IconoModulo icon={item.icon} sys={group.sys} size={16} />}
                                 label={item.label}
                                 active={coincideRuta(active, item.to)}
@@ -407,6 +410,7 @@ function NavButton({
     onMouseEnter,
     conAccesos = false,
     small = false,
+    aviso = 0,
 }) {
     const derecha = lado === 'derecha';
 
@@ -436,6 +440,7 @@ function NavButton({
             )}
             <span className={cn('shrink-0', active && 'text-primary-600')}>{icon}</span>
             {!collapsed && <span className="flex-1 truncate text-left">{label}</span>}
+            {!collapsed && <Contador n={aviso} />}
             {conAccesos && !collapsed && (
                 <ChevronRight size={13} aria-hidden="true" className="shrink-0 opacity-0 group-hover:opacity-70" />
             )}

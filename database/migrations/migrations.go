@@ -41,4 +41,6 @@ var All = []db.Migration{
 	{Name: "2026_12_09_015902_create_insumos_table", Run: createInsumosTable},
 	{Name: "2026_12_09_015911_create_inventario_tables", Run: createInventarioTables},
 	{Name: "2026_12_09_020229_add_categoria_to_insumos_table", Run: addCategoriaToInsumosTable},
+	{Name: "2026_12_09_021739_create_insumo_lotes_table", Run: createInsumoLotesTable},
+	{Name: "2026_12_09_021748_create_requerimientos_table", Run: createRequerimientosTable},
 }

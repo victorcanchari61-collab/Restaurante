@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/numeric"
 )
 
@@ -11,6 +12,10 @@ const (
 	MovSalida  = "salida"
 	MovAjuste  = "ajuste"
 	MovVenta   = "venta"
+	MovMerma   = "merma"
+
+	// Días antes del vencimiento en que un lote empieza a avisar.
+	DiasPorVencer = 3
 )
 
 // Para qué es el insumo. Los de cocina, bebidas y bar suelen gastarse por receta al vender;
@@ -25,6 +30,7 @@ type Insumo struct {
 	Nombre      string          `json:"nombre"`
 	Categoria   string          `json:"categoria"`
 	Unidad      string          `json:"unidad"`
+	Perecible   bool            `json:"perecible"`
 	Costo       numeric.Decimal `json:"costo"`
 	StockMinimo numeric.Decimal `json:"stock_minimo"`
 	Activo      bool            `json:"activo"`
@@ -74,6 +80,7 @@ type InventarioMovimiento struct {
 	InsumoID   int64           `json:"insumo_id"`
 	UserID     *int64          `json:"user_id"`
 	PedidoID   *int64          `json:"pedido_id"`
+	LoteID     *int64          `json:"lote_id"`
 	Tipo       string          `json:"tipo"`
 	Cantidad   numeric.Decimal `json:"cantidad"`
 	Saldo      numeric.Decimal `json:"saldo"`
@@ -81,10 +88,31 @@ type InventarioMovimiento struct {
 	CreatedAt  time.Time       `json:"created_at"`
 	UpdatedAt  time.Time       `json:"updated_at"`
 
-	Insumo *Insumo `json:"insumo,omitzero" model:"belongs_to"`
-	User   *User   `json:"user,omitzero" model:"belongs_to"`
+	Insumo *Insumo     `json:"insumo,omitzero" model:"belongs_to"`
+	User   *User       `json:"user,omitzero" model:"belongs_to"`
+	Lote   *InsumoLote `json:"lote,omitzero" model:"belongs_to,foreign_key=lote_id"`
 }
 
 func (InventarioMovimiento) TableName() string {
 	return "inventario_movimientos"
+}
+
+// InsumoLote es una entrada de mercadería con lo que aún queda de ella.
+type InsumoLote struct {
+	ID              int64            `json:"id"`
+	InsumoID        int64            `json:"insumo_id"`
+	SucursalID      int64            `json:"sucursal_id"`
+	Codigo          *string          `json:"codigo"`
+	VenceEn         *date.Date       `json:"vence_en"`
+	CantidadInicial numeric.Decimal  `json:"cantidad_inicial"`
+	Cantidad        numeric.Decimal  `json:"cantidad"`
+	Costo           *numeric.Decimal `json:"costo"`
+	CreatedAt       time.Time        `json:"created_at"`
+	UpdatedAt       time.Time        `json:"updated_at"`
+
+	Insumo *Insumo `json:"insumo,omitzero" model:"belongs_to"`
+}
+
+func (InsumoLote) TableName() string {
+	return "insumo_lotes"
 }

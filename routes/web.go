@@ -32,6 +32,7 @@ import (
 	"app/handlers/inventariomovimientos"
 	"app/handlers/itemestados"
 	"app/handlers/llevar"
+	"app/handlers/lotebajas"
 	"app/handlers/mesaestados"
 	"app/handlers/mesajuntas"
 	"app/handlers/mesaposiciones"
@@ -42,6 +43,9 @@ import (
 	"app/handlers/pos"
 	"app/handlers/productos"
 	"app/handlers/recetas"
+	"app/handlers/requerimientoatenciones"
+	"app/handlers/requerimientodecisiones"
+	"app/handlers/requerimientos"
 	"app/handlers/roles"
 	"app/handlers/series"
 	"app/handlers/sessions"
@@ -119,6 +123,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/stock", stock.Index).Name("stock")
 		route.Get("/sucursales/{sucursal}/stock", stock.Show).Name("stock.show")
 		route.Post("/sucursales/{sucursal}/inventario-movimientos", inventariomovimientos.Store).Name("inventario-movimientos.store")
+		route.Post("/lotes/{lote}/baja", lotebajas.Store).Name("lote-bajas.store")
+
+		route.Get("/requerimientos", requerimientos.Index).Name("requerimientos")
+		route.Get("/sucursales/{sucursal}/requerimientos", requerimientos.Show).Name("requerimientos.show")
+		route.Post("/sucursales/{sucursal}/requerimientos", requerimientos.Store).Name("requerimientos.store")
+		route.Post("/requerimientos/{requerimiento}/decision", requerimientodecisiones.Store).Name("requerimiento-decisiones.store")
+		route.Post("/requerimientos/{requerimiento}/atencion", requerimientoatenciones.Store).Name("requerimiento-atenciones.store")
 
 		route.Get("/productos", productos.Index).Name("productos.index")
 		route.Post("/productos", productos.Store).Name("productos.store")

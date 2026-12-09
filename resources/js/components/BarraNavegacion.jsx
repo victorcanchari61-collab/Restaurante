@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import { cn } from './ui';
 import SubmenuFlotante from './SubmenuFlotante';
 import { IconoModulo } from './iconos';
+import { Contador, useAvisos } from '../lib/avisos';
 
 const BOTON_SUPERIOR =
     'flex shrink-0 cursor-pointer items-center rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors';
@@ -31,6 +32,7 @@ const PAUSA_OCULTAR = 400;
 export default function BarraNavegacion({ colocacion = 'superior', active, onSelect, autoOcultar = false }) {
     const { pathname } = useLocation();
     const navigate = useNavigate();
+    const aviso = useAvisos();
     const superior = colocacion === 'superior';
     const ruta = active ?? pathname;
     const ir = onSelect ?? ((to) => navigate(to));
@@ -174,9 +176,13 @@ export default function BarraNavegacion({ colocacion = 'superior', active, onSel
                                     const ancla = e.currentTarget;
                                     setAbierto((previo) => (previo?.id === grupo.id ? null : { id: grupo.id, ancla }));
                                 }}
-                                className={cn(boton, 'group', tieneActiva || desplegado ? activo : INACTIVO)}
+                                className={cn(boton, 'group relative', tieneActiva || desplegado ? activo : INACTIVO)}
                             >
                                 <IconoModulo icon={grupo.icon} sys={grupo.sys} size={17} className="shrink-0" />
+                                <Contador
+                                    n={grupo.items.reduce((total, item) => total + aviso(item.to), 0)}
+                                    className="absolute -top-1 left-5"
+                                />
                                 {/* El nombre se ve siempre en el módulo activo (o el desplegado);
                                     arriba en todos si entran; si no, al pasar el mouse. */}
                                 <span

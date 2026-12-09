@@ -69,6 +69,7 @@ func share(r *web.Request) (inertia.Props, error) {
 	sucursales := []models.Sucursal{}
 	var elegida int64
 	pendientes := 0
+	avisos := map[string]int{}
 
 	if user != nil {
 		var err error
@@ -85,6 +86,9 @@ func share(r *web.Request) (inertia.Props, error) {
 				return nil, err
 			}
 		}
+		if avisos, err = avisosDe(r, user, permissions); err != nil {
+			return nil, err
+		}
 	}
 
 	return inertia.Props{
@@ -95,5 +99,50 @@ func share(r *web.Request) (inertia.Props, error) {
 		"sucursales":             sucursales,
 		"sucursal_activa":        elegida,
 		"solicitudes_pendientes": pendientes,
+		"avisos":                 avisos,
 	}, nil
+}
+
+// avisosDe cuenta, por vista del menú, lo que espera al usuario: los requerimientos en el paso
+// que él resuelve y los lotes vencidos o por vencer de su sucursal.
+func avisosDe(r *web.Request, user *models.User, permisos []string) (map[string]int, error) {
+	avisos := map[string]int{}
+	enSuSucursal := func(tabla string) *db.Query {
+		q := db.Table(tabla)
+		if user.SucursalID != nil {
+			q = q.WhereEq("sucursal_id", *user.SucursalID)
+		}
+		return q
+	}
+
+	var estados []string
+	pasos := map[string]string{
+		"requerimiento.revisar": models.RequerimientoPendiente,
+		"requerimiento.aprobar": models.RequerimientoPorAprobar,
+		"requerimiento.atender": models.RequerimientoAprobado,
+	}
+	for permiso, estado := range pasos {
+		if slices.Contains(permisos, permiso) {
+			estados = append(estados, estado)
+		}
+	}
+	if len(estados) > 0 {
+		n, err := enSuSucursal("requerimientos").WhereIn("estado", estados).Count(r)
+		if err != nil {
+			return nil, err
+		}
+		avisos["/requerimientos"] = int(n)
+	}
+
+	if slices.Contains(permisos, "stock.list") {
+		limite := models.Ahora().AddDate(0, 0, models.DiasPorVencer).Format("2006-01-02")
+		n, err := enSuSucursal("insumo_lotes").WhereGt("cantidad", 0).WhereNotNull("vence_en").
+			WhereLe("vence_en", limite).Count(r)
+		if err != nil {
+			return nil, err
+		}
+		avisos["/stock"] = int(n)
+	}
+
+	return avisos, nil
 }

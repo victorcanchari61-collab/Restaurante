@@ -18,6 +18,7 @@ type InsumoForm struct {
 	Nombre      string          `json:"nombre"`
 	Categoria   string          `json:"categoria"`
 	Unidad      string          `json:"unidad"`
+	Perecible   bool            `json:"perecible"`
 	Costo       numeric.Decimal `json:"costo"`
 	StockMinimo numeric.Decimal `json:"stock_minimo"`
 	Activo      bool            `json:"activo"`
@@ -42,6 +43,7 @@ func (f *InsumoForm) Fill(i *models.Insumo) {
 	i.Nombre = f.Nombre
 	i.Categoria = f.Categoria
 	i.Unidad = f.Unidad
+	i.Perecible = f.Perecible
 	i.Costo = f.Costo.Round(4)
 	i.StockMinimo = f.StockMinimo.Round(3)
 	i.Activo = f.Activo

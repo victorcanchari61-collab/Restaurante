@@ -14,6 +14,7 @@ interface Insumo {
     nombre: string;
     categoria: string;
     unidad: string;
+    perecible: boolean;
     costo: string;
     stock_minimo: string;
     activo: boolean;
@@ -26,7 +27,15 @@ interface Props {
     categorias: string[];
 }
 
-const vacio = { nombre: '', categoria: 'cocina', unidad: 'kg', costo: '', stock_minimo: '', activo: true };
+const vacio = {
+    nombre: '',
+    categoria: 'cocina',
+    unidad: 'kg',
+    perecible: false,
+    costo: '',
+    stock_minimo: '',
+    activo: true,
+};
 const opciones = { preserveScroll: true };
 
 export default function Index({ insumos, unidades, categorias }: Props) {
@@ -46,6 +55,7 @@ export default function Index({ insumos, unidades, categorias }: Props) {
                       nombre: insumo.nombre,
                       categoria: insumo.categoria,
                       unidad: insumo.unidad,
+                      perecible: insumo.perecible,
                       costo: String(Number(insumo.costo)),
                       stock_minimo: String(Number(insumo.stock_minimo)),
                       activo: insumo.activo,
@@ -80,6 +90,7 @@ export default function Index({ insumos, unidades, categorias }: Props) {
                 <span className="inline-flex items-center gap-2 font-medium text-warm-900">
                     <Boxes className="h-4 w-4 text-primary-600" />
                     {i.nombre}
+                    {i.perecible && <Badge variant="amber">Perecible</Badge>}
                 </span>
             ),
         },
@@ -246,6 +257,20 @@ export default function Index({ insumos, unidades, categorias }: Props) {
                             className="h-4 w-4 rounded border-gray-300 accent-primary-600"
                         />
                         Insumo activo
+                    </label>
+                    <label className="flex items-start gap-2 text-sm text-gray-700">
+                        <input
+                            type="checkbox"
+                            checked={form.data.perecible}
+                            onChange={(e) => form.setData('perecible', e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-primary-600"
+                        />
+                        <span>
+                            Perecible
+                            <span className="block text-xs text-warm-500">
+                                Cada entrada pide su fecha de vencimiento y se avisa antes de que venza.
+                            </span>
+                        </span>
                     </label>
                 </form>
             </Modal>

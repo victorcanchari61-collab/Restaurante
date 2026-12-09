@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { ArrowDownToLine, ArrowUpFromLine, History, MessageSquare, Scale, X } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import Lotes, { diasParaVencer, type Lote } from '@/components/inventario/Lotes';
 import PageHeader from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
@@ -15,6 +16,7 @@ interface Fila {
     nombre: string;
     categoria: string;
     unidad: string;
+    perecible: boolean;
     costo: string;
     stock_minimo: string;
     activo: boolean;
@@ -26,7 +28,7 @@ interface Movimiento {
     id: number;
     insumo_id: number;
     pedido_id: number | null;
-    tipo: 'entrada' | 'salida' | 'ajuste' | 'venta';
+    tipo: 'entrada' | 'salida' | 'ajuste' | 'venta' | 'merma';
     cantidad: string;
     saldo: string;
     motivo: string | null;
@@ -41,15 +43,19 @@ interface Props {
     insumos: Fila[];
     movimientos: Movimiento[];
     filtro: { insumo: number };
+    lotes: Lote[];
+    hoy: string;
+    por_vencer: number;
 }
 
 type TipoManual = 'entrada' | 'salida' | 'ajuste';
 
-const TIPOS: Record<Movimiento['tipo'], { label: string; variant: 'green' | 'amber' | 'blue' | 'gray' }> = {
+const TIPOS: Record<Movimiento['tipo'], { label: string; variant: 'green' | 'amber' | 'blue' | 'gray' | 'red' }> = {
     entrada: { label: 'Entrada', variant: 'green' },
     salida: { label: 'Salida', variant: 'amber' },
     ajuste: { label: 'Ajuste', variant: 'blue' },
     venta: { label: 'Venta', variant: 'gray' },
+    merma: { label: 'Merma', variant: 'red' },
 };
 
 const MANUALES: { tipo: TipoManual; label: string; icono: typeof Scale; ayuda: string }[] = [
@@ -66,11 +72,33 @@ const MANUALES: { tipo: TipoManual; label: string; icono: typeof Scale; ayuda: s
 const fecha = (s: string) =>
     new Date(s).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-export default function StockIndex({ sucursal, sucursales, insumos, movimientos, filtro }: Props) {
+export default function StockIndex({
+    sucursal,
+    sucursales,
+    insumos,
+    movimientos,
+    filtro,
+    lotes,
+    hoy,
+    por_vencer,
+}: Props) {
     const puede = usePermisos();
     const [categoria, setCategoria] = useState('');
     const [moviendo, setMoviendo] = useState<Fila | null>(null);
-    const form = useForm({ insumo_id: 0, tipo: 'entrada' as TipoManual, cantidad: '', motivo: '' });
+    const form = useForm({
+        insumo_id: 0,
+        tipo: 'entrada' as TipoManual,
+        cantidad: '',
+        motivo: '',
+        vence_en: '',
+        codigo: '',
+        costo: '',
+    });
+    const vencidos = lotes.filter((l) => (diasParaVencer(l, hoy) ?? 1) < 0).length;
+    const porVencer = lotes.filter((l) => {
+        const d = diasParaVencer(l, hoy);
+        return d !== null && d >= 0 && d <= por_vencer;
+    }).length;
     const base = `/sucursales/${sucursal.id}/stock`;
     const filtrado = insumos.find((i) => i.id === filtro.insumo);
     const visibles = categoria ? insumos.filter((i) => i.categoria === categoria) : insumos;
@@ -83,11 +111,20 @@ export default function StockIndex({ sucursal, sucursales, insumos, movimientos,
             tipo,
             cantidad: tipo === 'ajuste' ? String(Number(fila.cantidad)) : '',
             motivo: '',
+            vence_en: '',
+            codigo: '',
+            costo: '',
         });
     }
 
     function guardar(e: FormEvent) {
         e.preventDefault();
+        form.transform((d) => ({
+            ...d,
+            vence_en: d.tipo === 'entrada' && d.vence_en ? d.vence_en : null,
+            codigo: d.tipo === 'entrada' && d.codigo ? d.codigo : null,
+            costo: d.tipo === 'entrada' && d.costo ? d.costo : null,
+        }));
         form.post(`/sucursales/${sucursal.id}/inventario-movimientos`, {
             preserveScroll: true,
             onSuccess: () => setMoviendo(null),
@@ -312,6 +349,16 @@ export default function StockIndex({ sucursal, sucursales, insumos, movimientos,
 
             <section className="mt-6">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-lg font-bold text-warm-900">Lotes y vencimientos</h2>
+                    {vencidos > 0 && <Badge variant="red">{vencidos} vencidos</Badge>}
+                    {porVencer > 0 && <Badge variant="amber">{porVencer} por vencer</Badge>}
+                    <span className="text-sm text-warm-500">Se gasta primero el que vence antes.</span>
+                </div>
+                <Lotes lotes={lotes} hoy={hoy} porVencer={por_vencer} />
+            </section>
+
+            <section className="mt-6">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
                     <h2 className="font-display text-lg font-bold text-warm-900">Kardex</h2>
                     {filtrado ? (
                         <button
@@ -409,6 +456,40 @@ export default function StockIndex({ sucursal, sucursales, insumos, movimientos,
                         onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('motivo', e.target.value)}
                         error={form.errors.motivo}
                     />
+                    {form.data.tipo === 'entrada' && (
+                        <div className="grid grid-cols-3 gap-3">
+                            <Input
+                                label="Vence"
+                                type="date"
+                                min={hoy}
+                                opcional={!moviendo?.perecible}
+                                value={form.data.vence_en}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                    form.setData('vence_en', e.target.value)
+                                }
+                                error={form.errors.vence_en}
+                            />
+                            <Input
+                                label="Lote"
+                                opcional
+                                placeholder="L-2412"
+                                value={form.data.codigo}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('codigo', e.target.value)}
+                                error={form.errors.codigo}
+                            />
+                            <Input
+                                label={`Costo por ${moviendo?.unidad ?? 'und'}`}
+                                type="number"
+                                step="0.0001"
+                                min="0"
+                                opcional
+                                placeholder={moviendo ? String(Number(moviendo.costo)) : ''}
+                                value={form.data.costo}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('costo', e.target.value)}
+                                error={form.errors.costo}
+                            />
+                        </div>
+                    )}
                 </form>
             </Modal>
         </AppLayout>

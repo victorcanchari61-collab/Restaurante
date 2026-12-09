@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -25,6 +26,10 @@ type MovimientoForm struct {
 	Tipo     string          `json:"tipo"`
 	Cantidad numeric.Decimal `json:"cantidad"`
 	Motivo   *string         `json:"motivo"`
+	// Solo en una entrada.
+	VenceEn *date.Date       `json:"vence_en"`
+	Codigo  *string          `json:"codigo"`
+	Costo   *numeric.Decimal `json:"costo"`
 }
 
 func (f *MovimientoForm) Rules() validation.Rules {
@@ -35,6 +40,9 @@ func (f *MovimientoForm) Rules() validation.Rules {
 		rule.Field(&f.Tipo, reglas.Requerido, reglas.Opcion(models.MovEntrada, models.MovSalida, models.MovAjuste)).Label("tipo"),
 		rule.Field(&f.Cantidad, reglas.MinNumero(0), reglas.MaxNumero(99999999)).Label("cantidad").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Motivo, rule.When(f.Tipo == models.MovSalida, reglas.Requerido), reglas.MaxTexto(150)).Label("motivo"),
+		rule.Field(&f.VenceEn).Label("vencimiento").Invalid("Escribe una fecha válida."),
+		rule.Field(&f.Codigo, reglas.MaxTexto(40)).Label("lote"),
+		rule.Field(&f.Costo, reglas.MinNumero(0), reglas.MaxNumero(99999999)).Label("costo").Invalid(reglas.NoEsNumero),
 	)
 }
 
@@ -58,25 +66,41 @@ func Registrar(r *web.Request) (models.InventarioMovimiento, *web.Response) {
 		return movimiento, web.Invalid("cantidad", "La cantidad debe ser mayor que 0.")
 	}
 
+	insumo, err := model.Query[models.Insumo]().WhereEq("id", form.InsumoID).First(r)
+	if err != nil {
+		return movimiento, web.Fail(err)
+	}
+	cambio := inventario.Cambio{InsumoID: insumo.ID, Tipo: form.Tipo}
+	if form.Tipo == models.MovEntrada {
+		if insumo.Perecible && form.VenceEn == nil {
+			return movimiento, web.Invalid("vence_en", "Este insumo es perecible: indica su fecha de vencimiento.")
+		}
+		if form.VenceEn != nil && form.VenceEn.Before(date.Of(models.Ahora())) {
+			return movimiento, web.Invalid("vence_en", "Esa fecha ya pasó: no ingreses mercadería vencida.")
+		}
+		cambio.VenceEn = form.VenceEn
+		cambio.Codigo = limpio(form.Codigo)
+		cambio.Costo = form.Costo
+	}
+
 	cantidad := form.Cantidad.Round(3)
 	if form.Tipo == models.MovSalida {
 		cantidad = cantidad.Neg()
 	}
-	var motivo *string
-	if form.Motivo != nil && strings.TrimSpace(*form.Motivo) != "" {
-		m := strings.TrimSpace(*form.Motivo)
-		motivo = &m
-	}
+	cambio.Cantidad = cantidad
+	cambio.Motivo = limpio(form.Motivo)
 
 	userID := models.CurrentUser(r).ID
 	err = db.Transaction(r, func(ctx context.Context) error {
-		hechos, err := inventario.Mover(ctx, sucursal.ID, &userID, []inventario.Cambio{
-			{InsumoID: form.InsumoID, Tipo: form.Tipo, Cantidad: cantidad, Motivo: motivo},
-		})
+		hechos, err := inventario.Mover(ctx, sucursal.ID, &userID, []inventario.Cambio{cambio})
 		if err != nil {
 			return err
 		}
 		movimiento = hechos[0]
+		// El costo de la última compra pasa a ser el del insumo.
+		if cambio.Costo != nil && cambio.Costo.Sign() > 0 {
+			return model.Update(ctx, &insumo, db.Values{"costo": cambio.Costo.Round(4)})
+		}
 
 		return nil
 	})
@@ -85,6 +109,15 @@ func Registrar(r *web.Request) (models.InventarioMovimiento, *web.Response) {
 	}
 
 	return movimiento, nil
+}
+
+func limpio(s *string) *string {
+	if s == nil || strings.TrimSpace(*s) == "" {
+		return nil
+	}
+	t := strings.TrimSpace(*s)
+
+	return &t
 }
 
 func Store(r *web.Request) *web.Response {

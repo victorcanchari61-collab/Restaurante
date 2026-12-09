@@ -4,6 +4,7 @@ import {
     Boxes,
     Building2,
     ChefHat,
+    ClipboardCheck,
     ConciergeBell,
     CookingPot,
     FileMinus,
@@ -100,6 +101,13 @@ export const navigation = [
         sys: 'inventario',
         children: [
             { label: 'Insumos', icon: Package, to: '/insumos', permiso: 'insumo.list' },
+            {
+                label: 'Requerimientos',
+                icon: ClipboardCheck,
+                to: '/requerimientos',
+                permiso: 'requerimiento.list',
+                coincide: /^\/requerimientos$|^\/sucursales\/\d+\/requerimientos$/,
+            },
             {
                 label: 'Stock y kardex',
                 icon: Warehouse,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
@@ -21,6 +22,12 @@ type Cambio struct {
 	Cantidad numeric.Decimal
 	Motivo   *string
 	PedidoID *int64
+	// Para lo que entra: el lote que se crea.
+	VenceEn *date.Date
+	Codigo  *string
+	Costo   *numeric.Decimal
+	// Para lo que sale: de qué lote. Sin él, se gasta primero el que vence antes.
+	LoteID *int64
 }
 
 // Mover aplica los cambios en orden. Debe correr dentro de una transacción: bloquea el stock de
@@ -55,11 +62,17 @@ func Mover(ctx context.Context, sucursalID int64, userID *int64, cambios []Cambi
 			return nil, err
 		}
 
+		loteID, err := moverLotes(ctx, sucursalID, c, delta)
+		if err != nil {
+			return nil, err
+		}
+
 		movimiento := models.InventarioMovimiento{
 			SucursalID: sucursalID,
 			InsumoID:   c.InsumoID,
 			UserID:     userID,
 			PedidoID:   c.PedidoID,
+			LoteID:     loteID,
 			Tipo:       c.Tipo,
 			Cantidad:   delta.Round(3),
 			Saldo:      saldo,
@@ -111,4 +124,60 @@ func DescontarVenta(ctx context.Context, pedido models.Pedido, items []models.Pe
 	_, err = Mover(ctx, pedido.SucursalID, &userID, cambios)
 
 	return err
+}
+
+// moverLotes refleja el cambio en los lotes: lo que entra abre un lote (sin fecha si es un
+// sobrante de ajuste) y lo que sale se descuenta del lote dado o, si no, del que vence antes.
+// Si los lotes no alcanzan (stock anterior a los lotes, o en negativo) se descuenta lo que hay.
+func moverLotes(ctx context.Context, sucursalID int64, c Cambio, delta numeric.Decimal) (*int64, error) {
+	if delta.Sign() > 0 {
+		lote := models.InsumoLote{
+			InsumoID:        c.InsumoID,
+			SucursalID:      sucursalID,
+			Codigo:          c.Codigo,
+			VenceEn:         c.VenceEn,
+			CantidadInicial: delta.Round(3),
+			Cantidad:        delta.Round(3),
+			Costo:           c.Costo,
+		}
+		if err := model.Create(ctx, &lote); err != nil {
+			return nil, err
+		}
+
+		return &lote.ID, nil
+	}
+	if delta.Sign() == 0 {
+		return c.LoteID, nil
+	}
+
+	consulta := model.Query[models.InsumoLote]().
+		WhereEq("sucursal_id", sucursalID).
+		WhereEq("insumo_id", c.InsumoID).
+		WhereGt("cantidad", 0).
+		OrderByRaw("vence_en is null, vence_en, id").
+		LockForUpdate()
+	if c.LoteID != nil {
+		consulta = consulta.WhereEq("id", *c.LoteID)
+	}
+	lotes, err := consulta.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	falta := delta.Neg()
+	for _, lote := range lotes {
+		if falta.Sign() <= 0 {
+			break
+		}
+		saca := falta
+		if lote.Cantidad.Cmp(saca) < 0 {
+			saca = lote.Cantidad
+		}
+		if err := model.Update(ctx, &lote, db.Values{"cantidad": lote.Cantidad.Sub(saca).Round(3)}); err != nil {
+			return nil, err
+		}
+		falta = falta.Sub(saca)
+	}
+
+	return c.LoteID, nil
 }

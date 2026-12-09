@@ -207,6 +207,7 @@ var verbos = map[string]string{
 	"abrir": "abrir", "cerrar": "cerrar", "movimiento": "registrar movimientos en",
 	"enviar": "enviar a SUNAT en", "nota": "emitir notas en", "config": "configurar",
 	"preparar": "preparar platos en",
+	"revisar":  "revisar", "aprobar": "aprobar", "atender": "atender",
 }
 
 // PermisoNegado es un 403 que dice qué permiso faltó, para que la pantalla ofrezca pedirlo.

@@ -28,6 +28,7 @@ var Catalogo = []Pantalla{
 
 	{"insumo", "Insumos", "Inventario", []string{"list", "create", "edit", "delete"}},
 	{"stock", "Stock y kardex", "Inventario", []string{"list", "movimiento"}},
+	{"requerimiento", "Requerimientos", "Inventario", []string{"list", "create", "revisar", "aprobar", "atender"}},
 
 	{"sucursal", "Sucursales", "Configuración", []string{"list", "create", "edit", "delete"}},
 	{"mesa", "Mesas", "Configuración", []string{"list", "create", "edit", "delete", "estado"}},
@@ -57,6 +58,9 @@ var Acciones = []struct {
 	{"nota", "Notas"},
 	{"config", "Configurar"},
 	{"preparar", "Preparar"},
+	{"revisar", "Revisar"},
+	{"aprobar", "Aprobar"},
+	{"atender", "Atender"},
 }
 
 func Permisos() []string {
