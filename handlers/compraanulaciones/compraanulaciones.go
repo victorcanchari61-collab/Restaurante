@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/activos"
+	"app/handlers/bancos"
 	"app/handlers/cajas"
 	"app/handlers/compras"
 	"app/inventario"
@@ -116,6 +117,16 @@ func devolverEfectivo(ctx context.Context, compraID, userID int64, detalle strin
 	}
 	for _, pago := range pagos {
 		if err := cajas.Devolver(ctx, *pago.CajaMovimientoID, userID, detalle); err != nil {
+			return err
+		}
+	}
+
+	desdeCuenta, err := model.Query[models.CompraPago]().WhereEq("compra_id", compraID).WhereNotNull("cuenta_movimiento_id").Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, pago := range desdeCuenta {
+		if err := bancos.Anular(ctx, *pago.CuentaMovimientoID, userID); err != nil {
 			return err
 		}
 	}

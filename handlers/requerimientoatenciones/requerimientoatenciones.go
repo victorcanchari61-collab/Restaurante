@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/activos"
+	"app/handlers/bancos"
 	"app/handlers/compras"
 	"app/handlers/requerimientos"
 	"app/models"
@@ -33,6 +34,7 @@ type AtencionForm struct {
 	Condicion   *string        `json:"condicion"`
 	Metodo      *string        `json:"metodo"`
 	DesdeCaja   bool           `json:"desde_caja"`
+	CuentaID    *int64         `json:"cuenta_id"`
 	Items       []RecibidoForm `json:"items"`
 }
 
@@ -125,8 +127,11 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 	if form.Metodo != nil {
 		metodo = *form.Metodo
 	}
-	if form.DesdeCaja && (condicion != models.CompraContado || metodo != models.PagoEfectivo) {
-		return requerimiento, web.Invalid("desde_caja", "Solo el pago al contado en efectivo sale de la caja.")
+	if (form.DesdeCaja || form.CuentaID != nil) && condicion != models.CompraContado {
+		return requerimiento, web.Invalid("desde_caja", "Solo el pago al contado sale de la caja o de una cuenta.")
+	}
+	if fail := bancos.RevisarFuente(metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+		return requerimiento, fail
 	}
 
 	var lineas []compras.Linea
@@ -170,7 +175,7 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 			compra.RequerimientoID = &requerimiento.ID
 			var contado *compras.Pago
 			if condicion == models.CompraContado {
-				contado = &compras.Pago{Metodo: metodo, DesdeCaja: form.DesdeCaja}
+				contado = &compras.Pago{Metodo: metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID}
 			}
 			origen := fmt.Sprintf("Requerimiento #%d", requerimiento.ID)
 			if err := compras.Registrar(ctx, &compra, lineas, contado, user.ID, origen); err != nil {
@@ -184,8 +189,8 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 			"atendido_en":  ahora,
 		})
 	})
-	if err == compras.ErrSinCaja {
-		return requerimiento, web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
+	if fail := bancos.ErrorDeFuente(err); fail != nil {
+		return requerimiento, fail
 	}
 	if err != nil {
 		return requerimiento, web.Fail(err)

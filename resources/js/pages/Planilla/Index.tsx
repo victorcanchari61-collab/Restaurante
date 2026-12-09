@@ -1,8 +1,9 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Ban, CalendarDays, HandCoins, Hourglass, Wallet } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import FuentePago, { fuente, type CuentaPago } from '@/components/FuentePago';
 import PageHeader from '@/components/PageHeader';
-import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -45,6 +46,7 @@ interface Props {
     pagos: Pago[];
     empleados: Empleado[];
     caja_abierta: boolean;
+    cuentas: CuentaPago[];
     metodos: string[];
     hoy: string;
 }
@@ -53,7 +55,16 @@ const COLORES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7c3aed', '#94a3b8
 const corta = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
 const pendiente = (p: Pago) => p.tipo === 'adelanto' && p.estado === 'registrado' && p.descontado_en === null;
 
-export default function PlanillaIndex({ sucursal, sucursales, pagos, empleados, caja_abierta, metodos, hoy }: Props) {
+export default function PlanillaIndex({
+    sucursal,
+    sucursales,
+    pagos,
+    empleados,
+    caja_abierta,
+    cuentas,
+    metodos,
+    hoy,
+}: Props) {
     const puede = usePermisos();
     const [tipo, setTipo] = useState<Tipo | null>(null);
     const [anulando, setAnulando] = useState<Pago | null>(null);
@@ -67,11 +78,11 @@ export default function PlanillaIndex({ sucursal, sucursales, pagos, empleados, 
         hasta: hoy,
         metodo: 'efectivo',
         desde_caja: false,
+        cuenta_id: '' as number | '',
         nota: '',
     };
     const form = useForm(vacio);
     const anulacion = useForm({ motivo: '' });
-    const puedeCaja = caja_abierta && form.data.metodo === 'efectivo';
 
     const adelantosDe = (id: number | '') =>
         pagos.filter((p) => p.empleado_id === id && pendiente(p)).reduce((t, p) => t + Number(p.total), 0);
@@ -99,7 +110,7 @@ export default function PlanillaIndex({ sucursal, sucursales, pagos, empleados, 
             descuentos: d.descuentos || '0',
             desde: tipo === 'sueldo' ? d.desde : null,
             hasta: tipo === 'sueldo' ? d.hasta : null,
-            desde_caja: puedeCaja && d.desde_caja,
+            ...fuente(d.metodo, caja_abierta, d.desde_caja, d.cuenta_id),
             nota: d.nota || null,
         }));
         form.post(`/sucursales/${sucursal.id}/planilla`, { preserveScroll: true, onSuccess: () => setTipo(null) });
@@ -369,27 +380,17 @@ export default function PlanillaIndex({ sucursal, sucursales, pagos, empleados, 
                             )}
                         </>
                     )}
-                    <label
-                        className={cn(
-                            'col-span-2 flex items-center gap-2 text-sm text-gray-700',
-                            !puedeCaja && 'opacity-50',
-                        )}
-                        title={caja_abierta ? '' : 'No hay caja abierta en esta sucursal'}
-                    >
-                        <input
-                            type="checkbox"
-                            disabled={!puedeCaja}
-                            checked={puedeCaja && form.data.desde_caja}
-                            onChange={(e) => form.setData('desde_caja', e.target.checked)}
-                            className="h-4 w-4 rounded border-gray-300 accent-primary-600"
-                        />
-                        Sale del efectivo de la caja
-                    </label>
-                    {form.errors.desde_caja && (
-                        <div className="col-span-2">
-                            <Alert variant="error">{form.errors.desde_caja}</Alert>
-                        </div>
-                    )}
+                    <FuentePago
+                        className="col-span-2"
+                        metodo={form.data.metodo}
+                        cajaAbierta={caja_abierta}
+                        cuentas={cuentas}
+                        desdeCaja={form.data.desde_caja}
+                        cuentaId={form.data.cuenta_id}
+                        onCaja={(v) => form.setData('desde_caja', v)}
+                        onCuenta={(v) => form.setData('cuenta_id', v)}
+                        error={form.errors.desde_caja ?? form.errors.cuenta_id}
+                    />
                     <div className="col-span-2">
                         <Input label="Nota" opcional {...campo('nota')} />
                     </div>

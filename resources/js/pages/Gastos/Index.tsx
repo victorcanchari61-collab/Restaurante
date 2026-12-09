@@ -1,8 +1,9 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Ban, CalendarDays, Receipt, Wallet } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import FuentePago, { fuente, type CuentaPago } from '@/components/FuentePago';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -31,6 +32,7 @@ interface Props {
     gastos: Gasto[];
     proveedores: { id: number; razon_social: string }[];
     caja_abierta: boolean;
+    cuentas: CuentaPago[];
     categorias: string[];
     metodos: string[];
     hoy: string;
@@ -45,6 +47,7 @@ export default function GastosIndex({
     gastos,
     proveedores,
     caja_abierta,
+    cuentas,
     categorias,
     metodos,
     hoy,
@@ -59,19 +62,19 @@ export default function GastosIndex({
         fecha: hoy,
         metodo: 'efectivo',
         desde_caja: false,
+        cuenta_id: '' as number | '',
         proveedor_id: '' as number | '',
         tipo_doc: 'ninguno',
         numero: '',
     });
     const anulacion = useForm({ motivo: '' });
-    const puedeCaja = caja_abierta && form.data.metodo === 'efectivo';
 
     function guardar(e: FormEvent) {
         e.preventDefault();
         form.transform((d) => ({
             ...d,
             fecha: d.fecha || null,
-            desde_caja: puedeCaja && d.desde_caja,
+            ...fuente(d.metodo, caja_abierta, d.desde_caja, d.cuenta_id),
             proveedor_id: d.proveedor_id || null,
             numero: d.numero || null,
         }));
@@ -333,27 +336,17 @@ export default function GastosIndex({
                         error={form.errors.metodo}
                         options={metodos.map((m) => ({ value: m, label: METODOS[m] ?? m }))}
                     />
-                    <label
-                        className={cn(
-                            'col-span-2 flex items-center gap-2 text-sm text-gray-700',
-                            !puedeCaja && 'opacity-50',
-                        )}
-                        title={caja_abierta ? '' : 'No hay caja abierta en esta sucursal'}
-                    >
-                        <input
-                            type="checkbox"
-                            disabled={!puedeCaja}
-                            checked={puedeCaja && form.data.desde_caja}
-                            onChange={(e) => form.setData('desde_caja', e.target.checked)}
-                            className="h-4 w-4 rounded border-gray-300 accent-primary-600"
-                        />
-                        Sale del efectivo de la caja
-                    </label>
-                    {form.errors.desde_caja && (
-                        <div className="col-span-2">
-                            <Alert variant="error">{form.errors.desde_caja}</Alert>
-                        </div>
-                    )}
+                    <FuentePago
+                        className="col-span-2"
+                        metodo={form.data.metodo}
+                        cajaAbierta={caja_abierta}
+                        cuentas={cuentas}
+                        desdeCaja={form.data.desde_caja}
+                        cuentaId={form.data.cuenta_id}
+                        onCaja={(v) => form.setData('desde_caja', v)}
+                        onCuenta={(v) => form.setData('cuenta_id', v)}
+                        error={form.errors.desde_caja ?? form.errors.cuenta_id}
+                    />
                     <div className="col-span-2">
                         <SearchSelect
                             label="Proveedor"

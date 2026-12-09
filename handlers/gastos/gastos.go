@@ -22,6 +22,7 @@ import (
 
 	"app/handlers/activos"
 	"app/handlers/areas"
+	"app/handlers/bancos"
 	"app/handlers/cajas"
 	"app/handlers/sucursalactiva"
 	"app/models"
@@ -35,6 +36,7 @@ type GastoForm struct {
 	Fecha       *date.Date      `json:"fecha"`
 	Metodo      string          `json:"metodo"`
 	DesdeCaja   bool            `json:"desde_caja"`
+	CuentaID    *int64          `json:"cuenta_id"`
 	ProveedorID *int64          `json:"proveedor_id"`
 	TipoDoc     *string         `json:"tipo_doc"`
 	Numero      *string         `json:"numero"`
@@ -48,6 +50,7 @@ func (f *GastoForm) Rules() validation.Rules {
 			Label("monto").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Fecha).Label("fecha").Invalid("Escribe una fecha válida."),
 		rule.Field(&f.Metodo, reglas.Requerido, reglas.Opcion(models.MetodosPago...)).Label("método de pago"),
+		rule.Field(&f.CuentaID).Label("cuenta").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.ProveedorID, model.Exists[models.Proveedor]().Message("Ese proveedor no existe.")).
 			Label("proveedor").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.TipoDoc, reglas.Opcion(models.DocsCompra...)).Label("comprobante"),
@@ -95,8 +98,8 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 	if hoy.Before(fecha) {
 		return gasto, web.Invalid("fecha", "La fecha no puede ser futura.")
 	}
-	if form.DesdeCaja && form.Metodo != models.PagoEfectivo {
-		return gasto, web.Invalid("desde_caja", "Solo el efectivo sale de la caja.")
+	if fail := bancos.RevisarFuente(form.Metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+		return gasto, fail
 	}
 
 	userID := models.CurrentUser(r).ID
@@ -118,10 +121,10 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 	}
 
 	err = db.Transaction(r, func(ctx context.Context) error {
-		return Registrar(ctx, &gasto, form.DesdeCaja, userID)
+		return Registrar(ctx, &gasto, form.DesdeCaja, form.CuentaID, userID)
 	})
-	if err == cajas.ErrSinCaja {
-		return gasto, web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
+	if fail := bancos.ErrorDeFuente(err); fail != nil {
+		return gasto, fail
 	}
 	if err != nil {
 		return gasto, web.Fail(err)
@@ -130,9 +133,16 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 	return gasto, nil
 }
 
-// Registrar guarda el gasto y, si sale de la caja, registra el egreso en la caja abierta (o
-// devuelve cajas.ErrSinCaja). Debe correr en una transacción.
-func Registrar(ctx context.Context, gasto *models.Gasto, desdeCaja bool, userID int64) error {
+// Registrar guarda el gasto y lo saca de la caja abierta (o devuelve cajas.ErrSinCaja) o de una
+// cuenta (o bancos.ErrInactiva). Debe correr en una transacción.
+func Registrar(ctx context.Context, gasto *models.Gasto, desdeCaja bool, cuentaID *int64, userID int64) error {
+	if cuentaID != nil {
+		mov, err := bancos.Salida(ctx, *cuentaID, models.OrigenGasto, gasto.Monto, "Gasto: "+gasto.Concepto, userID)
+		if err != nil {
+			return err
+		}
+		gasto.CuentaMovimientoID = &mov
+	}
 	if desdeCaja {
 		egreso, err := cajas.Egreso(ctx, gasto.SucursalID, userID, gasto.Monto, "Gasto: "+gasto.Concepto)
 		if err != nil {
@@ -144,8 +154,14 @@ func Registrar(ctx context.Context, gasto *models.Gasto, desdeCaja bool, userID 
 	return model.Create(ctx, gasto)
 }
 
-// Anular marca el gasto como anulado; si salió de una caja que sigue abierta, el efectivo vuelve.
+// Anular marca el gasto como anulado; si salió de una caja que sigue abierta, el efectivo vuelve, y
+// si salió de una cuenta, su salida se anula.
 func Anular(ctx context.Context, gasto *models.Gasto, userID int64, motivo string) error {
+	if gasto.CuentaMovimientoID != nil {
+		if err := bancos.Anular(ctx, *gasto.CuentaMovimientoID, userID); err != nil {
+			return err
+		}
+	}
 	if gasto.CajaMovimientoID != nil {
 		concepto := fmt.Sprintf("Gasto #%d anulado", gasto.ID)
 		if err := cajas.Devolver(ctx, *gasto.CajaMovimientoID, userID, concepto); err != nil {
@@ -215,6 +231,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	cuentas, err := bancos.Activas(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	sucursalactiva.Recordar(r, sucursal.ID)
 
 	return inertia.Render("Gastos/Index", inertia.Props{
@@ -223,6 +244,7 @@ func Show(r *web.Request) *web.Response {
 		"gastos":       gastos,
 		"proveedores":  proveedores,
 		"caja_abierta": caja != nil,
+		"cuentas":      cuentas,
 		"categorias":   models.CategoriasGasto,
 		"metodos":      models.MetodosPago,
 		"hoy":          date.Of(models.Ahora()),

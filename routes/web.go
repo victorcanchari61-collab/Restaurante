@@ -14,6 +14,7 @@ import (
 	"app/handlers/activotraslados"
 	"app/handlers/areas"
 	"app/handlers/asistencias"
+	"app/handlers/bancos"
 	"app/handlers/cajacierres"
 	"app/handlers/cajamovimientos"
 	"app/handlers/cajas"
@@ -30,12 +31,16 @@ import (
 	"app/handlers/comprobanteenvios"
 	"app/handlers/comprobantenotas"
 	"app/handlers/comprobantes"
+	"app/handlers/cuentaanulaciones"
+	"app/handlers/cuentamovimientos"
 	"app/handlers/cuentas"
 	"app/handlers/dashboard"
+	"app/handlers/depositos"
 	"app/handlers/empleados"
 	"app/handlers/envios"
 	"app/handlers/estaciones"
 	"app/handlers/facturacion"
+	"app/handlers/flujo"
 	"app/handlers/gastoanulaciones"
 	"app/handlers/gastos"
 	"app/handlers/horarios"
@@ -55,6 +60,7 @@ import (
 	"app/handlers/pinsessions"
 	"app/handlers/planilla"
 	"app/handlers/planillaanulaciones"
+	"app/handlers/porpagar"
 	"app/handlers/pos"
 	"app/handlers/productos"
 	"app/handlers/proveedores"
@@ -73,6 +79,7 @@ import (
 	"app/handlers/stock"
 	"app/handlers/sucursalactiva"
 	"app/handlers/sucursales"
+	"app/handlers/transferencias"
 	"app/handlers/usuarios"
 	"app/handlers/ventas"
 )
@@ -155,6 +162,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/activos/{activo}", activos.Destroy).Name("activos.destroy")
 		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("activo-traslados.store")
 		route.Post("/activos/{activo}/baja", activobajas.Store).Name("activo-bajas.store")
+
+		route.Get("/cuentas-por-pagar", porpagar.Index).Name("por-pagar")
+		route.Get("/bancos", bancos.Index).Name("bancos.index")
+		route.Post("/bancos", bancos.Store).Name("bancos.store")
+		route.Put("/bancos/{cuenta}", bancos.Update).Name("bancos.update")
+		route.Delete("/bancos/{cuenta}", bancos.Destroy).Name("bancos.destroy")
+		route.Post("/bancos/{cuenta}/movimientos", cuentamovimientos.Store).Name("banco-movimientos.store")
+		route.Post("/bancos/{cuenta}/depositos", depositos.Store).Name("depositos.store")
+		route.Post("/transferencias", transferencias.Store).Name("transferencias.store")
+		route.Post("/banco-movimientos/{movimiento}/anulacion", cuentaanulaciones.Store).Name("banco-anulaciones.store")
+		route.Get("/flujo", flujo.Index).Name("flujo")
 
 		route.Get("/empleados", empleados.Index).Name("empleados")
 		route.Get("/sucursales/{sucursal}/empleados", empleados.Show).Name("empleados.show")

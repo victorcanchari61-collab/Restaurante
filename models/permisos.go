@@ -37,6 +37,10 @@ var Catalogo = []Pantalla{
 	{"compra", "Compras", "Compras", []string{"list", "create", "pagar", "anular"}},
 	{"gasto", "Gastos", "Compras", []string{"list", "create", "anular"}},
 
+	{"porpagar", "Cuentas por pagar", "Tesorería", []string{"list"}},
+	{"cuenta", "Bancos y billeteras", "Tesorería", []string{"list", "create", "edit", "delete", "movimiento"}},
+	{"flujo", "Flujo de caja", "Tesorería", []string{"list"}},
+
 	{"empleado", "Empleados", "Personal", []string{"list", "create", "edit", "delete"}},
 	{"asistencia", "Asistencia", "Personal", []string{"list", "marcar"}},
 	{"planilla", "Pagos al personal", "Personal", []string{"list", "pagar", "anular"}},

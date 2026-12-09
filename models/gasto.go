@@ -29,11 +29,13 @@ type Gasto struct {
 	TipoDoc          string          `json:"tipo_doc"`
 	Numero           *string         `json:"numero"`
 	CajaMovimientoID *int64          `json:"caja_movimiento_id"`
-	Estado           string          `json:"estado"`
-	AnuladoEn        *time.Time      `json:"anulado_en"`
-	MotivoAnulacion  *string         `json:"motivo_anulacion"`
-	CreatedAt        time.Time       `json:"created_at"`
-	UpdatedAt        time.Time       `json:"updated_at"`
+	// La salida de un banco o billetera, si se pagó desde una cuenta.
+	CuentaMovimientoID *int64     `json:"cuenta_movimiento_id"`
+	Estado             string     `json:"estado"`
+	AnuladoEn          *time.Time `json:"anulado_en"`
+	MotivoAnulacion    *string    `json:"motivo_anulacion"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
 
 	Proveedor *Proveedor `json:"proveedor,omitzero" model:"belongs_to"`
 	User      *User      `json:"user,omitzero" model:"belongs_to"`

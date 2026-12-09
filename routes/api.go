@@ -13,6 +13,7 @@ import (
 	"app/handlers/api/activotraslados"
 	"app/handlers/api/areas"
 	"app/handlers/api/asistencias"
+	"app/handlers/api/bancos"
 	"app/handlers/api/cajacierres"
 	"app/handlers/api/cajamovimientos"
 	"app/handlers/api/cajas"
@@ -33,6 +34,7 @@ import (
 	"app/handlers/api/envios"
 	"app/handlers/api/estaciones"
 	"app/handlers/api/facturacion"
+	"app/handlers/api/flujo"
 	"app/handlers/api/gastoanulaciones"
 	"app/handlers/api/gastos"
 	"app/handlers/api/horarios"
@@ -52,6 +54,7 @@ import (
 	"app/handlers/api/pintokens"
 	"app/handlers/api/planilla"
 	"app/handlers/api/planillaanulaciones"
+	"app/handlers/api/porpagar"
 	"app/handlers/api/productos"
 	"app/handlers/api/proveedores"
 	"app/handlers/api/recetas"
@@ -144,6 +147,18 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Delete("/activos/{activo}", activos.Destroy).Name("api.activos.destroy")
 		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("api.activo-traslados.store")
 		route.Post("/activos/{activo}/baja", activobajas.Store).Name("api.activo-bajas.store")
+
+		route.Get("/cuentas-por-pagar", porpagar.Index).Name("api.por-pagar")
+		route.Get("/bancos", bancos.Index).Name("api.bancos.index")
+		route.Post("/bancos", bancos.Store).Name("api.bancos.store")
+		route.Put("/bancos/{cuenta}", bancos.Update).Name("api.bancos.update")
+		route.Delete("/bancos/{cuenta}", bancos.Destroy).Name("api.bancos.destroy")
+		route.Get("/bancos/{cuenta}/movimientos", bancos.Movimientos).Name("api.banco-movimientos.index")
+		route.Post("/bancos/{cuenta}/movimientos", bancos.Movimiento).Name("api.banco-movimientos.store")
+		route.Post("/bancos/{cuenta}/depositos", bancos.Deposito).Name("api.depositos.store")
+		route.Post("/transferencias", bancos.Transferencia).Name("api.transferencias.store")
+		route.Post("/banco-movimientos/{movimiento}/anulacion", bancos.Anulacion).Name("api.banco-anulaciones.store")
+		route.Get("/flujo", flujo.Index).Name("api.flujo")
 
 		route.Get("/sucursales/{sucursal}/empleados", empleados.Index).Name("api.empleados.index")
 		route.Post("/sucursales/{sucursal}/empleados", empleados.Store).Name("api.empleados.store")

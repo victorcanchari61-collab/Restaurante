@@ -1,0 +1,56 @@
+// Package cuentaanulaciones anula un movimiento de cuenta hecho aquí (a mano, transferencia o
+// depósito). Los que vienen de una compra o un gasto se anulan desde ellos.
+package cuentaanulaciones
+
+import (
+	"context"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/handlers/bancos"
+	"app/models"
+)
+
+// Anular lo comparten la web y la API.
+func Anular(r *web.Request) (models.CuentaMovimiento, *web.Response) {
+	if err := auth.Authorize(r, models.Can("cuenta.movimiento")); err != nil {
+		return models.CuentaMovimiento{}, web.Fail(err)
+	}
+
+	mov, err := model.FromRoute[models.CuentaMovimiento](r, "movimiento")
+	if err != nil {
+		return mov, web.Fail(err)
+	}
+	switch {
+	case mov.Estado == models.MovimientoAnulado:
+		return mov, web.Invalid("movimiento", "Este movimiento ya está anulado.")
+	case mov.Origen == models.OrigenCompra:
+		return mov, web.Invalid("movimiento", "Este movimiento es el pago de una compra: anula la compra.")
+	case mov.Origen == models.OrigenGasto:
+		return mov, web.Invalid("movimiento", "Este movimiento es un gasto: anúlalo desde Gastos o Pagos al personal.")
+	}
+
+	err = db.Transaction(r, func(ctx context.Context) error {
+		return bancos.Anular(ctx, mov.ID, models.CurrentUser(r).ID)
+	})
+	if err != nil {
+		return mov, web.Fail(err)
+	}
+	mov.Estado = models.MovimientoAnulado
+
+	return mov, nil
+}
+
+func Store(r *web.Request) *web.Response {
+	if _, fail := Anular(r); fail != nil {
+		return fail
+	}
+
+	inertia.Flash(r, "toast", "Movimiento anulado")
+
+	return web.Back()
+}

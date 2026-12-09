@@ -21,6 +21,7 @@ import (
 
 	"app/handlers/activos"
 	"app/handlers/areas"
+	"app/handlers/bancos"
 	"app/handlers/cajas"
 	"app/handlers/empleados"
 	"app/handlers/gastos"
@@ -39,6 +40,7 @@ type PagoForm struct {
 	Hasta      *date.Date      `json:"hasta"`
 	Metodo     string          `json:"metodo"`
 	DesdeCaja  bool            `json:"desde_caja"`
+	CuentaID   *int64          `json:"cuenta_id"`
 	Nota       *string         `json:"nota"`
 }
 
@@ -55,6 +57,7 @@ func (f *PagoForm) Rules() validation.Rules {
 		rule.Field(&f.Desde, rule.When(sueldo, reglas.Requerido)).Label("desde").Invalid("Escribe una fecha válida."),
 		rule.Field(&f.Hasta, rule.When(sueldo, reglas.Requerido)).Label("hasta").Invalid("Escribe una fecha válida."),
 		rule.Field(&f.Metodo, reglas.Requerido, reglas.Opcion(models.MetodosPago...)).Label("método de pago"),
+		rule.Field(&f.CuentaID).Label("cuenta").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Nota, reglas.MaxTexto(255)).Label("nota"),
 	)
 }
@@ -93,8 +96,8 @@ func Pagar(r *web.Request) (models.EmpleadoPago, *web.Response) {
 	if form.Tipo == models.PagoSueldo && form.Hasta.Before(*form.Desde) {
 		return pago, web.Invalid("hasta", "El fin del periodo no puede ser antes del inicio.")
 	}
-	if form.DesdeCaja && form.Metodo != models.PagoEfectivo {
-		return pago, web.Invalid("desde_caja", "Solo el efectivo sale de la caja.")
+	if fail := bancos.RevisarFuente(form.Metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+		return pago, fail
 	}
 
 	empleado, fail, err := empleados.DeLaSucursal(r, form.EmpleadoID, sucursal.ID)
@@ -145,7 +148,7 @@ func Pagar(r *web.Request) (models.EmpleadoPago, *web.Response) {
 				SucursalID: sucursal.ID, UserID: &userID, Categoria: "sueldos", Concepto: concepto,
 				Monto: pago.Total, Fecha: pago.Fecha, Metodo: pago.Metodo, TipoDoc: "ninguno", Estado: models.GastoRegistrado,
 			}
-			if err := gastos.Registrar(ctx, &gasto, form.DesdeCaja, userID); err != nil {
+			if err := gastos.Registrar(ctx, &gasto, form.DesdeCaja, form.CuentaID, userID); err != nil {
 				return err
 			}
 			pago.GastoID = &gasto.ID
@@ -168,8 +171,8 @@ func Pagar(r *web.Request) (models.EmpleadoPago, *web.Response) {
 	switch {
 	case err == errExcede:
 		return pago, web.Invalid("monto", fmt.Sprintf("Los adelantos pendientes (S/ %s) superan lo que se paga.", pago.Adelantos.Round(2)))
-	case err == cajas.ErrSinCaja:
-		return pago, web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
+	case bancos.ErrorDeFuente(err) != nil:
+		return pago, bancos.ErrorDeFuente(err)
 	case err != nil:
 		return pago, web.Fail(err)
 	}
@@ -245,6 +248,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	cuentas, err := bancos.Activas(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	sucursalactiva.Recordar(r, sucursal.ID)
 
 	return inertia.Render("Planilla/Index", inertia.Props{
@@ -253,6 +261,7 @@ func Show(r *web.Request) *web.Response {
 		"pagos":        pagos,
 		"empleados":    personal,
 		"caja_abierta": caja != nil,
+		"cuentas":      cuentas,
 		"metodos":      models.MetodosPago,
 		"hoy":          date.Of(models.Ahora()),
 	})

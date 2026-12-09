@@ -21,6 +21,7 @@ import (
 
 	"app/handlers/activos"
 	"app/handlers/areas"
+	"app/handlers/bancos"
 	"app/handlers/cajas"
 	"app/handlers/sucursalactiva"
 	"app/inventario"
@@ -37,6 +38,7 @@ type CompraForm struct {
 	VenceEn     *date.Date `json:"vence_en"`
 	Metodo      *string    `json:"metodo"`
 	DesdeCaja   bool       `json:"desde_caja"`
+	CuentaID    *int64     `json:"cuenta_id"`
 	Nota        *string    `json:"nota"`
 	Items       []ItemForm `json:"items"`
 }
@@ -103,6 +105,7 @@ type Linea struct {
 type Pago struct {
 	Metodo    string
 	DesdeCaja bool
+	CuentaID  *int64
 }
 
 // Registrar guarda la compra y sus ítems: los insumos entran al stock como lotes (y su costo pasa
@@ -181,7 +184,7 @@ func Registrar(ctx context.Context, compra *models.Compra, lineas []Linea, conta
 	if contado == nil || total.Sign() <= 0 {
 		return nil
 	}
-	_, err = Pagar(ctx, compra, contado.Metodo, total, contado.DesdeCaja, userID, nil)
+	_, err = Pagar(ctx, compra, *contado, total, userID, nil)
 
 	return err
 }
@@ -211,19 +214,23 @@ func altaDeBien(ctx context.Context, compra models.Compra, item models.CompraIte
 	return activo, err
 }
 
-// ErrSinCaja se devuelve al pagar desde la caja cuando la sucursal no tiene una abierta.
-var ErrSinCaja = cajas.ErrSinCaja
-
 // Pagar abona a la compra. Si el efectivo sale de la caja, se registra el egreso en la caja abierta
 // de la sucursal. Debe correr en una transacción.
-func Pagar(ctx context.Context, compra *models.Compra, metodo string, monto numeric.Decimal, desdeCaja bool,
+func Pagar(ctx context.Context, compra *models.Compra, fuente Pago, monto numeric.Decimal,
 	userID int64, nota *string) (models.CompraPago, error) {
-	pago := models.CompraPago{CompraID: compra.ID, UserID: &userID, Metodo: metodo, Monto: monto.Round(2), Nota: nota}
-	if desdeCaja {
-		concepto, err := conceptoDePago(ctx, *compra)
+	pago := models.CompraPago{CompraID: compra.ID, UserID: &userID, Metodo: fuente.Metodo, Monto: monto.Round(2), Nota: nota}
+	concepto, err := conceptoDePago(ctx, *compra)
+	if err != nil {
+		return pago, err
+	}
+	if fuente.CuentaID != nil {
+		mov, err := bancos.Salida(ctx, *fuente.CuentaID, models.OrigenCompra, pago.Monto, concepto, userID)
 		if err != nil {
 			return pago, err
 		}
+		pago.CuentaMovimientoID = &mov
+	}
+	if fuente.DesdeCaja {
 		egreso, err := cajas.Egreso(ctx, compra.SucursalID, userID, pago.Monto, concepto)
 		if err != nil {
 			return pago, err
@@ -336,8 +343,13 @@ func Crear(r *web.Request) (models.Compra, *web.Response) {
 	if hoy.Before(fecha) {
 		return compra, web.Invalid("fecha", "La fecha no puede ser futura.")
 	}
-	if form.DesdeCaja && (form.Condicion != models.CompraContado || form.Metodo == nil || *form.Metodo != models.PagoEfectivo) {
-		return compra, web.Invalid("desde_caja", "Solo el pago al contado en efectivo sale de la caja.")
+	if (form.DesdeCaja || form.CuentaID != nil) && (form.Condicion != models.CompraContado || form.Metodo == nil) {
+		return compra, web.Invalid("desde_caja", "Solo el pago al contado sale de la caja o de una cuenta.")
+	}
+	if form.Metodo != nil {
+		if fail := bancos.RevisarFuente(*form.Metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+			return compra, fail
+		}
 	}
 
 	numero := activos.Limpio(form.Numero)
@@ -371,15 +383,15 @@ func Crear(r *web.Request) (models.Compra, *web.Response) {
 	}
 	var contado *Pago
 	if form.Condicion == models.CompraContado {
-		contado = &Pago{Metodo: *form.Metodo, DesdeCaja: form.DesdeCaja}
+		contado = &Pago{Metodo: *form.Metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID}
 	}
 
 	userID := models.CurrentUser(r).ID
 	err = db.Transaction(r, func(ctx context.Context) error {
 		return Registrar(ctx, &compra, lineas, contado, userID, "")
 	})
-	if err == ErrSinCaja {
-		return compra, web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
+	if fail := bancos.ErrorDeFuente(err); fail != nil {
+		return compra, fail
 	}
 	if err != nil {
 		return compra, web.Fail(err)
@@ -465,6 +477,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	cuentas, err := bancos.Activas(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	sucursalactiva.Recordar(r, sucursal.ID)
 
 	return inertia.Render("Compras/Index", inertia.Props{
@@ -474,6 +491,7 @@ func Show(r *web.Request) *web.Response {
 		"proveedores":  proveedores,
 		"insumos":      insumos,
 		"caja_abierta": caja != nil,
+		"cuentas":      cuentas,
 		"unidades":     models.Unidades,
 		"metodos":      models.MetodosPago,
 		"hoy":          date.Of(models.Ahora()),

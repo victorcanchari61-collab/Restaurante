@@ -11,6 +11,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import FuentePago, { fuente, type CuentaPago } from '@/components/FuentePago';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
@@ -83,6 +84,7 @@ interface Props {
     proveedores: Proveedor[];
     insumos: Insumo[];
     caja_abierta: boolean;
+    cuentas: CuentaPago[];
     unidades: string[];
     metodos: string[];
     hoy: string;
@@ -281,6 +283,7 @@ export default function ComprasIndex(props: Props) {
                     compra={actual}
                     situacion={SITUACION[situacion(actual)]}
                     cajaAbierta={props.caja_abierta}
+                    cuentas={props.cuentas}
                     metodos={props.metodos}
                     onClose={() => setViendo(null)}
                 />
@@ -314,6 +317,7 @@ function NuevaCompra({
     proveedores,
     insumos,
     caja_abierta,
+    cuentas,
     unidades,
     metodos,
     hoy,
@@ -328,6 +332,7 @@ function NuevaCompra({
         vence_en: '',
         metodo: 'efectivo',
         desde_caja: false,
+        cuenta_id: '' as number | '',
         nota: '',
         items: [{ ...lineaVacia }] as Linea[],
     });
@@ -335,7 +340,6 @@ function NuevaCompra({
     const d = form.data;
     const proveedor = proveedores.find((p) => p.id === d.proveedor_id);
     const total = d.items.reduce((t, l) => t + Number(l.cantidad || 0) * Number(l.costo || 0), 0);
-    const puedeCaja = caja_abierta && d.condicion === 'contado' && d.metodo === 'efectivo';
 
     const cambiar = (n: number, cambio: Partial<Linea>) =>
         form.setData(
@@ -359,7 +363,7 @@ function NuevaCompra({
             condicion: x.condicion,
             vence_en: x.condicion === 'credito' && x.vence_en ? x.vence_en : null,
             metodo: x.condicion === 'contado' ? x.metodo : null,
-            desde_caja: puedeCaja && x.desde_caja,
+            ...fuente(x.condicion === 'contado' ? x.metodo : null, caja_abierta, x.desde_caja, x.cuenta_id),
             nota: x.nota || null,
             items: x.items.map((l) => ({
                 insumo_id: l.insumo_id > 0 ? l.insumo_id : null,
@@ -465,22 +469,16 @@ function NuevaCompra({
                                 error={errores.metodo}
                                 options={metodos.map((m) => ({ value: m, label: METODOS[m] ?? m }))}
                             />
-                            <label
-                                className={cn(
-                                    'mt-6 flex items-center gap-2 text-sm text-gray-700',
-                                    !puedeCaja && 'opacity-50',
-                                )}
-                                title={caja_abierta ? '' : 'No hay caja abierta en esta sucursal'}
-                            >
-                                <input
-                                    type="checkbox"
-                                    disabled={!puedeCaja}
-                                    checked={puedeCaja && d.desde_caja}
-                                    onChange={(e) => form.setData('desde_caja', e.target.checked)}
-                                    className="h-4 w-4 rounded border-gray-300 accent-primary-600"
-                                />
-                                Sale de la caja
-                            </label>
+                            <FuentePago
+                                className={d.metodo === 'efectivo' ? 'mt-6' : ''}
+                                metodo={d.metodo}
+                                cajaAbierta={caja_abierta}
+                                cuentas={cuentas}
+                                desdeCaja={d.desde_caja}
+                                cuentaId={d.cuenta_id}
+                                onCaja={(v) => form.setData('desde_caja', v)}
+                                onCuenta={(v) => form.setData('cuenta_id', v)}
+                            />
                         </>
                     ) : (
                         <div className="col-span-2">
@@ -503,7 +501,9 @@ function NuevaCompra({
                         </div>
                     )}
                 </div>
-                {errores.desde_caja && <Alert variant="error">{errores.desde_caja}</Alert>}
+                {(errores.desde_caja ?? errores.cuenta_id) && (
+                    <Alert variant="error">{errores.desde_caja ?? errores.cuenta_id}</Alert>
+                )}
                 {errores.items && <Alert variant="error">{errores.items}</Alert>}
 
                 <div className="space-y-2">
@@ -653,25 +653,36 @@ function Detalle({
     compra: c,
     situacion,
     cajaAbierta,
+    cuentas,
     metodos,
     onClose,
 }: {
     compra: Compra;
     situacion: { label: string; variant: 'green' | 'amber' | 'red' | 'gray' };
     cajaAbierta: boolean;
+    cuentas: CuentaPago[];
     metodos: string[];
     onClose: () => void;
 }) {
     const puede = usePermisos();
     const falta = debe(c);
-    const pago = useForm({ metodo: 'efectivo', monto: falta > 0 ? falta.toFixed(2) : '', desde_caja: false, nota: '' });
+    const pago = useForm({
+        metodo: 'efectivo',
+        monto: falta > 0 ? falta.toFixed(2) : '',
+        desde_caja: false,
+        cuenta_id: '' as number | '',
+        nota: '',
+    });
     const anulacion = useForm({ motivo: '' });
     const [anulando, setAnulando] = useState(false);
-    const puedeCaja = cajaAbierta && pago.data.metodo === 'efectivo';
 
     function pagar(e: FormEvent) {
         e.preventDefault();
-        pago.transform((x) => ({ ...x, desde_caja: puedeCaja && x.desde_caja, nota: x.nota || null }));
+        pago.transform((x) => ({
+            ...x,
+            ...fuente(x.metodo, cajaAbierta, x.desde_caja, x.cuenta_id),
+            nota: x.nota || null,
+        }));
         pago.post(`/compras/${c.id}/pagos`, { preserveScroll: true, onSuccess: () => pago.reset('nota') });
     }
 
@@ -810,26 +821,23 @@ function Detalle({
                             onChange={(e: ChangeEvent<HTMLInputElement>) => pago.setData('monto', e.target.value)}
                             error={pago.errors.monto}
                         />
-                        <label
-                            className={cn(
-                                'mb-2 flex items-center gap-2 text-sm text-gray-700',
-                                !puedeCaja && 'opacity-50',
-                            )}
-                        >
-                            <input
-                                type="checkbox"
-                                disabled={!puedeCaja}
-                                checked={puedeCaja && pago.data.desde_caja}
-                                onChange={(e) => pago.setData('desde_caja', e.target.checked)}
-                                className="h-4 w-4 rounded border-gray-300 accent-primary-600"
-                            />
-                            Sale de la caja
-                        </label>
+                        <FuentePago
+                            className={pago.data.metodo === 'efectivo' ? 'mb-2' : ''}
+                            metodo={pago.data.metodo}
+                            cajaAbierta={cajaAbierta}
+                            cuentas={cuentas}
+                            desdeCaja={pago.data.desde_caja}
+                            cuentaId={pago.data.cuenta_id}
+                            onCaja={(v) => pago.setData('desde_caja', v)}
+                            onCuenta={(v) => pago.setData('cuenta_id', v)}
+                        />
                         <Button type="submit" loading={pago.processing}>
                             Registrar pago
                         </Button>
-                        {pago.errors.desde_caja && (
-                            <p className="col-span-4 text-sm text-red-600">{pago.errors.desde_caja}</p>
+                        {(pago.errors.desde_caja ?? pago.errors.cuenta_id) && (
+                            <p className="col-span-4 text-sm text-red-600">
+                                {pago.errors.desde_caja ?? pago.errors.cuenta_id}
+                            </p>
                         )}
                     </form>
                 )}

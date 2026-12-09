@@ -109,15 +109,16 @@ func (CompraItem) TableName() string {
 }
 
 type CompraPago struct {
-	ID               int64           `json:"id"`
-	CompraID         int64           `json:"compra_id"`
-	UserID           *int64          `json:"user_id"`
-	Metodo           string          `json:"metodo"`
-	Monto            numeric.Decimal `json:"monto"`
-	CajaMovimientoID *int64          `json:"caja_movimiento_id"`
-	Nota             *string         `json:"nota"`
-	CreatedAt        time.Time       `json:"created_at"`
-	UpdatedAt        time.Time       `json:"updated_at"`
+	ID                 int64           `json:"id"`
+	CompraID           int64           `json:"compra_id"`
+	UserID             *int64          `json:"user_id"`
+	Metodo             string          `json:"metodo"`
+	Monto              numeric.Decimal `json:"monto"`
+	CajaMovimientoID   *int64          `json:"caja_movimiento_id"`
+	CuentaMovimientoID *int64          `json:"cuenta_movimiento_id"`
+	Nota               *string         `json:"nota"`
+	CreatedAt          time.Time       `json:"created_at"`
+	UpdatedAt          time.Time       `json:"updated_at"`
 
 	User *User `json:"user,omitzero" model:"belongs_to"`
 }

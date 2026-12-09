@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/activos"
+	"app/handlers/bancos"
 	"app/handlers/compras"
 	"app/models"
 	"app/reglas"
@@ -22,6 +23,7 @@ type PagoForm struct {
 	Metodo    string          `json:"metodo"`
 	Monto     numeric.Decimal `json:"monto"`
 	DesdeCaja bool            `json:"desde_caja"`
+	CuentaID  *int64          `json:"cuenta_id"`
 	Nota      *string         `json:"nota"`
 }
 
@@ -30,6 +32,7 @@ func (f *PagoForm) Rules() validation.Rules {
 		rule.Field(&f.Metodo, reglas.Requerido, reglas.Opcion(models.MetodosPago...)).Label("método de pago"),
 		rule.Field(&f.Monto, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
 			Label("monto").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.CuentaID).Label("cuenta").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Nota, reglas.MaxTexto(150)).Label("nota"),
 	)
 }
@@ -60,17 +63,18 @@ func Abonar(r *web.Request) (models.CompraPago, *web.Response) {
 	if form.Monto.Round(2).Cmp(debe) > 0 {
 		return pago, web.Invalid("monto", "Es más de lo que se debe (S/ "+debe.Round(2).String()+").")
 	}
-	if form.DesdeCaja && form.Metodo != models.PagoEfectivo {
-		return pago, web.Invalid("desde_caja", "Solo el efectivo sale de la caja.")
+	if fail := bancos.RevisarFuente(form.Metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+		return pago, fail
 	}
 
 	userID := models.CurrentUser(r).ID
 	err = db.Transaction(r, func(ctx context.Context) error {
-		pago, err = compras.Pagar(ctx, &compra, form.Metodo, form.Monto, form.DesdeCaja, userID, activos.Limpio(form.Nota))
+		fuente := compras.Pago{Metodo: form.Metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID}
+		pago, err = compras.Pagar(ctx, &compra, fuente, form.Monto, userID, activos.Limpio(form.Nota))
 		return err
 	})
-	if err == compras.ErrSinCaja {
-		return pago, web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
+	if fail := bancos.ErrorDeFuente(err); fail != nil {
+		return pago, fail
 	}
 	if err != nil {
 		return pago, web.Fail(err)
