@@ -25,7 +25,10 @@ import (
 	"app/handlers/api/estaciones"
 	"app/handlers/api/facturacion"
 	"app/handlers/api/horarios"
+	"app/handlers/api/insumos"
+	"app/handlers/api/inventariomovimientos"
 	"app/handlers/api/itemestados"
+	"app/handlers/api/llevar"
 	"app/handlers/api/me"
 	"app/handlers/api/mesaestados"
 	"app/handlers/api/mesajuntas"
@@ -35,13 +38,16 @@ import (
 	"app/handlers/api/permisosusuario"
 	"app/handlers/api/pintokens"
 	"app/handlers/api/productos"
+	"app/handlers/api/recetas"
 	"app/handlers/api/roles"
 	"app/handlers/api/series"
 	"app/handlers/api/solicitudespermiso"
 	"app/handlers/api/solicitudrespuestas"
+	"app/handlers/api/stock"
 	"app/handlers/api/sucursales"
 	"app/handlers/api/tokens"
 	"app/handlers/api/usuarios"
+	"app/handlers/api/ventas"
 	"app/handlers/apitokens"
 	"app/handlers/comprobantearchivos"
 )
@@ -97,6 +103,15 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/estaciones", estaciones.Store).Name("api.estaciones.store")
 		route.Put("/estaciones/{estacion}", estaciones.Update).Name("api.estaciones.update")
 		route.Delete("/estaciones/{estacion}", estaciones.Destroy).Name("api.estaciones.destroy")
+		route.Put("/productos/{producto}/receta", recetas.Update).Name("api.recetas.update")
+
+		route.Get("/insumos", insumos.Index).Name("api.insumos.index")
+		route.Post("/insumos", insumos.Store).Name("api.insumos.store")
+		route.Put("/insumos/{insumo}", insumos.Update).Name("api.insumos.update")
+		route.Delete("/insumos/{insumo}", insumos.Destroy).Name("api.insumos.destroy")
+		route.Get("/sucursales/{sucursal}/stock", stock.Index).Name("api.stock.index")
+		route.Get("/sucursales/{sucursal}/inventario-movimientos", inventariomovimientos.Index).Name("api.inventario-movimientos.index")
+		route.Post("/sucursales/{sucursal}/inventario-movimientos", inventariomovimientos.Store).Name("api.inventario-movimientos.store")
 
 		route.Get("/categorias", categorias.Index).Name("api.categorias.index")
 		route.Post("/categorias", categorias.Store).Name("api.categorias.store")
@@ -118,6 +133,9 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("api.comensales.update")
 		route.Post("/pedidos/{pedido}/cobro", cobros.Store).Name("api.cobros.store")
 		route.Get("/sucursales/{sucursal}/cocina", cocina.Index).Name("api.cocina.index")
+		route.Get("/sucursales/{sucursal}/llevar", llevar.Index).Name("api.llevar.index")
+		route.Post("/sucursales/{sucursal}/llevar", llevar.Store).Name("api.llevar.store")
+		route.Get("/sucursales/{sucursal}/ventas", ventas.Index).Name("api.ventas.index")
 		route.Put("/pedido-items/estado", itemestados.Update).Name("api.itemestados.update")
 
 		route.Get("/sucursales/{sucursal}/caja", cajas.Show).Name("api.cajas.show")

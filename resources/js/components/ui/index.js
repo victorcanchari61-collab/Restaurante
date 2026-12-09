@@ -12,6 +12,7 @@ export { default as LineCards } from './LineCards';
 export { default as DetalleSheet } from './DetalleSheet';
 export { default as Tabs } from './Tabs';
 export { default as Seccion } from './Seccion';
-export { default as ConResumen } from './ConResumen';
+export { default as ConResumen, TarjetaResumen } from './ConResumen';
+export { default as Reparto } from './Reparto';
 export { Table, THead, TBody, TR, TH, TD, TableEmpty } from './Table';
 export { cn } from './cn';

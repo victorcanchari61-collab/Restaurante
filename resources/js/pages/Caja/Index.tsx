@@ -25,6 +25,7 @@ import { Alert, Button, Input, Modal, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { nombreComensal } from '@/lib/comensales';
+import { nombrePedido } from '@/lib/pedidos';
 import { usePermisos } from '@/lib/permisos';
 
 type Metodo = 'efectivo' | 'tarjeta' | 'yape' | 'plin' | 'transferencia';
@@ -149,7 +150,7 @@ const hora = (s: string | null) =>
     s ? new Date(s).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : '';
 
 const platosDe = (p: Pedido) => (p.items ?? []).filter((i) => i.estado !== 'anulado');
-const mesaDe = (p: Pedido) => (p.mesa ? `Mesa ${p.mesa.numero}` : `Pedido #${p.id}`);
+const mesaDe = (p: Pedido) => nombrePedido(p);
 
 /** Reparte un total en partes proporcionales a los pesos; los céntimos que sobran van a las primeras. */
 function repartir(pesos: number[], total: number) {

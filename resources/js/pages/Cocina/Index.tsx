@@ -5,6 +5,7 @@ import PageHeader from '@/components/PageHeader';
 import { Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
+import { nombrePedido } from '@/lib/pedidos';
 import { usePermisos } from '@/lib/permisos';
 
 type Estado = 'enviado' | 'preparando' | 'listo';
@@ -21,7 +22,13 @@ interface Item {
     estado: Estado;
     listo_en: string | null;
     created_at: string;
-    pedido?: { id: number; mesa?: { numero: string } | null; user?: { name: string } | null };
+    pedido?: {
+        id: number;
+        tipo: string;
+        cliente_nombre: string | null;
+        mesa?: { numero: string } | null;
+        user?: { name: string } | null;
+    };
 }
 
 interface Props {
@@ -61,7 +68,7 @@ function comandasDe(items: Item[]): Comanda[] {
         const clave = `${item.pedido_id}-${item.ronda}`;
         const comanda = grupos.get(clave) ?? {
             clave,
-            mesa: item.pedido?.mesa ? `Mesa ${item.pedido.mesa.numero}` : `Pedido #${item.pedido_id}`,
+            mesa: item.pedido ? nombrePedido(item.pedido) : `Pedido #${item.pedido_id}`,
             mozo: item.pedido?.user?.name ?? '',
             ronda: item.ronda,
             desde: item.created_at,

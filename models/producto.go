@@ -19,6 +19,7 @@ type Producto struct {
 
 	Categoria *Categoria `json:"categoria,omitzero" model:"belongs_to"`
 	Estacion  *Estacion  `json:"estacion,omitzero" model:"belongs_to"`
+	Recetas   []Receta   `json:"recetas,omitzero" model:"has_many"`
 }
 
 func (Producto) TableName() string {

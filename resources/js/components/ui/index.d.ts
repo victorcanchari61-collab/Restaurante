@@ -55,6 +55,8 @@ export const DetalleSheet: ComponentType<Record<string, unknown>>;
 export const Tabs: ComponentType<Record<string, unknown>>;
 export const Seccion: ComponentType<Children & Record<string, unknown>>;
 export const ConResumen: ComponentType<Record<string, unknown>>;
+export const TarjetaResumen: ComponentType<Record<string, unknown>>;
+export const Reparto: ComponentType<Record<string, unknown>>;
 export const Table: ComponentType<Children>;
 export const THead: ComponentType<Children>;
 export const TBody: ComponentType<Children>;

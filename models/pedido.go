@@ -12,7 +12,9 @@ const (
 	PedidoPagado    = "pagado"
 	PedidoAnulado   = "anulado"
 
-	PedidoEnMesa = "mesa"
+	PedidoEnMesa     = "mesa"
+	PedidoParaLlevar = "llevar"
+	PedidoDelivery   = "delivery"
 )
 
 // Pedido es la cuenta de una mesa: se abre al sentar a los clientes y recibe una o más rondas de platos.
@@ -31,13 +33,18 @@ type Pedido struct {
 	Descuento  numeric.Decimal `json:"descuento"`
 	Propina    numeric.Decimal `json:"propina"`
 	CobradoEn  *time.Time      `json:"cobrado_en"`
-	CreatedAt  time.Time       `json:"created_at"`
-	UpdatedAt  time.Time       `json:"updated_at"`
+	// Solo para llevar y delivery.
+	ClienteNombre *string   `json:"cliente_nombre"`
+	Telefono      *string   `json:"telefono"`
+	Direccion     *string   `json:"direccion"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 
-	Mesa  *Mesa        `json:"mesa,omitzero" model:"belongs_to"`
-	User  *User        `json:"user,omitzero" model:"belongs_to"`
-	Items []PedidoItem `json:"items,omitzero" model:"has_many"`
-	Pagos []Pago       `json:"pagos,omitzero" model:"has_many"`
+	Mesa       *Mesa        `json:"mesa,omitzero" model:"belongs_to"`
+	User       *User        `json:"user,omitzero" model:"belongs_to"`
+	Items      []PedidoItem `json:"items,omitzero" model:"has_many"`
+	ItemsCount *int         `json:"items_count,omitzero" model:"count"`
+	Pagos      []Pago       `json:"pagos,omitzero" model:"has_many"`
 
 	Comprobantes []Comprobante `json:"comprobantes,omitzero" model:"has_many"`
 }

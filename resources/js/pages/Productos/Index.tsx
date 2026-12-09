@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { ArrowDownWideNarrow, Banknote, Edit, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
+import { ArrowDownWideNarrow, Banknote, ClipboardList, Edit, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import RecetaModal, { costoReceta, type InsumoReceta, type LineaReceta } from '@/components/inventario/RecetaModal';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select, Tabs } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
@@ -16,6 +17,7 @@ interface Producto {
     descripcion: string | null;
     precio: string;
     activo: boolean;
+    recetas?: LineaReceta[] | null;
 }
 
 interface Categoria {
@@ -36,12 +38,13 @@ interface Props {
     productos: Producto[];
     categorias: Categoria[];
     estaciones: Estacion[];
+    insumos: InsumoReceta[];
 }
 
 const opciones = { preserveScroll: true, preserveState: true };
 const categoriaVacia = { nombre: '', orden: 0, activo: true };
 
-export default function Index({ productos, categorias, estaciones }: Props) {
+export default function Index({ productos, categorias, estaciones, insumos }: Props) {
     const puede = usePermisos();
     const [tab, setTab] = useState<'productos' | 'categorias'>('productos');
 
@@ -57,6 +60,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
         null,
     );
     const [errorEliminar, setErrorEliminar] = useState<string | null>(null);
+    const [receta, setReceta] = useState<Producto | null>(null);
 
     const productoForm = useForm({
         categoria_id: '',
@@ -176,14 +180,36 @@ export default function Index({ productos, categorias, estaciones }: Props) {
             render: (p: Fila) => `S/ ${p.precio}`,
             getSortValue: (p: Fila) => Number(p.precio),
         },
+        {
+            key: 'receta',
+            label: 'Costo receta',
+            align: 'right',
+            getSortValue: (p: Fila) => costoReceta(p.recetas ?? [], insumos),
+            render: (p: Fila) =>
+                p.recetas?.length ? (
+                    <span className="whitespace-nowrap">S/ {costoReceta(p.recetas, insumos).toFixed(2)}</span>
+                ) : (
+                    <span className="text-warm-400">Sin receta</span>
+                ),
+        },
         { key: 'activo', label: 'Estado', render: (p: Fila) => estado(p.activo) },
         {
             type: 'actions',
-            width: '104px',
+            width: '150px',
             key: 'actions',
             label: 'Acciones',
             actions: (p: Fila) => (
                 <>
+                    {puede('producto.edit') && (
+                        <button
+                            aria-label="Receta"
+                            title="Receta (insumos que lleva)"
+                            onClick={() => setReceta(p)}
+                            className={claseAccion('codigo')}
+                        >
+                            <ClipboardList className="h-4 w-4" />
+                        </button>
+                    )}
                     {puede('producto.edit') && (
                         <button aria-label="Editar" onClick={() => abrirProducto(p)} className={claseAccion('editar')}>
                             <Edit className="h-4 w-4" />
@@ -477,6 +503,7 @@ export default function Index({ productos, categorias, estaciones }: Props) {
                     </>
                 }
             />
+            <RecetaModal producto={receta} insumos={insumos} onClose={() => setReceta(null)} />
         </AppLayout>
     );
 }

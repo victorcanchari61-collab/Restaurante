@@ -50,6 +50,11 @@ func Store(r *web.Request) *web.Response {
 		return fail
 	}
 
+	if pedido.MesaID == nil {
+		inertia.Flash(r, "toast", "Cuenta pedida: el pedido pasa a caja")
+
+		return web.RedirectRoute("llevar.show", "sucursal", pedido.SucursalID)
+	}
 	inertia.Flash(r, "toast", "Cuenta pedida: la mesa pasa a caja")
 
 	return web.RedirectRoute("pedidos.index", "sucursal", pedido.SucursalID)

@@ -4,8 +4,10 @@ import {
     Baby,
     BellRing,
     Check,
+    MapPin,
     Minus,
     NotebookPen,
+    Phone,
     Plus,
     Search,
     Send,
@@ -22,6 +24,7 @@ import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { COMPARTIDO, nombreComensal } from '@/lib/comensales';
 import { usePermisos } from '@/lib/permisos';
+import { nombrePedido, type TipoPedido } from '@/lib/pedidos';
 
 interface Producto {
     id: number;
@@ -56,6 +59,10 @@ interface Pedido {
     ninos: number;
     total: string;
     rondas: number;
+    tipo: TipoPedido;
+    cliente_nombre: string | null;
+    telefono: string | null;
+    direccion: string | null;
     mesa?: { numero: string; capacidad: number } | null;
     user?: { name: string };
     items: Item[] | null;
@@ -172,7 +179,9 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
         );
     const rondas = [...new Set(items.map((i) => i.ronda))];
     const totalRonda = ronda.reduce((t, l) => t + l.precio * l.cantidad, 0);
-    const salon = `/sucursales/${pedido.sucursal_id}/pedidos`;
+    const enMesa = pedido.tipo === 'mesa';
+    const titulo = nombrePedido(pedido);
+    const salon = `/sucursales/${pedido.sucursal_id}/${enMesa ? 'pedidos' : 'llevar'}`;
     const nombre = (n: number | null) => nombreComensal(n, pedido.personas, pedido.ninos);
     const capacidad = pedido.mesa?.capacidad ?? pedido.personas;
     const extras = Math.max(0, pedido.personas - capacidad);
@@ -269,43 +278,63 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
     const sentados = comensales ? comensales.adultos + comensales.ninos : 0;
 
     return (
-        <AppLayout title={`Mesa ${pedido.mesa?.numero ?? ''}`}>
-            <Head title={`Mesa ${pedido.mesa?.numero ?? ''}`} />
+        <AppLayout title={titulo}>
+            <Head title={titulo} />
 
             <div className="mb-3 flex flex-wrap items-center gap-3">
                 <Link
                     href={salon}
                     className="flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline"
                 >
-                    <ArrowLeft className="h-4 w-4" /> Salón
+                    <ArrowLeft className="h-4 w-4" /> {enMesa ? 'Salón' : 'Para llevar'}
                 </Link>
-                <h1 className="font-display text-xl font-extrabold text-warm-900">Mesa {pedido.mesa?.numero}</h1>
-                <button
-                    type="button"
-                    disabled={!abierto || !puede('pedido.create')}
-                    title="Cambiar comensales"
-                    onClick={() => setComensales({ adultos: pedido.personas - pedido.ninos, ninos: pedido.ninos })}
-                    className="flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm text-warm-700 shadow-sm transition hover:border-slate-300 disabled:cursor-default disabled:shadow-none"
-                >
-                    <Users className="h-4 w-4" />
-                    <span>
-                        <strong>{pedido.personas}</strong>/{capacidad}
-                    </span>
-                    {pedido.ninos > 0 && (
-                        <span className="flex items-center gap-0.5 text-amber-700">
-                            <Baby className="h-4 w-4" /> {pedido.ninos}
+                <h1 className="font-display text-xl font-extrabold text-warm-900">{titulo}</h1>
+                {enMesa && (
+                    <button
+                        type="button"
+                        disabled={!abierto || !puede('pedido.create')}
+                        title="Cambiar comensales"
+                        onClick={() => setComensales({ adultos: pedido.personas - pedido.ninos, ninos: pedido.ninos })}
+                        className="flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm text-warm-700 shadow-sm transition hover:border-slate-300 disabled:cursor-default disabled:shadow-none"
+                    >
+                        <Users className="h-4 w-4" />
+                        <span>
+                            <strong>{pedido.personas}</strong>/{capacidad}
                         </span>
-                    )}
-                    {extras > 0 && <span className="text-xs text-warm-500">+{extras} sillas</span>}
-                    {abierto && <Plus className="h-3.5 w-3.5 text-slate-400" />}
-                </button>
+                        {pedido.ninos > 0 && (
+                            <span className="flex items-center gap-0.5 text-amber-700">
+                                <Baby className="h-4 w-4" /> {pedido.ninos}
+                            </span>
+                        )}
+                        {extras > 0 && <span className="text-xs text-warm-500">+{extras} sillas</span>}
+                        {abierto && <Plus className="h-3.5 w-3.5 text-slate-400" />}
+                    </button>
+                )}
+                {!enMesa && (pedido.telefono || pedido.direccion) && (
+                    <span className="flex flex-wrap items-center gap-3 text-sm text-warm-700">
+                        {pedido.telefono && (
+                            <span className="flex items-center gap-1">
+                                <Phone className="h-4 w-4 text-slate-400" /> {pedido.telefono}
+                            </span>
+                        )}
+                        {pedido.direccion && (
+                            <span className="flex items-center gap-1">
+                                <MapPin className="h-4 w-4 text-slate-400" /> {pedido.direccion}
+                            </span>
+                        )}
+                    </span>
+                )}
                 <span className="text-sm text-warm-500">{pedido.user?.name}</span>
                 <CuentaEnCabecera className="ml-auto" />
             </div>
 
             {!abierto && (
                 <Alert variant="info" className="mb-3">
-                    La cuenta ya fue pedida: este pedido pasa a caja para cobrarse.
+                    {pedido.estado === 'pagado'
+                        ? 'Este pedido ya fue cobrado.'
+                        : pedido.estado === 'anulado'
+                          ? 'Este pedido fue cancelado.'
+                          : 'La cuenta ya fue pedida: este pedido pasa a caja para cobrarse.'}
                 </Alert>
             )}
             {error && (
@@ -355,36 +384,38 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                         </div>
 
                         {/* Para quién van los platos que se toquen */}
-                        <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 p-2">
-                            <span className="px-1 text-xs font-semibold text-slate-500">¿Para quién?</span>
-                            {elegibles.map((n) => {
-                                const nino = n !== null && n > pedido.personas - pedido.ninos;
-                                return (
-                                    <button
-                                        key={n ?? 'mesa'}
-                                        type="button"
-                                        onClick={() => setPara(n)}
-                                        className={cn(
-                                            'flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition',
-                                            para === n
-                                                ? nino
-                                                    ? 'bg-amber-500 text-white'
-                                                    : 'bg-primary-600 text-white'
-                                                : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300',
-                                        )}
-                                    >
-                                        {n === null ? (
-                                            <UtensilsCrossed className="h-3 w-3" />
-                                        ) : nino ? (
-                                            <Baby className="h-3 w-3" />
-                                        ) : (
-                                            <User className="h-3 w-3" />
-                                        )}
-                                        {nombre(n)}
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        {enMesa && (
+                            <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 p-2">
+                                <span className="px-1 text-xs font-semibold text-slate-500">¿Para quién?</span>
+                                {elegibles.map((n) => {
+                                    const nino = n !== null && n > pedido.personas - pedido.ninos;
+                                    return (
+                                        <button
+                                            key={n ?? 'mesa'}
+                                            type="button"
+                                            onClick={() => setPara(n)}
+                                            className={cn(
+                                                'flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition',
+                                                para === n
+                                                    ? nino
+                                                        ? 'bg-amber-500 text-white'
+                                                        : 'bg-primary-600 text-white'
+                                                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300',
+                                            )}
+                                        >
+                                            {n === null ? (
+                                                <UtensilsCrossed className="h-3 w-3" />
+                                            ) : nino ? (
+                                                <Baby className="h-3 w-3" />
+                                            ) : (
+                                                <User className="h-3 w-3" />
+                                            )}
+                                            {nombre(n)}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
 
                         {carta.length === 0 && (
                             <p className="text-sm text-warm-500">La carta no tiene productos a la venta.</p>
@@ -679,7 +710,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                     className="flex-1 text-red-600"
                                     onClick={() => setConfirmar('cancelar')}
                                 >
-                                    Liberar mesa
+                                    {enMesa ? 'Liberar mesa' : 'Cancelar pedido'}
                                 </Button>
                             )}
                         </div>
@@ -733,12 +764,14 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
             <Modal
                 open={confirmar !== null}
                 onClose={() => setConfirmar(null)}
-                title={confirmar === 'cuenta' ? 'Pedir la cuenta' : 'Liberar mesa'}
+                title={confirmar === 'cuenta' ? 'Pedir la cuenta' : enMesa ? 'Liberar mesa' : 'Cancelar pedido'}
                 size="sm"
                 mensaje={
                     confirmar === 'cuenta'
-                        ? `La mesa ${pedido.mesa?.numero} pasa a caja con un total de S/ ${pedido.total}. Ya no se podrán agregar platos.`
-                        : `La mesa ${pedido.mesa?.numero} vuelve a quedar libre.`
+                        ? `${titulo} pasa a caja con un total de S/ ${pedido.total}. Ya no se podrán agregar platos.`
+                        : enMesa
+                          ? `La mesa ${pedido.mesa?.numero} vuelve a quedar libre.`
+                          : `Se cancela ${titulo}.`
                 }
                 footer={
                     <>
@@ -746,7 +779,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                             Volver
                         </Button>
                         <Button variant={confirmar === 'cuenta' ? 'primary' : 'danger'} onClick={confirmarAccion}>
-                            {confirmar === 'cuenta' ? 'Pedir cuenta' : 'Liberar mesa'}
+                            {confirmar === 'cuenta' ? 'Pedir cuenta' : enMesa ? 'Liberar mesa' : 'Cancelar pedido'}
                         </Button>
                     </>
                 }

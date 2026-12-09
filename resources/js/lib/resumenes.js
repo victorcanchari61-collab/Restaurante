@@ -6,12 +6,16 @@
  *   filtro — (fila) => boolean: al tocarla, la tabla muestra solo esas filas
  *   todas  — es el total: tocarla quita el filtro
  */
+import { CATEGORIAS_INSUMO, estadoStock } from './inventario';
 import {
     Building2,
     ChefHat,
     CircleCheck,
     CircleX,
     Clock,
+    Boxes,
+    PackageX,
+    TriangleAlert,
     CookingPot,
     FileText,
     IdCard,
@@ -91,6 +95,34 @@ export const cifrasDe = {
             estaciones.flatMap((e) => Array.from({ length: e.productos_count ?? 0 }, () => e)),
             (e) => e.nombre,
         ),
+    }),
+
+    insumos: (insumos) => ({
+        tarjetas: [
+            ...catalogo('Insumos', Boxes, insumos),
+            grupo(
+                'Sin receta',
+                insumos,
+                (i) => !i.recetas_count && !['limpieza', 'descartable', 'otro'].includes(i.categoria),
+                CookingPot,
+                'ambar',
+            ),
+        ],
+        reparto: porGrupo('Insumos por categoría', insumos, (i) => CATEGORIAS_INSUMO[i.categoria]),
+    }),
+
+    stock: (filas) => ({
+        tarjetas: [
+            todas('Insumos', filas.length, Boxes),
+            grupo('Agotados', filas, (f) => estadoStock(f) === 'agotado', PackageX, 'rojo'),
+            grupo('Bajo el mínimo', filas, (f) => estadoStock(f) === 'bajo', TriangleAlert, 'ambar'),
+            grupo('Con stock', filas, (f) => estadoStock(f) === 'ok', CircleCheck, 'verde'),
+        ],
+        reparto: reparto('Estado del stock', [
+            ['Con stock', cuantos(filas, (f) => estadoStock(f) === 'ok'), BIEN],
+            ['Bajo el mínimo', cuantos(filas, (f) => estadoStock(f) === 'bajo'), '#eda100'],
+            ['Agotados', cuantos(filas, (f) => estadoStock(f) === 'agotado'), MAL],
+        ]),
     }),
 
     productos: (productos, nombreCategoria) => ({

@@ -18,12 +18,16 @@ type Pantalla struct {
 var Catalogo = []Pantalla{
 	{"pedido", "Salón (POS)", "Ventas", []string{"list", "create", "cuenta", "cobrar"}},
 	{"caja", "Caja", "Ventas", []string{"list", "abrir", "cerrar", "movimiento"}},
+	{"venta", "Historial de ventas", "Ventas", []string{"list"}},
 	{"comprobante", "Comprobantes", "Ventas", []string{"list", "enviar", "nota"}},
 	{"cocina", "Cocina (KDS)", "Ventas", []string{"list", "preparar"}},
 
 	{"producto", "Productos", "Carta", []string{"list", "create", "edit", "delete"}},
 	{"categoria", "Categorías", "Carta", []string{"create", "edit", "delete"}},
 	{"estacion", "Estaciones", "Carta", []string{"list", "create", "edit", "delete"}},
+
+	{"insumo", "Insumos", "Inventario", []string{"list", "create", "edit", "delete"}},
+	{"stock", "Stock y kardex", "Inventario", []string{"list", "movimiento"}},
 
 	{"sucursal", "Sucursales", "Configuración", []string{"list", "create", "edit", "delete"}},
 	{"mesa", "Mesas", "Configuración", []string{"list", "create", "edit", "delete", "estado"}},

@@ -70,10 +70,15 @@ func Index(r *web.Request) *web.Response {
 		productos  []models.Producto
 		categorias []models.Categoria
 		estaciones []models.Estacion
+		insumos    []models.Insumo
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
-			productos, err = model.Query[models.Producto]().OrderBy("nombre").Get(ctx)
+			productos, err = model.Query[models.Producto]().With("recetas.insumo").OrderBy("nombre").Get(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			insumos, err = model.Query[models.Insumo]().WhereEq("activo", true).OrderBy("nombre").Get(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -93,6 +98,7 @@ func Index(r *web.Request) *web.Response {
 		"productos":  productos,
 		"categorias": categorias,
 		"estaciones": estaciones,
+		"insumos":    insumos,
 	})
 }
 

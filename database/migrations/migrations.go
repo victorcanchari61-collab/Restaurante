@@ -37,4 +37,8 @@ var All = []db.Migration{
 	{Name: "2026_12_08_211506_create_permisos_usuario_table", Run: createPermisosUsuarioTable},
 	{Name: "2026_12_08_211511_create_solicitudes_permiso_table", Run: createSolicitudesPermisoTable},
 	{Name: "2026_12_08_221631_add_preparacion_to_pedido_items_table", Run: addPreparacionToPedidoItemsTable},
+	{Name: "2026_12_09_014506_add_cliente_to_pedidos_table", Run: addClienteToPedidosTable},
+	{Name: "2026_12_09_015902_create_insumos_table", Run: createInsumosTable},
+	{Name: "2026_12_09_015911_create_inventario_tables", Run: createInventarioTables},
+	{Name: "2026_12_09_020229_add_categoria_to_insumos_table", Run: addCategoriaToInsumosTable},
 }

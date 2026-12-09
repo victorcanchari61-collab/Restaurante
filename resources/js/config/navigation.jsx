@@ -1,21 +1,25 @@
 import {
     Armchair,
     BookOpen,
+    Boxes,
     Building2,
     ChefHat,
     ConciergeBell,
     CookingPot,
     FileMinus,
     FileText,
+    History,
     Flame,
     IdCard,
     KeyRound,
     LayoutDashboard,
+    Package,
     Receipt,
     ShoppingBag,
     SlidersHorizontal,
     Users,
     Wallet,
+    Warehouse,
 } from 'lucide-react';
 
 /**
@@ -38,6 +42,13 @@ export const navigation = [
                 coincide: /^\/pos$|^\/sucursales\/\d+\/pedidos$|^\/pedidos\//,
             },
             {
+                label: 'Para llevar / Delivery',
+                icon: ShoppingBag,
+                to: '/llevar',
+                permiso: 'pedido.list',
+                coincide: /^\/llevar$|^\/sucursales\/\d+\/llevar$/,
+            },
+            {
                 label: 'Caja',
                 icon: Wallet,
                 to: '/caja',
@@ -50,6 +61,13 @@ export const navigation = [
                 to: '/cocina',
                 permiso: 'cocina.list',
                 coincide: /^\/cocina$|^\/sucursales\/\d+\/cocina$/,
+            },
+            {
+                label: 'Historial de ventas',
+                icon: History,
+                to: '/ventas',
+                permiso: 'venta.list',
+                coincide: /^\/ventas$|^\/sucursales\/\d+\/ventas$/,
             },
             {
                 label: 'Comprobantes',
@@ -74,6 +92,21 @@ export const navigation = [
         children: [
             { label: 'Productos', icon: ChefHat, to: '/productos', permiso: 'producto.list' },
             { label: 'Estaciones', icon: Flame, to: '/estaciones', permiso: 'estacion.list' },
+        ],
+    },
+    {
+        label: 'Inventario',
+        icon: Boxes,
+        sys: 'inventario',
+        children: [
+            { label: 'Insumos', icon: Package, to: '/insumos', permiso: 'insumo.list' },
+            {
+                label: 'Stock y kardex',
+                icon: Warehouse,
+                to: '/stock',
+                permiso: 'stock.list',
+                coincide: /^\/stock$|^\/sucursales\/\d+\/stock$/,
+            },
         ],
     },
     {

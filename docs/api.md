@@ -206,6 +206,39 @@ Estados de cada plato: `enviado` (en cocina), `preparando`, `listo`, `entregado`
 Cuando la cocina marca un plato `listo`, el mesero lo lleva y lo marca `entregado` con
 `PUT /pedido-items/estado` (ver Cocina).
 
+## Para llevar y delivery
+
+Pedidos sin mesa. Después de crearlos siguen el mismo camino que uno de mesa:
+`/pedidos/{id}/envios`, `/pedidos/{id}/cuenta` y el cobro en caja.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/llevar` | `pedido.list` | `200`, `{ data: [pedido] }`: los `abierto` o `por_cobrar`, con `user` e `items` |
+| POST | `/sucursales/{id}/llevar` | `pedido.create` | `201`, `{ data: pedido }` |
+
+Crear: `{ "tipo": "llevar" | "delivery", "cliente_nombre": "Ana", "telefono": "987654321", "direccion": "Av. Larco 345" }`.
+
+- `cliente_nombre` es obligatorio (hasta 150 caracteres).
+- En `delivery`, `telefono` y `direccion` también son obligatorios. En `llevar`, el teléfono es opcional y la dirección no se guarda.
+- El pedido tiene `tipo` (`mesa`, `llevar` o `delivery`), `mesa_id: null` y `personas: 1`.
+
+## Historial de ventas
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/ventas` | `venta.list` | `200`, `{ data: [pedido], resumen, filtros }` |
+
+Filtros en la URL, todos opcionales:
+
+- `desde` y `hasta` (`AAAA-MM-DD`, hora de Perú). Por defecto, hoy.
+- `tipo`: `mesa`, `llevar` o `delivery`.
+- `estado`: `pagado` o `anulado`. Sin él, trae los dos.
+
+Cada pedido (hasta 1000, del más nuevo al más antiguo) viene con `mesa`, `user`, `pagos`, `comprobantes` e `items_count`.
+
+`resumen`: `vendido` (lo cobrado: total − descuento + propina), `pedidos` (cobrados), `anulados`,
+`promedio` (ticket promedio), `propinas` y `por_metodo` (`{ "efectivo": "120.00", "yape": "45.00" }`).
+
 ## Cocina (KDS)
 
 | Método | Ruta | Permiso | Respuesta |

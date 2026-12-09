@@ -220,7 +220,10 @@ func Store(r *web.Request) *web.Response {
 	for _, p := range pedido.Pagos {
 		vuelto = vuelto.Add(p.Vuelto)
 	}
-	mensaje := "Cuenta cobrada; la mesa quedó libre"
+	mensaje := "Cuenta cobrada"
+	if pedido.MesaID != nil {
+		mensaje += "; la mesa quedó libre"
+	}
 	if vuelto.Sign() > 0 {
 		mensaje = "Cuenta cobrada · vuelto S/ " + vuelto.Round(2).String()
 	}

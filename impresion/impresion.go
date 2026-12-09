@@ -98,6 +98,15 @@ func (d Documento) cliente() [][2]string {
 	if d.Pedido != nil && d.Pedido.Mesa != nil {
 		datos = append(datos, [2]string{"Mesa", d.Pedido.Mesa.Numero})
 	}
+	if d.Pedido != nil && d.Pedido.Tipo == models.PedidoParaLlevar {
+		datos = append(datos, [2]string{"Pedido", "Para llevar"})
+	}
+	if d.Pedido != nil && d.Pedido.Tipo == models.PedidoDelivery {
+		datos = append(datos, [2]string{"Pedido", "Delivery"})
+		if d.Pedido.Direccion != nil {
+			datos = append(datos, [2]string{"Entregar en", *d.Pedido.Direccion})
+		}
+	}
 	if d.Afectado != nil {
 		datos = append(datos, [2]string{"Modifica", titulos[d.Afectado.Tipo] + " " + d.Afectado.Documento()})
 		if c.MotivoCodigo != nil && c.MotivoDescripcion != nil {

@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/pedidos"
+	"app/inventario"
 	"app/models"
 	"app/reglas"
 )
@@ -120,6 +121,9 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 			total = total.Add(items[i].Subtotal())
 		}
 		if err := model.CreateMany(ctx, items); err != nil {
+			return err
+		}
+		if err := inventario.DescontarVenta(ctx, pedido, items, models.CurrentUser(r).ID); err != nil {
 			return err
 		}
 
