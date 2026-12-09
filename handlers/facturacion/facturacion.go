@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/comprobantes"
+	"app/handlers/detracciones"
 	"app/models"
 	"app/reglas"
 	"app/sunat"
@@ -78,6 +79,7 @@ func Show(r *web.Request) *web.Response {
 		emisor     *models.Emisor
 		sucursales []models.Sucursal
 		series     []models.Serie
+		codigos    []models.DetraccionCodigo
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -90,6 +92,10 @@ func Show(r *web.Request) *web.Response {
 		},
 		func(ctx context.Context) (err error) {
 			series, err = model.Query[models.Serie]().OrderBy("tipo").OrderBy("serie").Get(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			codigos, err = detracciones.Catalogo(ctx)
 			return err
 		},
 	)
@@ -108,11 +114,12 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Facturacion/Index", inertia.Props{
-		"emisor":     emisor,
-		"tieneClave": emisor != nil && emisor.ClaveSOL != nil,
-		"listo":      emisor != nil && emisor.Listo(),
-		"sucursales": conSeries,
-		"prueba":     map[string]string{"ruc": RUCPrueba, "usuario": UsuarioPrueba, "clave": ClavePrueba},
+		"emisor":       emisor,
+		"tieneClave":   emisor != nil && emisor.ClaveSOL != nil,
+		"listo":        emisor != nil && emisor.Listo(),
+		"sucursales":   conSeries,
+		"prueba":       map[string]string{"ruc": RUCPrueba, "usuario": UsuarioPrueba, "clave": ClavePrueba},
+		"detracciones": codigos,
 	})
 }
 

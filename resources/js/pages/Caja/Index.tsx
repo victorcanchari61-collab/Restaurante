@@ -172,6 +172,7 @@ type TipoComprobante = 'NV' | '03' | '01';
 interface Facturacion {
     tipos: TipoComprobante[];
     entorno: string;
+    detracciones: { codigo: string; descripcion: string; porcentaje: string; minimo: string }[];
 }
 
 interface DatosComprobante {
@@ -180,6 +181,7 @@ interface DatosComprobante {
     cliente_num_doc: string;
     cliente_nombre: string;
     cliente_direccion: string;
+    detraccion_codigo: string;
 }
 
 const TIPOS_COMPROBANTE: Record<TipoComprobante, string> = { NV: 'Nota de venta', '03': 'Boleta', '01': 'Factura' };
@@ -763,6 +765,7 @@ function CobroModal({
         cliente_num_doc: '',
         cliente_nombre: '',
         cliente_direccion: '',
+        detraccion_codigo: '',
     });
 
     const porPagar = Math.max(0, total - descTotal + envio + cent(propina));
@@ -845,7 +848,12 @@ function CobroModal({
                     operacion: !sinOperacion(p.metodo) && p.operacion.trim() ? p.operacion.trim() : null,
                     medio_cobro_id: !sinOperacion(p.metodo) && p.medio ? p.medio : null,
                 })),
-                comprobante: { ...comprobante, cliente_direccion: comprobante.cliente_direccion || null },
+                comprobante: {
+                    ...comprobante,
+                    cliente_direccion: comprobante.cliente_direccion || null,
+                    detraccion_codigo:
+                        comprobante.tipo === '01' && comprobante.detraccion_codigo ? comprobante.detraccion_codigo : null,
+                },
             },
             {
                 preserveScroll: true,
@@ -1259,6 +1267,25 @@ function CamposComprobante({
                                 opcional
                                 value={datos.cliente_direccion}
                                 onChange={(e) => onCambiar({ cliente_direccion: e.target.value })}
+                            />
+                        </div>
+                    )}
+                    {factura && facturacion.detracciones.length > 0 && (
+                        <div className="sm:col-span-2">
+                            <Select
+                                label="Detracción"
+                                icon={null}
+                                value={datos.detraccion_codigo}
+                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                    onCambiar({ detraccion_codigo: e.target.value })
+                                }
+                                options={[
+                                    { value: '', label: 'No sujeta' },
+                                    ...facturacion.detracciones.map((d) => ({
+                                        value: d.codigo,
+                                        label: `${d.codigo} · ${d.descripcion} (${Number(d.porcentaje)}%)`,
+                                    })),
+                                ]}
                             />
                         </div>
                     )}

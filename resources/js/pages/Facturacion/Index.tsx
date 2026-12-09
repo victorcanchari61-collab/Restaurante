@@ -6,6 +6,7 @@ import {
     FlaskConical,
     Hash,
     KeyRound,
+    Landmark,
     MapPin,
     Pencil,
     Percent,
@@ -18,6 +19,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { Alert, Badge, Button, Input, Modal, Seccion, Select } from '@/components/ui';
+import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 
@@ -33,6 +35,10 @@ interface Emisor {
     provincia: string;
     distrito: string;
     tasa_igv: string;
+    cuenta_detracciones: string | null;
+    agente_retencion: boolean;
+    retencion_tasa: string;
+    retencion_minimo: string;
     entorno: 'beta' | 'produccion';
     usuario_sol: string | null;
     certificado_titular: string | null;
@@ -52,6 +58,16 @@ interface Props {
     listo: boolean;
     sucursales: { id: number; nombre: string; series: Serie[] }[];
     prueba: { ruc: string; usuario: string; clave: string };
+    detracciones: CodigoDetraccion[];
+}
+
+interface CodigoDetraccion {
+    id: number;
+    codigo: string;
+    descripcion: string;
+    porcentaje: string;
+    minimo: string;
+    activo: boolean;
 }
 
 const TIPOS: Record<Tipo, string> = {
@@ -64,7 +80,7 @@ const TIPOS: Record<Tipo, string> = {
 const EJEMPLO: Record<Tipo, string> = { '01': 'F001', '03': 'B001', NV: 'NV01', '07': 'FC01', '08': 'FD01' };
 const opciones = { preserveScroll: true };
 
-export default function FacturacionIndex({ emisor, tieneClave, listo, sucursales, prueba }: Props) {
+export default function FacturacionIndex({ emisor, tieneClave, listo, sucursales, prueba, detracciones }: Props) {
     const form = useForm({
         ruc: emisor?.ruc ?? '',
         razon_social: emisor?.razon_social ?? '',
@@ -174,6 +190,8 @@ export default function FacturacionIndex({ emisor, tieneClave, listo, sucursales
                     <Series sucursales={sucursales} />
                 </div>
             </div>
+
+            <Tributos emisor={emisor} codigos={detracciones} />
 
             <Modal
                 open={editando}
@@ -586,5 +604,270 @@ function Dato({ label, valor, ancho }: { label: string; valor: string; ancho?: b
             <dt className="text-xs font-semibold text-slate-500">{label}</dt>
             <dd className="text-slate-900">{valor}</dd>
         </div>
+    );
+}
+
+const codigoVacio = { codigo: '', descripcion: '', porcentaje: '', minimo: '700', activo: true };
+
+function Tributos({ emisor, codigos }: { emisor: Emisor | null; codigos: CodigoDetraccion[] }) {
+    const [configurando, setConfigurando] = useState(false);
+    const [editando, setEditando] = useState<CodigoDetraccion | 'nuevo' | null>(null);
+    const config = useForm({
+        cuenta_detracciones: emisor?.cuenta_detracciones ?? '',
+        agente_retencion: emisor?.agente_retencion ?? false,
+        retencion_tasa: emisor?.retencion_tasa ?? '3',
+        retencion_minimo: emisor?.retencion_minimo ?? '700',
+    });
+    const codigo = useForm(codigoVacio);
+
+    const abrirConfig = () => {
+        config.clearErrors();
+        config.setData({
+            cuenta_detracciones: emisor?.cuenta_detracciones ?? '',
+            agente_retencion: emisor?.agente_retencion ?? false,
+            retencion_tasa: emisor?.retencion_tasa ?? '3',
+            retencion_minimo: emisor?.retencion_minimo ?? '700',
+        });
+        setConfigurando(true);
+    };
+
+    const guardarConfig = (e: FormEvent) => {
+        e.preventDefault();
+        config.transform((d) => ({ ...d, cuenta_detracciones: d.cuenta_detracciones.trim() || null }));
+        config.put('/facturacion/tributos', { ...opciones, onSuccess: () => setConfigurando(false) });
+    };
+
+    const abrirCodigo = (c: CodigoDetraccion | null) => {
+        codigo.clearErrors();
+        codigo.setData(
+            c
+                ? { codigo: c.codigo, descripcion: c.descripcion, porcentaje: c.porcentaje, minimo: c.minimo, activo: c.activo }
+                : codigoVacio,
+        );
+        setEditando(c ?? 'nuevo');
+    };
+
+    const guardarCodigo = (e: FormEvent) => {
+        e.preventDefault();
+        const cerrar = { ...opciones, onSuccess: () => setEditando(null) };
+        if (editando && editando !== 'nuevo') codigo.put(`/detracciones/${editando.id}`, cerrar);
+        else codigo.post('/detracciones', cerrar);
+    };
+
+    const eliminar = (c: CodigoDetraccion) =>
+        router.delete(`/detracciones/${c.id}`, { ...opciones, onSuccess: () => setEditando(null) });
+
+    return (
+        <Seccion
+            title="Detracciones y retenciones"
+            className="mt-4"
+            extra={
+                <div className="flex gap-2">
+                    <Button type="button" variant="secondary" size="sm" disabled={!emisor} onClick={abrirConfig}>
+                        <Pencil className="h-4 w-4" /> Configurar
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => abrirCodigo(null)}>
+                        <Plus className="h-4 w-4" /> Código
+                    </Button>
+                </div>
+            }
+        >
+            <dl className="mb-4 grid gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
+                <Dato label="Cuenta de detracciones (Banco de la Nación)" valor={emisor?.cuenta_detracciones ?? '—'} />
+                <Dato label="Agente de retención" valor={emisor?.agente_retencion ? 'Sí' : 'No'} />
+                {emisor?.agente_retencion && (
+                    <Dato
+                        label="Retención"
+                        valor={`${Number(emisor.retencion_tasa)}% desde S/ ${Number(emisor.retencion_minimo).toFixed(2)}`}
+                    />
+                )}
+            </dl>
+            <div className="max-h-96 overflow-y-auto">
+                <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-white">
+                        <tr className="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
+                            <th className="py-1.5">Código</th>
+                            <th className="py-1.5">Bien o servicio</th>
+                            <th className="py-1.5 text-right">%</th>
+                            <th className="py-1.5 text-right">Desde</th>
+                            <th className="py-1.5" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {codigos.map((c) => (
+                            <tr key={c.id} className={cn('border-b border-slate-100', !c.activo && 'text-slate-400')}>
+                                <td className="py-1.5">
+                                    <span className="inline-flex items-center gap-2 font-mono font-semibold">
+                                        <Landmark className="h-4 w-4 text-primary-600" />
+                                        {c.codigo}
+                                    </span>
+                                </td>
+                                <td className="py-1.5">
+                                    {c.descripcion}
+                                    {!c.activo && (
+                                        <Badge variant="gray" className="ml-2">
+                                            Inactivo
+                                        </Badge>
+                                    )}
+                                </td>
+                                <td className="py-1.5 text-right">{Number(c.porcentaje)}%</td>
+                                <td className="py-1.5 text-right whitespace-nowrap">S/ {Number(c.minimo).toFixed(2)}</td>
+                                <td className="py-1.5 text-right">
+                                    <button
+                                        type="button"
+                                        aria-label={`Editar código ${c.codigo}`}
+                                        onClick={() => abrirCodigo(c)}
+                                        className={claseAccion('editar')}
+                                    >
+                                        <Pencil className="h-4 w-4" />
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+
+            <Modal
+                open={configurando}
+                onClose={() => setConfigurando(false)}
+                title="Detracciones y retenciones"
+                size="md"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setConfigurando(false)}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="form-tributos" loading={config.processing}>
+                            Guardar
+                        </Button>
+                    </>
+                }
+            >
+                <form id="form-tributos" onSubmit={guardarConfig} className="grid grid-cols-2 gap-3">
+                    <div className="col-span-2">
+                        <Input
+                            label="Cuenta de detracciones (Banco de la Nación)"
+                            icon={Landmark}
+                            opcional
+                            placeholder="00-099-025344"
+                            value={config.data.cuenta_detracciones}
+                            onChange={(e) => config.setData('cuenta_detracciones', e.target.value)}
+                            error={config.errors.cuenta_detracciones}
+                        />
+                    </div>
+                    <label className="col-span-2 flex items-center gap-2 text-sm text-slate-700">
+                        <input
+                            type="checkbox"
+                            checked={config.data.agente_retencion}
+                            onChange={(e) => config.setData('agente_retencion', e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300 accent-primary-600"
+                        />
+                        La empresa es agente de retención
+                    </label>
+                    {config.data.agente_retencion && (
+                        <>
+                            <Input
+                                label="Tasa (%)"
+                                icon={Percent}
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.01"
+                                value={config.data.retencion_tasa}
+                                onChange={(e) => config.setData('retencion_tasa', e.target.value)}
+                                error={config.errors.retencion_tasa}
+                            />
+                            <Input
+                                label="Retiene desde (S/)"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={config.data.retencion_minimo}
+                                onChange={(e) => config.setData('retencion_minimo', e.target.value)}
+                                error={config.errors.retencion_minimo}
+                            />
+                        </>
+                    )}
+                </form>
+            </Modal>
+
+            <Modal
+                open={editando !== null}
+                onClose={() => setEditando(null)}
+                title={editando === 'nuevo' ? 'Nuevo código de detracción' : `Código ${codigo.data.codigo}`}
+                size="md"
+                footer={
+                    <>
+                        {editando && editando !== 'nuevo' && (
+                            <Button variant="danger" className="mr-auto" onClick={() => eliminar(editando)}>
+                                <Trash2 className="h-4 w-4" /> Eliminar
+                            </Button>
+                        )}
+                        <Button variant="secondary" onClick={() => setEditando(null)}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="form-codigo" loading={codigo.processing}>
+                            Guardar
+                        </Button>
+                    </>
+                }
+            >
+                {codigo.errors.codigo && editando !== 'nuevo' && (
+                    <Alert variant="error" className="mb-3">
+                        {codigo.errors.codigo}
+                    </Alert>
+                )}
+                <form id="form-codigo" onSubmit={guardarCodigo} className="grid grid-cols-3 gap-3">
+                    <Input
+                        label="Código"
+                        icon={Hash}
+                        inputMode="numeric"
+                        maxLength={3}
+                        placeholder="037"
+                        value={codigo.data.codigo}
+                        onChange={(e) => codigo.setData('codigo', e.target.value.trim())}
+                        error={editando === 'nuevo' ? codigo.errors.codigo : undefined}
+                    />
+                    <Input
+                        label="%"
+                        icon={Percent}
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        value={codigo.data.porcentaje}
+                        onChange={(e) => codigo.setData('porcentaje', e.target.value)}
+                        error={codigo.errors.porcentaje}
+                    />
+                    <Input
+                        label="Desde (S/)"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={codigo.data.minimo}
+                        onChange={(e) => codigo.setData('minimo', e.target.value)}
+                        error={codigo.errors.minimo}
+                    />
+                    <div className="col-span-3">
+                        <Input
+                            label="Bien o servicio"
+                            value={codigo.data.descripcion}
+                            onChange={(e) => codigo.setData('descripcion', e.target.value)}
+                            error={codigo.errors.descripcion}
+                        />
+                    </div>
+                    <label className="col-span-3 flex items-center gap-2 text-sm text-slate-700">
+                        <input
+                            type="checkbox"
+                            checked={codigo.data.activo}
+                            onChange={(e) => codigo.setData('activo', e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300 accent-primary-600"
+                        />
+                        Se puede elegir en compras y facturas
+                    </label>
+                </form>
+            </Modal>
+        </Seccion>
     );
 }

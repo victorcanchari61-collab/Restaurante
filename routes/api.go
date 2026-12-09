@@ -30,13 +30,16 @@ import (
 	"app/handlers/api/cocina"
 	"app/handlers/api/comensales"
 	"app/handlers/api/compraanulaciones"
+	"app/handlers/api/compradetracciones"
 	"app/handlers/api/comprapagos"
+	"app/handlers/api/compraretenciones"
 	"app/handlers/api/compras"
 	"app/handlers/api/comprobanteenvios"
 	"app/handlers/api/comprobantenotas"
 	"app/handlers/api/comprobantes"
 	"app/handlers/api/cuentas"
 	"app/handlers/api/cupones"
+	"app/handlers/api/detracciones"
 	"app/handlers/api/empleados"
 	"app/handlers/api/envios"
 	"app/handlers/api/estaciones"
@@ -50,6 +53,7 @@ import (
 	"app/handlers/api/insumos"
 	"app/handlers/api/inventariomovimientos"
 	"app/handlers/api/itemestados"
+	"app/handlers/api/libros"
 	"app/handlers/api/llevar"
 	"app/handlers/api/lotebajas"
 	"app/handlers/api/lotes"
@@ -96,6 +100,7 @@ import (
 	"app/handlers/api/tomacierres"
 	"app/handlers/api/tomaconteos"
 	"app/handlers/api/tomas"
+	"app/handlers/api/tributos"
 	"app/handlers/api/usuarios"
 	"app/handlers/api/ventas"
 	"app/handlers/api/zonas"
@@ -264,6 +269,8 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/compras/{compra}", compras.Show).Name("api.compras.show")
 		route.Post("/compras/{compra}/pagos", comprapagos.Store).Name("api.compra-pagos.store")
 		route.Post("/compras/{compra}/anulacion", compraanulaciones.Store).Name("api.compra-anulaciones.store")
+		route.Post("/compras/{compra}/detraccion", compradetracciones.Store).Name("api.compra-detracciones.store")
+		route.Post("/compras/{compra}/retencion", compraretenciones.Store).Name("api.compra-retenciones.store")
 
 		route.Get("/sucursales/{sucursal}/requerimientos", requerimientos.Index).Name("api.requerimientos.index")
 		route.Post("/sucursales/{sucursal}/requerimientos", requerimientos.Store).Name("api.requerimientos.store")
@@ -329,6 +336,13 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/facturacion/certificado", certificados.Store).Name("api.certificados.store")
 		route.Post("/sucursales/{sucursal}/series", series.Store).Name("api.series.store")
 		route.Delete("/series/{serie}", series.Destroy).Name("api.series.destroy")
+		route.Put("/facturacion/tributos", tributos.Update).Name("api.tributos.update")
+		route.Get("/detracciones", detracciones.Index).Name("api.detracciones.index")
+		route.Post("/detracciones", detracciones.Store).Name("api.detracciones.store")
+		route.Put("/detracciones/{detraccion}", detracciones.Update).Name("api.detracciones.update")
+		route.Delete("/detracciones/{detraccion}", detracciones.Destroy).Name("api.detracciones.destroy")
+
+		route.Get("/libros/{libro}", libros.Show).Name("api.libros.show")
 	})
 }
 

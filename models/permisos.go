@@ -59,6 +59,8 @@ var Catalogo = []Pantalla{
 
 	{"reporte", "Reportes", "Reportes", []string{"list"}},
 
+	{"ple", "Libros electrónicos", "Contabilidad", []string{"export"}},
+
 	{"sucursal", "Sucursales", "Configuración", []string{"list", "create", "edit", "delete"}},
 	{"mesa", "Mesas", "Configuración", []string{"list", "create", "edit", "delete", "estado"}},
 	{"area", "Áreas", "Configuración", []string{"create", "edit", "delete"}},
@@ -98,6 +100,7 @@ var Acciones = []struct {
 	{"marcar", "Marcar"},
 	{"contar", "Contar"},
 	{"registrar", "Registrar"},
+	{"export", "Exportar"},
 }
 
 func Permisos() []string {

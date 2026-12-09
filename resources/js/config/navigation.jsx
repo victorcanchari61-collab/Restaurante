@@ -5,6 +5,7 @@ import {
     Bike,
     BarChart3,
     BookOpen,
+    BookOpenCheck,
     CalendarClock,
     CalendarDays,
     Boxes,
@@ -17,6 +18,7 @@ import {
     ConciergeBell,
     CookingPot,
     FileMinus,
+    FileSpreadsheet,
     Fingerprint,
     FileText,
     History,
@@ -307,6 +309,12 @@ export const navigation = [
                 coincide: /^\/reportes$|^\/sucursales\/\d+\/reportes$/,
             },
         ],
+    },
+    {
+        label: 'Contabilidad',
+        icon: BookOpenCheck,
+        sys: 'reportes',
+        children: [{ label: 'Libros electrónicos', icon: FileSpreadsheet, to: '/libros', permiso: 'ple.export' }],
     },
     {
         label: 'Configuración',

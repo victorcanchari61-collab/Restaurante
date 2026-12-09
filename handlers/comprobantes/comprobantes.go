@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/areas"
+	"app/handlers/detracciones"
 	"app/handlers/sucursalactiva"
 	"app/models"
 	"app/reglas"
@@ -145,10 +146,12 @@ func Puede(ctx context.Context, tipo string) (*models.Emisor, *web.Response, err
 type Facturacion struct {
 	Tipos   []string `json:"tipos"`
 	Entorno string   `json:"entorno"`
+	// Los códigos para una factura con detracción; vacío si no hay cuenta del Banco de la Nación.
+	Detracciones []models.DetraccionCodigo `json:"detracciones"`
 }
 
 func FacturacionDe(ctx context.Context, sucursalID int64) (Facturacion, error) {
-	f := Facturacion{Tipos: []string{}}
+	f := Facturacion{Tipos: []string{}, Detracciones: []models.DetraccionCodigo{}}
 	emisor, err := EmisorActual(ctx)
 	if err != nil {
 		return f, err
@@ -161,6 +164,11 @@ func FacturacionDe(ctx context.Context, sucursalID int64) (Facturacion, error) {
 	electronico := emisor != nil && emisor.Listo()
 	if electronico {
 		f.Entorno = emisor.Entorno
+	}
+	if electronico && emisor.CuentaDetracciones != nil {
+		if f.Detracciones, err = detracciones.Activos(ctx); err != nil {
+			return f, err
+		}
 	}
 	for _, tipo := range []string{models.TipoNotaVenta, models.TipoBoleta, models.TipoFactura} {
 		if tipo != models.TipoNotaVenta && !electronico {

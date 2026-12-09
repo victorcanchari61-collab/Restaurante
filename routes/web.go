@@ -33,7 +33,9 @@ import (
 	"app/handlers/cocina"
 	"app/handlers/comensales"
 	"app/handlers/compraanulaciones"
+	"app/handlers/compradetracciones"
 	"app/handlers/comprapagos"
+	"app/handlers/compraretenciones"
 	"app/handlers/compras"
 	"app/handlers/comprobantearchivos"
 	"app/handlers/comprobanteenvios"
@@ -46,6 +48,7 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/depositos"
 	"app/handlers/descuentos"
+	"app/handlers/detracciones"
 	"app/handlers/empleados"
 	"app/handlers/envios"
 	"app/handlers/estaciones"
@@ -60,6 +63,7 @@ import (
 	"app/handlers/inventariomovimientos"
 	"app/handlers/itemestados"
 	"app/handlers/kardex"
+	"app/handlers/libros"
 	"app/handlers/llevar"
 	"app/handlers/lotebajas"
 	"app/handlers/lotes"
@@ -110,6 +114,7 @@ import (
 	"app/handlers/tomaconteos"
 	"app/handlers/tomas"
 	"app/handlers/transferencias"
+	"app/handlers/tributos"
 	"app/handlers/usuarios"
 	"app/handlers/ventas"
 	"app/handlers/zonas"
@@ -293,6 +298,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/compras", compras.Store).Name("compras.store")
 		route.Post("/compras/{compra}/pagos", comprapagos.Store).Name("compra-pagos.store")
 		route.Post("/compras/{compra}/anulacion", compraanulaciones.Store).Name("compra-anulaciones.store")
+		route.Post("/compras/{compra}/detraccion", compradetracciones.Store).Name("compra-detracciones.store")
+		route.Post("/compras/{compra}/retencion", compraretenciones.Store).Name("compra-retenciones.store")
 
 		route.Get("/requerimientos", requerimientos.Index).Name("requerimientos")
 		route.Get("/sucursales/{sucursal}/requerimientos", requerimientos.Show).Name("requerimientos.show")
@@ -367,6 +374,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/facturacion/certificado", certificados.Store).Name("certificados.store")
 		route.Post("/sucursales/{sucursal}/series", series.Store).Name("series.store")
 		route.Delete("/series/{serie}", series.Destroy).Name("series.destroy")
+		route.Put("/facturacion/tributos", tributos.Update).Name("tributos.update")
+		route.Post("/detracciones", detracciones.Store).Name("detracciones.store")
+		route.Put("/detracciones/{detraccion}", detracciones.Update).Name("detracciones.update")
+		route.Delete("/detracciones/{detraccion}", detracciones.Destroy).Name("detracciones.destroy")
+
+		route.Get("/libros", libros.Index).Name("libros.index")
+		route.Get("/libros/{libro}", libros.Show).Name("libros.show")
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

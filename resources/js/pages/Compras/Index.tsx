@@ -25,8 +25,19 @@ import { usePermisos } from '@/lib/permisos';
 
 interface Proveedor {
     id: number;
+    tipo_doc: string;
     razon_social: string;
     num_doc: string | null;
+    dias_credito: number;
+    exento_retencion: boolean;
+}
+
+interface CodigoDetraccion {
+    codigo: string;
+    descripcion: string;
+    porcentaje: string;
+    minimo: string;
+}| null;
     dias_credito: number;
 }
 
@@ -69,8 +80,18 @@ interface Compra {
     condicion: 'contado' | 'credito';
     vence_en: string | null;
     total: string;
+    igv: string | null;
     pagado: string;
-    estado: 'registrada' | 'anulada';
+    detraccion_codigo: string | null;
+    detraccion_porcentaje: string | null;
+    detraccion_monto: string;
+    detraccion_constancia: string | null;
+    detraccion_fecha: string | null;
+    retencion_porcentaje: string | null;
+    retencion_monto: string;
+    retencion_comprobante: string | null;
+    retencion_fecha: string | null;
+    estado: 'registrada' | 'anulada';| 'anulada';
     nota: string | null;
     motivo_anulacion: string | null;
     proveedor?: Proveedor | null;
@@ -90,6 +111,8 @@ interface Props {
     unidades: string[];
     metodos: string[];
     hoy: string;
+    detracciones: CodigoDetraccion[];
+    retencion: { tasa: string; minimo: string } | null;
 }
 
 type Situacion = 'pagada' | 'por_pagar' | 'vencida' | 'anulada';
@@ -102,7 +125,11 @@ const SITUACION: Record<Situacion, { label: string; variant: 'green' | 'amber' |
 };
 
 const OTRO = -1;
-const debe = (c: Compra) => (c.estado === 'anulada' ? 0 : Number(c.total) - Number(c.pagado));
+/** Al proveedor se le paga el total sin la detracción ni la retención. */
+const neto = (c: Compra) => Number(c.total) - Number(c.detraccion_monto) - Number(c.retencion_monto);
+const debe = (c: Compra) => (c.estado === 'anulada' ? 0 : neto(c) - Number(c.pagado));
+const detraccionPendiente = (c: Compra) =>
+    c.estado !== 'anulada' && Number(c.detraccion_monto) > 0 && !c.detraccion_constancia;
 const fechaCorta = (s: string) => s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4);
 const fechaHora = (s: string) =>
     new Date(s).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -229,7 +256,12 @@ export default function ComprasIndex(props: Props) {
             getSearchValue: (c: Compra) => SITUACION[situacion(c)].label,
             render: (c: Compra) => {
                 const s = SITUACION[situacion(c)];
-                return <Badge variant={s.variant}>{s.label}</Badge>;
+                return (
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <Badge variant={s.variant}>{s.label}</Badge>
+                        {detraccionPendiente(c) && <Badge variant="blue">Detracción pendiente</Badge>}
+                    </span>
+                );
             },
         },
         {
@@ -331,6 +363,8 @@ function NuevaCompra({
     unidades,
     metodos,
     hoy,
+    detracciones,
+    retencion,
     onClose,
 }: Props & { onClose: () => void }) {
     const form = useForm({
@@ -347,11 +381,27 @@ function NuevaCompra({
         partes: [] as Parte[],
         nota: '',
         items: [{ ...lineaVacia }] as Linea[],
+        igv: '',
+        detraccion_codigo: '',
+        detraccion_porcentaje: '',
     });
     const errores = form.errors as Record<string, string>;
     const d = form.data;
     const proveedor = proveedores.find((p) => p.id === d.proveedor_id);
     const total = d.items.reduce((t, l) => t + Number(l.cantidad || 0) * Number(l.costo || 0), 0);
+    const factura = d.tipo_doc === 'factura';
+    const codigo = factura ? detracciones.find((c) => c.codigo === d.detraccion_codigo) : undefined;
+    const pctDetraccion = Number(d.detraccion_porcentaje || codigo?.porcentaje || 0);
+    const montoDetraccion = codigo && total > Number(codigo.minimo) ? Math.round((total * pctDetraccion) / 100) : 0;
+    const retiene =
+        retencion !== null &&
+        factura &&
+        !codigo &&
+        proveedor?.tipo_doc === 'ruc' &&
+        !proveedor.exento_retencion &&
+        total > Number(retencion.minimo);
+    const montoRetencion = retiene ? Math.round(total * Number(retencion.tasa)) / 100 : 0;
+    const netoProveedor = total - montoDetraccion - montoRetencion;
 
     const cambiar = (n: number, cambio: Partial<Linea>) =>
         form.setData(
@@ -378,6 +428,10 @@ function NuevaCompra({
                 ? pagoParaEnviar(x, caja_abierta)
                 : { metodo: null, ...fuente(null, caja_abierta, false, '', '') }),
             nota: x.nota || null,
+            igv: factura && x.igv ? x.igv : null,
+            detraccion_codigo: factura && x.detraccion_codigo ? x.detraccion_codigo : null,
+            detraccion_porcentaje:
+                factura && x.detraccion_codigo && x.detraccion_porcentaje ? x.detraccion_porcentaje : null,
             items: x.items.map((l) => ({
                 insumo_id: l.insumo_id > 0 ? l.insumo_id : null,
                 descripcion: l.insumo_id > 0 ? null : l.descripcion,
@@ -401,6 +455,9 @@ function NuevaCompra({
                 <>
                     <span className="mr-auto text-sm text-warm-500">
                         Total <strong className="text-lg text-warm-900">{soles(total)}</strong>
+                        {netoProveedor !== total && (
+                            <> · al proveedor <strong className="text-warm-900">{soles(netoProveedor)}</strong></>
+                        )}
                     </span>
                     <Button variant="secondary" onClick={onClose}>
                         Cancelar
@@ -477,7 +534,7 @@ function NuevaCompra({
                             className={d.partes.length > 0 ? 'col-span-4' : 'col-span-2'}
                             datos={d}
                             onCambiar={(c) => form.setData((x) => ({ ...x, ...c }))}
-                            total={total}
+                            total={netoProveedor}
                             metodos={metodos}
                             cajaAbierta={caja_abierta}
                             cuentas={cuentas}
@@ -504,6 +561,69 @@ function NuevaCompra({
                         </div>
                     )}
                 </div>
+                {factura && (
+                    <div className="grid grid-cols-4 gap-3">
+                        <Input
+                            label="IGV"
+                            opcional
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder={(total - total / 1.18).toFixed(2)}
+                            value={d.igv}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('igv', e.target.value)}
+                            error={errores.igv}
+                        />
+                        <div className="col-span-2">
+                            <Select
+                                label="Detracción"
+                                icon={null}
+                                value={d.detraccion_codigo}
+                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                    form.setData((x) => ({
+                                        ...x,
+                                        detraccion_codigo: e.target.value,
+                                        detraccion_porcentaje: '',
+                                    }))
+                                }
+                                error={errores.detraccion_codigo}
+                                options={[
+                                    { value: '', label: 'No sujeta' },
+                                    ...detracciones.map((c) => ({
+                                        value: c.codigo,
+                                        label: `${c.codigo} · ${c.descripcion} (${Number(c.porcentaje)}%)`,
+                                    })),
+                                ]}
+                            />
+                        </div>
+                        {codigo ? (
+                            <Input
+                                label="%"
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max="100"
+                                placeholder={String(Number(codigo.porcentaje))}
+                                value={d.detraccion_porcentaje}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                    form.setData('detraccion_porcentaje', e.target.value)
+                                }
+                                error={errores.detraccion_porcentaje}
+                            />
+                        ) : (
+                            <div />
+                        )}
+                        {(montoDetraccion > 0 || montoRetencion > 0) && (
+                            <p className="col-span-4 text-sm text-warm-600">
+                                {montoDetraccion > 0 &&
+                                    `Detracción ${soles(montoDetraccion)} al Banco de la Nación del proveedor. `}
+                                {montoRetencion > 0 &&
+                                    `Retención ${soles(montoRetencion)} (${Number(retencion?.tasa)}%). `}
+                                Al proveedor: <strong>{soles(netoProveedor)}</strong>
+                            </p>
+                        )}
+                    </div>
+                )}
                 {errores.items && <Alert variant="error">{errores.items}</Alert>}
 
                 <div className="space-y-2">
