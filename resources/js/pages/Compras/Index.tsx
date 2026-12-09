@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import FuentePago, { fuente, type CuentaPago } from '@/components/FuentePago';
+import PagoEnPartes, { pagoParaEnviar, type Parte } from '@/components/PagoEnPartes';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
@@ -333,6 +334,8 @@ function NuevaCompra({
         metodo: 'efectivo',
         desde_caja: false,
         cuenta_id: '' as number | '',
+        operacion: '',
+        partes: [] as Parte[],
         nota: '',
         items: [{ ...lineaVacia }] as Linea[],
     });
@@ -362,8 +365,9 @@ function NuevaCompra({
             fecha: x.fecha || null,
             condicion: x.condicion,
             vence_en: x.condicion === 'credito' && x.vence_en ? x.vence_en : null,
-            metodo: x.condicion === 'contado' ? x.metodo : null,
-            ...fuente(x.condicion === 'contado' ? x.metodo : null, caja_abierta, x.desde_caja, x.cuenta_id),
+            ...(x.condicion === 'contado'
+                ? pagoParaEnviar(x, caja_abierta)
+                : { metodo: null, ...fuente(null, caja_abierta, false, '', '') }),
             nota: x.nota || null,
             items: x.items.map((l) => ({
                 insumo_id: l.insumo_id > 0 ? l.insumo_id : null,
@@ -460,26 +464,16 @@ function NuevaCompra({
                         </div>
                     </div>
                     {d.condicion === 'contado' ? (
-                        <>
-                            <Select
-                                label="Pagado con"
-                                icon={null}
-                                value={d.metodo}
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) => form.setData('metodo', e.target.value)}
-                                error={errores.metodo}
-                                options={metodos.map((m) => ({ value: m, label: METODOS[m] ?? m }))}
-                            />
-                            <FuentePago
-                                className={d.metodo === 'efectivo' ? 'mt-6' : ''}
-                                metodo={d.metodo}
-                                cajaAbierta={caja_abierta}
-                                cuentas={cuentas}
-                                desdeCaja={d.desde_caja}
-                                cuentaId={d.cuenta_id}
-                                onCaja={(v) => form.setData('desde_caja', v)}
-                                onCuenta={(v) => form.setData('cuenta_id', v)}
-                            />
-                        </>
+                        <PagoEnPartes
+                            className={d.partes.length > 0 ? 'col-span-4' : 'col-span-2'}
+                            datos={d}
+                            onCambiar={(c) => form.setData((x) => ({ ...x, ...c }))}
+                            total={total}
+                            metodos={metodos}
+                            cajaAbierta={caja_abierta}
+                            cuentas={cuentas}
+                            errores={errores}
+                        />
                     ) : (
                         <div className="col-span-2">
                             <Input
@@ -501,9 +495,6 @@ function NuevaCompra({
                         </div>
                     )}
                 </div>
-                {(errores.desde_caja ?? errores.cuenta_id) && (
-                    <Alert variant="error">{errores.desde_caja ?? errores.cuenta_id}</Alert>
-                )}
                 {errores.items && <Alert variant="error">{errores.items}</Alert>}
 
                 <div className="space-y-2">
@@ -671,6 +662,7 @@ function Detalle({
         monto: falta > 0 ? falta.toFixed(2) : '',
         desde_caja: false,
         cuenta_id: '' as number | '',
+        operacion: '',
         nota: '',
     });
     const anulacion = useForm({ motivo: '' });
@@ -680,7 +672,7 @@ function Detalle({
         e.preventDefault();
         pago.transform((x) => ({
             ...x,
-            ...fuente(x.metodo, cajaAbierta, x.desde_caja, x.cuenta_id),
+            ...fuente(x.metodo, cajaAbierta, x.desde_caja, x.cuenta_id, x.operacion),
             nota: x.nota || null,
         }));
         pago.post(`/compras/${c.id}/pagos`, { preserveScroll: true, onSuccess: () => pago.reset('nota') });
@@ -828,8 +820,11 @@ function Detalle({
                             cuentas={cuentas}
                             desdeCaja={pago.data.desde_caja}
                             cuentaId={pago.data.cuenta_id}
+                            operacion={pago.data.operacion}
                             onCaja={(v) => pago.setData('desde_caja', v)}
                             onCuenta={(v) => pago.setData('cuenta_id', v)}
+                            onOperacion={(v) => pago.setData('operacion', v)}
+                            errorOperacion={pago.errors.operacion}
                         />
                         <Button type="submit" loading={pago.processing}>
                             Registrar pago

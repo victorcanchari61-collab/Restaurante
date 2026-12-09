@@ -20,10 +20,11 @@ import (
 )
 
 type MovimientoForm struct {
-	Tipo     string          `json:"tipo"`
-	Monto    numeric.Decimal `json:"monto"`
-	Fecha    *date.Date      `json:"fecha"`
-	Concepto string          `json:"concepto"`
+	Tipo      string          `json:"tipo"`
+	Monto     numeric.Decimal `json:"monto"`
+	Fecha     *date.Date      `json:"fecha"`
+	Concepto  string          `json:"concepto"`
+	Operacion *string         `json:"operacion"`
 }
 
 func (f *MovimientoForm) Rules() validation.Rules {
@@ -33,6 +34,7 @@ func (f *MovimientoForm) Rules() validation.Rules {
 			Label("monto").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Fecha).Label("fecha").Invalid("Escribe una fecha válida."),
 		rule.Field(&f.Concepto, reglas.Requerido, reglas.MaxTexto(150)).Label("concepto"),
+		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
 	)
 }
 
@@ -72,9 +74,13 @@ func Registrar(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 	if fail != nil {
 		return mov, fail
 	}
+	operacion := bancos.Limpia(form.Operacion)
+	if fail := bancos.RevisarOperacion(r, cuenta.ID, operacion, "operacion", true); fail != nil {
+		return mov, fail
+	}
 
 	mov, err = bancos.Mover(r, cuenta.ID, form.Tipo, models.OrigenManual, form.Monto, fecha,
-		strings.TrimSpace(form.Concepto), models.CurrentUser(r).ID)
+		strings.TrimSpace(form.Concepto), operacion, models.CurrentUser(r).ID)
 	if err == bancos.ErrInactiva {
 		return mov, web.Invalid("monto", "Esta cuenta está desactivada.")
 	}

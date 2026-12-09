@@ -18,6 +18,8 @@ const (
 	PagoYape          = "yape"
 	PagoPlin          = "plin"
 	PagoTransferencia = "transferencia"
+	// PagoMixto marca un gasto o pago al personal que se pagó en partes con distintos métodos.
+	PagoMixto = "mixto"
 )
 
 var MetodosPago = []string{PagoEfectivo, PagoTarjeta, PagoYape, PagoPlin, PagoTransferencia}
@@ -62,16 +64,19 @@ func (CajaMovimiento) TableName() string {
 }
 
 type Pago struct {
-	ID        int64            `json:"id"`
-	PedidoID  int64            `json:"pedido_id"`
-	CajaID    int64            `json:"caja_id"`
-	UserID    int64            `json:"user_id"`
-	Metodo    string           `json:"metodo"`
-	Monto     numeric.Decimal  `json:"monto"`
-	Recibido  *numeric.Decimal `json:"recibido"`
-	Vuelto    numeric.Decimal  `json:"vuelto"`
-	CreatedAt time.Time        `json:"created_at"`
-	UpdatedAt time.Time        `json:"updated_at"`
+	ID       int64  `json:"id"`
+	PedidoID int64  `json:"pedido_id"`
+	CajaID   int64  `json:"caja_id"`
+	UserID   int64  `json:"user_id"`
+	Metodo   string `json:"metodo"`
+	// El Yape, Plin o POS por el que entró, si el método tiene medio de cobro.
+	MedioCobroID *int64           `json:"medio_cobro_id"`
+	Monto        numeric.Decimal  `json:"monto"`
+	Recibido     *numeric.Decimal `json:"recibido"`
+	Vuelto       numeric.Decimal  `json:"vuelto"`
+	Operacion    *string          `json:"operacion"`
+	CreatedAt    time.Time        `json:"created_at"`
+	UpdatedAt    time.Time        `json:"updated_at"`
 
 	Pedido *Pedido `json:"pedido,omitzero" model:"belongs_to"`
 }

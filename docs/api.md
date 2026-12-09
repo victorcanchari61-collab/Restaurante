@@ -403,7 +403,9 @@ Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/lotes
 
 Las compras no anuladas que aún deben algo, de las sucursales del usuario; primero la que vence antes. Se pagan con `POST /compras/{id}/pagos` (ver [Compras](#compras)).
 
-### Bancos y billeteras
+### Bancos y medios de cobro
+
+Solo las cuentas llevan saldo. Yape, Plin, el POS de tarjetas y la transferencia son **medios de cobro**: cada sucursal registra los suyos (puede tener varios del mismo método, como dos Yape), cada uno apuntando a una cuenta, y lo que se cobra por ellos entra solo a esa cuenta.
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
@@ -416,6 +418,10 @@ Las compras no anuladas que aún deben algo, de las sucursales del usuario; prim
 | POST | `/bancos/{id}/depositos` | `cuenta.movimiento` | `201`, `{ data: movimiento }` |
 | POST | `/transferencias` | `cuenta.movimiento` | `201`, `{ data: movimiento }` (la salida) |
 | POST | `/banco-movimientos/{id}/anulacion` | `cuenta.movimiento` | `200`, `{ data: movimiento }` |
+| GET | `/medios-cobro` | `cuenta.list` | `200`, `{ data: [medio] }` con `cuenta`, de las sucursales del usuario |
+| POST | `/medios-cobro` | `cuenta.create` | `201`, `{ data: medio }` |
+| PUT | `/medios-cobro/{id}` | `cuenta.edit` | `200`, `{ data: medio }` |
+| DELETE | `/medios-cobro/{id}` | `cuenta.delete` | `204` |
 
 **Cuenta**
 
@@ -423,23 +429,36 @@ Las compras no anuladas que aún deben algo, de las sucursales del usuario; prim
 { "nombre": "BCP soles", "tipo": "banco", "banco": "BCP", "numero": "191-1234567-0-12", "cci": "00219100123456701254", "titular": "Restaurante SAC", "saldo_inicial": "1000", "activo": true }
 ```
 
-- `tipo`: `banco`, `billetera` u `otro`. `cci` tiene 20 dígitos.
+- `tipo`: `banco` u `otro`. `cci` tiene 20 dígitos.
 - `saldo` = `saldo_inicial` + entradas − salidas, sin lo anulado.
 - Con movimientos no se borra (`422` en `cuenta`): se desactiva.
 
+**Medio de cobro**
+
+```json
+{ "sucursal_id": 1, "metodo": "yape", "nombre": "Yape 987 654 321", "cuenta_id": 1, "activo": true }
+```
+
+- `metodo`: `yape`, `plin`, `tarjeta` o `transferencia` (el efectivo queda en la caja; otro valor, `422` en `metodo`).
+- `nombre` no se repite en la sucursal (`422` en `nombre`).
+- `cuenta_id` debe ser una cuenta activa (`422` en `cuenta_id`).
+- Sin medio (o inactivo), lo cobrado por ese método queda solo en la caja y no entra a ninguna cuenta.
+
 **Movimientos**
 
-- A mano: `{ "tipo": "ingreso" | "egreso", "monto": "15", "fecha": "2026-12-08", "concepto": "Comisión" }`. `fecha` por defecto hoy, no futura.
-- Transferencia: `{ "origen_id": 1, "destino_id": 2, "monto": "200", "fecha": null, "concepto": null }`. Crea la salida y la entrada, unidas por `pareja_id`.
-- Depósito de caja: `{ "sucursal_id": 1, "monto": "300", "concepto": null }`. Saca el efectivo de la caja abierta de esa sucursal y lo pone en la cuenta. Sin caja abierta, `422` en `sucursal_id`.
-- `origen`: `manual`, `transferencia`, `deposito`, `compra` o `gasto`.
-- Anular (sin cuerpo): solo `manual`, `transferencia` (anula los dos lados) y `deposito` (el efectivo vuelve a la caja si sigue abierta). Los de `compra` y `gasto` se anulan al anular la compra o el gasto.
+Todos llevan `operacion`, el N° de operación del banco (hasta 40 caracteres; se guarda sin espacios y en mayúsculas). Falta: `422` en `operacion` con "Escribe el número de operación.". Si ya está en la misma cuenta (sin anular): `422` en `operacion`.
+
+- A mano: `{ "tipo": "ingreso" | "egreso", "monto": "15", "fecha": "2026-12-08", "concepto": "Comisión", "operacion": "001234" }`. `fecha` por defecto hoy, no futura.
+- Transferencia: `{ "origen_id": 1, "destino_id": 2, "monto": "200", "fecha": null, "concepto": null, "operacion": "001235" }`. Crea la salida y la entrada, unidas por `pareja_id`, con el mismo N° de operación.
+- Depósito de caja: `{ "sucursal_id": 1, "monto": "300", "concepto": null, "operacion": "001236" }`. Saca el efectivo de la caja abierta de esa sucursal y lo pone en la cuenta. Sin caja abierta, `422` en `sucursal_id`.
+- `origen`: `manual`, `transferencia`, `deposito`, `venta` (cobro por un medio; trae `pago_id`), `nota` (devolución o cobro de una nota de crédito o débito), `compra` o `gasto`.
+- Anular (sin cuerpo): todos menos `compra` y `gasto`, que se anulan al anular la compra o el gasto. Una `transferencia` anula sus dos lados; un `deposito` devuelve el efectivo a la caja si sigue abierta.
 
 **Pagar desde una cuenta**
 
 Los pagos de compras (`POST /sucursales/{id}/compras` al contado y `POST /compras/{id}/pagos`), los gastos y los pagos al personal aceptan `cuenta_id`:
 
-- Con `cuenta_id`, el pago sale de esa cuenta (un movimiento `egreso` de origen `compra` o `gasto`).
+- Con `cuenta_id`, el pago sale de esa cuenta (un movimiento `egreso` de origen `compra` o `gasto`) y pide `operacion` (el N° de operación, con las mismas reglas de arriba).
 - `cuenta_id` no va con `efectivo`, y no va junto con `desde_caja` (`422` en `cuenta_id`).
 - Si la cuenta no existe o está desactivada, `422` en `cuenta_id`.
 - Al anular la compra o el gasto, su salida de la cuenta se anula.
@@ -920,6 +939,8 @@ Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cob
 - El pedido guarda `descuento` (el total), `promocion_descuento`, `cupon_id`, `cupon_descuento`, `puntos_canjeados` y `puntos_ganados`.
 - Antes de cobrar, `GET /pedidos/{id}/descuentos?cupon=BIENVENIDA&cliente_id=4` (`pedido.cobrar`) devuelve `{ data: { promociones: [{ nombre, monto }], promocion, cupon_descuento | cupon_error, cliente: { id, nombre, puntos } | null, programa } }` para mostrar el cálculo.
 - `recibido` (opcional, solo en efectivo) es lo que entrega el cliente; el `vuelto` se calcula. Si no alcanza: `422` en `pagos.N.recibido`.
+- `operacion` (opcional, sin efectivo): el N° de operación de Yape, Plin, la tarjeta o la transferencia. Si el método tiene [medio de cobro](#bancos-y-medios-de-cobro), el pago entra a su cuenta como movimiento `venta` con ese número; si el número ya está en esa cuenta, `422` en `pagos.N.operacion`.
+- `medio_cobro_id` (sin efectivo): a cuál medio entró. Si el método tiene un solo medio activo en la sucursal se usa ese; si tiene varios y falta, `422` en `pagos.N.medio_cobro_id` ("Elige a cuál Yape entró."); un medio de otra sucursal, de otro método o inactivo, también `422`. El pago guarda `medio_cobro_id`. El turno de caja (`GET /sucursales/{id}/caja` en la web) trae los `medios` activos de la sucursal.
 - Para dividir la cuenta (por comensal o en partes iguales) se mandan varios pagos.
 - Sin caja abierta: `422` en `pedido` con "Abre la caja antes de cobrar.". Una cuenta ya cobrada: `422` en `pedido`.
 
@@ -991,6 +1012,7 @@ Corrigen una boleta o factura **aceptada** por SUNAT. Salen en la serie de su ti
 - `motivo` de débito (catálogo 10): `01` intereses por mora, `02` aumento en el valor, `03` penalidades u otros conceptos. Pide `conceptos`: `[{ "descripcion": "Recargo", "monto": "10.00" }]`.
 - `descripcion` (opcional): el sustento que va a SUNAT; si falta, el nombre del motivo.
 - `caja` (opcional): registra en la caja abierta un egreso (crédito) o un ingreso (débito) por el total. Sin caja abierta: `422` en `caja`.
+- O `cuenta_id` y `operacion` (opcionales): la devolución sale de esa cuenta (o el cobro entra), como movimiento `nota`. Pide `operacion`. No va junto con `caja` (`422` en `cuenta_id`).
 - Las notas de crédito no pueden pasar del total del comprobante; una que lo anula entero solo se emite si no hay otras.
 - La nota trae `afectado_id`, `motivo_codigo` y `motivo_descripcion`, y se imprime como cualquier comprobante.
 

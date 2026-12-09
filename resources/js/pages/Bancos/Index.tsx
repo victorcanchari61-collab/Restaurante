@@ -8,6 +8,7 @@ import {
     Landmark,
     PiggyBank,
     Plus,
+    Smartphone,
     Trash2,
     Wallet,
 } from 'lucide-react';
@@ -41,31 +42,52 @@ interface Movimiento {
     monto: string;
     fecha: string;
     concepto: string;
+    operacion: string | null;
     estado: 'vigente' | 'anulado';
     user?: { name: string } | null;
+}
+
+interface Medio {
+    id: number;
+    sucursal_id: number;
+    metodo: string;
+    nombre: string;
+    cuenta_id: number;
+    activo: boolean;
+    cuenta?: { nombre: string };
 }
 
 interface Props {
     cuentas: Cuenta[];
     movimientos: Movimiento[];
     sucursales: { id: number; nombre: string }[];
+    medios: Medio[];
+    metodos: string[];
     tipos: string[];
     hoy: string;
 }
 
-const TIPOS: Record<string, string> = { banco: 'Banco', billetera: 'Billetera (Yape, Plin)', otro: 'Otro' };
+const TIPOS: Record<string, string> = { banco: 'Banco', otro: 'Otro' };
+const METODOS: Record<string, string> = {
+    yape: 'Yape',
+    plin: 'Plin',
+    tarjeta: 'Tarjeta (POS)',
+    transferencia: 'Transferencia',
+};
 const ORIGENES: Record<string, string> = {
     manual: 'Manual',
     transferencia: 'Transferencia',
     deposito: 'Depósito de caja',
+    venta: 'Venta',
+    nota: 'Nota de crédito/débito',
     compra: 'Pago de compra',
     gasto: 'Gasto',
 };
 const COLORES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7c3aed', '#94a3b8'];
 const corta = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
-type Ventana = 'cuenta' | 'movimiento' | 'transferencia' | 'deposito' | null;
+type Ventana = 'cuenta' | 'movimiento' | 'transferencia' | 'deposito' | 'medios' | 'medio' | null;
 
-export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, hoy }: Props) {
+export default function BancosIndex({ cuentas, movimientos, sucursales, medios, metodos, tipos, hoy }: Props) {
     const puede = usePermisos();
     const [elegida, setElegida] = useState(0);
     const [ventana, setVentana] = useState<Ventana>(null);
@@ -73,6 +95,7 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
     const [anulando, setAnulando] = useState<Movimiento | null>(null);
     const [eliminando, setEliminando] = useState<Cuenta | null>(null);
     const [errorEliminar, setErrorEliminar] = useState<string | null>(null);
+    const [medioEditando, setMedioEditando] = useState<Medio | null>(null);
     const activas = cuentas.filter((c) => c.activo);
     const primera = elegida || activas[0]?.id || '';
 
@@ -87,19 +110,35 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
         activo: true,
     };
     const cuenta = useForm(vacia);
-    const mov = useForm({ cuenta_id: primera as number | '', tipo: 'ingreso', monto: '', fecha: hoy, concepto: '' });
+    const mov = useForm({
+        cuenta_id: primera as number | '',
+        tipo: 'ingreso',
+        monto: '',
+        fecha: hoy,
+        concepto: '',
+        operacion: '',
+    });
     const trans = useForm({
         origen_id: primera as number | '',
         destino_id: '' as number | '',
         monto: '',
         fecha: hoy,
         concepto: '',
+        operacion: '',
     });
     const dep = useForm({
         cuenta_id: primera as number | '',
         sucursal_id: sucursales[0]?.id ?? '',
         monto: '',
         concepto: '',
+        operacion: '',
+    });
+    const medio = useForm({
+        sucursal_id: sucursales[0]?.id ?? 0,
+        metodo: metodos[0] ?? 'yape',
+        nombre: '',
+        cuenta_id: primera as number | '',
+        activo: true,
     });
     const opciones = { preserveScroll: true, onSuccess: () => setVentana(null) };
 
@@ -123,10 +162,36 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
         setVentana('cuenta');
     }
 
+    function nombreNuevo(sucursalId: number, metodo: string) {
+        const hay = medios.filter((x) => x.sucursal_id === sucursalId && x.metodo === metodo).length;
+        const base = METODOS[metodo] ?? metodo;
+        return hay ? `${base} ${hay + 1}` : base;
+    }
+
+    function abrirMedio(m: Medio | null, sucursalId: number, metodo: string) {
+        setMedioEditando(m);
+        medio.clearErrors();
+        medio.setData({
+            sucursal_id: m?.sucursal_id ?? sucursalId,
+            metodo: m?.metodo ?? metodo,
+            nombre: m?.nombre ?? nombreNuevo(sucursalId, metodo),
+            cuenta_id: m?.cuenta_id ?? primera,
+            activo: m?.activo ?? true,
+        });
+        setVentana('medio');
+    }
+
+    function guardarMedio(e: FormEvent) {
+        e.preventDefault();
+        const volver = { preserveScroll: true, onSuccess: () => setVentana('medios') };
+        if (medioEditando) medio.put(`/medios-cobro/${medioEditando.id}`, volver);
+        else medio.post('/medios-cobro', volver);
+    }
+
     function abrir(v: Ventana) {
-        mov.setData((d) => ({ ...d, cuenta_id: primera, monto: '', concepto: '' }));
-        trans.setData((d) => ({ ...d, origen_id: primera, destino_id: '', monto: '', concepto: '' }));
-        dep.setData((d) => ({ ...d, cuenta_id: primera, monto: '', concepto: '' }));
+        mov.setData((d) => ({ ...d, cuenta_id: primera, monto: '', concepto: '', operacion: '' }));
+        trans.setData((d) => ({ ...d, origen_id: primera, destino_id: '', monto: '', concepto: '', operacion: '' }));
+        dep.setData((d) => ({ ...d, cuenta_id: primera, monto: '', concepto: '', operacion: '' }));
         mov.clearErrors();
         trans.clearErrors();
         dep.clearErrors();
@@ -213,8 +278,8 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
     };
 
     const nombreCuenta = (id: number) => cuentas.find((c) => c.id === id)?.nombre ?? '—';
-    const anulable = (m: Movimiento) =>
-        m.estado === 'vigente' && ['manual', 'transferencia', 'deposito'].includes(m.origen);
+    const anulable = (m: Movimiento) => m.estado === 'vigente' && !['compra', 'gasto'].includes(m.origen);
+    const mediosDe = (cuentaId: number) => medios.filter((m) => m.cuenta_id === cuentaId && m.activo);
     const columnas = [
         {
             key: 'fecha',
@@ -230,6 +295,11 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
                     {m.concepto}
                 </span>
             ),
+        },
+        {
+            key: 'operacion',
+            label: 'N° operación',
+            render: (m: Movimiento) => <span className="font-mono text-xs">{m.operacion ?? '—'}</span>,
         },
         {
             key: 'origen',
@@ -291,10 +361,10 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
     );
 
     return (
-        <AppLayout title="Bancos y billeteras">
-            <Head title="Bancos y billeteras" />
+        <AppLayout title="Bancos">
+            <Head title="Bancos" />
             <PageHeader
-                title="Bancos y billeteras"
+                title="Bancos"
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         {puede('cuenta.movimiento') && activas.length > 0 && (
@@ -312,6 +382,9 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
                                 </Button>
                             </>
                         )}
+                        <Button variant="secondary" onClick={() => setVentana('medios')}>
+                            <Smartphone className="h-4 w-4" /> Medios de cobro
+                        </Button>
                         {puede('cuenta.create') && (
                             <CreateButton onClick={() => abrirCuenta(null)}>Nueva cuenta</CreateButton>
                         )}
@@ -356,6 +429,12 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
                                 {c.banco ?? TIPOS[c.tipo]} {c.numero && `· ${c.numero}`}
                             </p>
                             <p className="mt-1 font-display text-lg font-bold text-warm-900">{soles(c.saldo)}</p>
+                            {mediosDe(c.id).length > 0 && (
+                                <p className="mt-0.5 flex items-center gap-1 text-xs text-warm-500">
+                                    <Smartphone className="h-3 w-3" />
+                                    {[...new Set(mediosDe(c.id).map((m) => METODOS[m.metodo] ?? m.metodo))].join(' · ')}
+                                </p>
+                            )}
                         </button>
                         <div className="absolute top-2 right-2 flex gap-1">
                             {puede('cuenta.edit') && (
@@ -409,7 +488,7 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
                 <form id="form-cuenta" onSubmit={guardarCuenta} className="grid grid-cols-2 gap-3">
                     <Input
                         label="Nombre"
-                        placeholder="BCP soles, Yape del local…"
+                        placeholder="BCP soles, Interbank…"
                         autoFocus
                         value={cuenta.data.nombre}
                         onChange={(e: ChangeEvent<HTMLInputElement>) => cuenta.setData('nombre', e.target.value)}
@@ -532,6 +611,13 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
                             error={mov.errors.concepto}
                         />
                     </div>
+                    <Input
+                        label="N° de operación"
+                        maxLength={40}
+                        value={mov.data.operacion}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => mov.setData('operacion', e.target.value)}
+                        error={mov.errors.operacion}
+                    />
                 </form>
             </Modal>
 
@@ -589,15 +675,20 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
                         onChange={(e: ChangeEvent<HTMLInputElement>) => trans.setData('fecha', e.target.value)}
                         error={trans.errors.fecha}
                     />
-                    <div className="col-span-2">
-                        <Input
-                            label="Concepto"
-                            opcional
-                            value={trans.data.concepto}
-                            onChange={(e: ChangeEvent<HTMLInputElement>) => trans.setData('concepto', e.target.value)}
-                            error={trans.errors.concepto}
-                        />
-                    </div>
+                    <Input
+                        label="N° de operación"
+                        maxLength={40}
+                        value={trans.data.operacion}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => trans.setData('operacion', e.target.value)}
+                        error={trans.errors.operacion}
+                    />
+                    <Input
+                        label="Concepto"
+                        opcional
+                        value={trans.data.concepto}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => trans.setData('concepto', e.target.value)}
+                        error={trans.errors.concepto}
+                    />
                 </form>
             </Modal>
 
@@ -647,12 +738,148 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, tipos, h
                         error={dep.errors.monto}
                     />
                     <Input
-                        label="Concepto"
-                        opcional
-                        value={dep.data.concepto}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => dep.setData('concepto', e.target.value)}
-                        error={dep.errors.concepto}
+                        label="N° de operación"
+                        maxLength={40}
+                        value={dep.data.operacion}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => dep.setData('operacion', e.target.value)}
+                        error={dep.errors.operacion}
                     />
+                    <div className="col-span-2">
+                        <Input
+                            label="Concepto"
+                            opcional
+                            value={dep.data.concepto}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => dep.setData('concepto', e.target.value)}
+                            error={dep.errors.concepto}
+                        />
+                    </div>
+                </form>
+            </Modal>
+
+            <Modal
+                open={ventana === 'medios'}
+                onClose={() => setVentana(null)}
+                title="Medios de cobro"
+                size="2xl"
+                footer={
+                    <Button variant="secondary" onClick={() => setVentana(null)}>
+                        Cerrar
+                    </Button>
+                }
+            >
+                <div className="space-y-5">
+                    {sucursales.map((s) => (
+                        <div key={s.id}>
+                            {sucursales.length > 1 && (
+                                <h3 className="mb-2 text-sm font-bold text-slate-800">{s.nombre}</h3>
+                            )}
+                            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                                {metodos.map((metodo) => {
+                                    const lista = medios.filter((x) => x.sucursal_id === s.id && x.metodo === metodo);
+                                    return (
+                                        <div key={metodo} className="flex gap-3 px-3 py-2.5 text-sm">
+                                            <span className="w-32 shrink-0 pt-1 font-semibold text-slate-900">
+                                                {METODOS[metodo] ?? metodo}
+                                            </span>
+                                            <div className="flex-1 space-y-1.5">
+                                                {lista.length === 0 && (
+                                                    <p className="pt-1 text-slate-500">Sin cuenta: no entra al banco</p>
+                                                )}
+                                                {lista.map((m) => (
+                                                    <div key={m.id} className="flex items-center gap-2">
+                                                        <span className={cn('flex-1', !m.activo && 'opacity-60')}>
+                                                            {m.nombre} → <strong>{m.cuenta?.nombre}</strong>
+                                                            {!m.activo && (
+                                                                <Badge variant="gray" className="ml-2">
+                                                                    Inactivo
+                                                                </Badge>
+                                                            )}
+                                                        </span>
+                                                        {puede('cuenta.edit') && (
+                                                            <button
+                                                                aria-label="Editar"
+                                                                title="Editar"
+                                                                onClick={() => abrirMedio(m, s.id, metodo)}
+                                                                className={claseAccion('editar')}
+                                                            >
+                                                                <Edit className="h-4 w-4" />
+                                                            </button>
+                                                        )}
+                                                        {puede('cuenta.delete') && (
+                                                            <button
+                                                                aria-label="Quitar"
+                                                                title="Quitar"
+                                                                onClick={() =>
+                                                                    router.delete(`/medios-cobro/${m.id}`, {
+                                                                        preserveScroll: true,
+                                                                    })
+                                                                }
+                                                                className={claseAccion('eliminar')}
+                                                            >
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            {puede('cuenta.create') && activas.length > 0 && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    className="self-start"
+                                                    onClick={() => abrirMedio(null, s.id, metodo)}
+                                                >
+                                                    <Plus className="h-4 w-4" /> Agregar
+                                                </Button>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </Modal>
+
+            <Modal
+                open={ventana === 'medio'}
+                onClose={() => setVentana('medios')}
+                title={`${METODOS[medio.data.metodo] ?? medio.data.metodo} · ${sucursales.find((s) => s.id === medio.data.sucursal_id)?.nombre ?? ''}`}
+                size="md"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setVentana('medios')}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="form-medio" loading={medio.processing}>
+                            Guardar
+                        </Button>
+                    </>
+                }
+            >
+                <form id="form-medio" onSubmit={guardarMedio} className="grid gap-3">
+                    <Input
+                        label="Nombre"
+                        placeholder="Yape 987 654 321"
+                        value={medio.data.nombre}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => medio.setData('nombre', e.target.value)}
+                        error={medio.errors.nombre ?? medio.errors.metodo ?? medio.errors.sucursal_id}
+                    />
+                    {selCuenta(
+                        medio.data.cuenta_id,
+                        (v) => medio.setData('cuenta_id', v),
+                        'Cae en la cuenta',
+                        medio.errors.cuenta_id,
+                    )}
+                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                        <input
+                            type="checkbox"
+                            checked={medio.data.activo}
+                            onChange={(e) => medio.setData('activo', e.target.checked)}
+                            className="h-4 w-4 rounded border-gray-300 accent-primary-600"
+                        />
+                        Activo
+                    </label>
                 </form>
             </Modal>
 

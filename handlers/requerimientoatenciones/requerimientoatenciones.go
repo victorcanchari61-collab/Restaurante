@@ -35,6 +35,7 @@ type AtencionForm struct {
 	Metodo      *string        `json:"metodo"`
 	DesdeCaja   bool           `json:"desde_caja"`
 	CuentaID    *int64         `json:"cuenta_id"`
+	Operacion   *string        `json:"operacion"`
 	Items       []RecibidoForm `json:"items"`
 }
 
@@ -47,6 +48,7 @@ func (f *AtencionForm) Rules() validation.Rules {
 		).Label("proveedor").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.TipoDoc, reglas.Opcion(models.DocsCompra...)).Label("comprobante"),
 		rule.Field(&f.Numero, reglas.MaxTexto(30)).Label("número"),
+		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
 		rule.Field(&f.Condicion, reglas.Opcion(models.CondicionesCompra...)).Label("condición"),
 		rule.Field(&f.Metodo, reglas.Opcion(models.MetodosPago...)).Label("método de pago"),
 		rule.Field(&f.Items, rule.Required.Message("Indica qué llegó.")).Label("items"),
@@ -130,7 +132,7 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 	if (form.DesdeCaja || form.CuentaID != nil) && condicion != models.CompraContado {
 		return requerimiento, web.Invalid("desde_caja", "Solo el pago al contado sale de la caja o de una cuenta.")
 	}
-	if fail := bancos.RevisarFuente(metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+	if fail := bancos.RevisarFuente(r, metodo, form.DesdeCaja, form.CuentaID, bancos.Limpia(form.Operacion)); fail != nil {
 		return requerimiento, fail
 	}
 
@@ -173,9 +175,9 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 			compra := models.CompraDe(requerimiento.SucursalID, form.ProveedorID, tipoDoc, activos.Limpio(form.Numero),
 				date.Of(models.Ahora()), condicion, nil)
 			compra.RequerimientoID = &requerimiento.ID
-			var contado *compras.Pago
+			var contado []compras.Pago
 			if condicion == models.CompraContado {
-				contado = &compras.Pago{Metodo: metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID}
+				contado = []compras.Pago{{Metodo: metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID, Operacion: bancos.Limpia(form.Operacion)}}
 			}
 			origen := fmt.Sprintf("Requerimiento #%d", requerimiento.ID)
 			if err := compras.Registrar(ctx, &compra, lineas, contado, user.ID, origen); err != nil {

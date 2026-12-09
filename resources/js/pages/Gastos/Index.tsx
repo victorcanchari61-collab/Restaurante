@@ -1,7 +1,8 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Ban, CalendarDays, Receipt, Wallet } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import FuentePago, { fuente, type CuentaPago } from '@/components/FuentePago';
+import type { CuentaPago } from '@/components/FuentePago';
+import PagoEnPartes, { pagoParaEnviar, type Parte } from '@/components/PagoEnPartes';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
@@ -19,7 +20,7 @@ interface Gasto {
     metodo: string;
     tipo_doc: string;
     numero: string | null;
-    caja_movimiento_id: number | null;
+    pagos?: { metodo: string; monto: string; caja_movimiento_id: number | null }[];
     estado: 'registrado' | 'anulado';
     motivo_anulacion: string | null;
     proveedor?: { razon_social: string } | null;
@@ -63,6 +64,8 @@ export default function GastosIndex({
         metodo: 'efectivo',
         desde_caja: false,
         cuenta_id: '' as number | '',
+        operacion: '',
+        partes: [] as Parte[],
         proveedor_id: '' as number | '',
         tipo_doc: 'ninguno',
         numero: '',
@@ -74,7 +77,8 @@ export default function GastosIndex({
         form.transform((d) => ({
             ...d,
             fecha: d.fecha || null,
-            ...fuente(d.metodo, caja_abierta, d.desde_caja, d.cuenta_id),
+            ...pagoParaEnviar(d, caja_abierta),
+            partes: undefined,
             proveedor_id: d.proveedor_id || null,
             numero: d.numero || null,
         }));
@@ -182,8 +186,16 @@ export default function GastosIndex({
             label: 'Pagado con',
             render: (g: Gasto) => (
                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                    {METODOS[g.metodo] ?? g.metodo}
-                    {g.caja_movimiento_id && <Badge variant="gray">De la caja</Badge>}
+                    <span
+                        title={
+                            g.metodo === 'mixto'
+                                ? g.pagos?.map((p) => `${METODOS[p.metodo] ?? p.metodo} ${soles(p.monto)}`).join(' + ')
+                                : undefined
+                        }
+                    >
+                        {METODOS[g.metodo] ?? g.metodo}
+                    </span>
+                    {g.pagos?.some((p) => p.caja_movimiento_id) && <Badge variant="gray">De la caja</Badge>}
                 </span>
             ),
         },
@@ -328,24 +340,14 @@ export default function GastosIndex({
                         onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('monto', e.target.value)}
                         error={form.errors.monto}
                     />
-                    <Select
-                        label="Pagado con"
-                        icon={null}
-                        value={form.data.metodo}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) => form.setData('metodo', e.target.value)}
-                        error={form.errors.metodo}
-                        options={metodos.map((m) => ({ value: m, label: METODOS[m] ?? m }))}
-                    />
-                    <FuentePago
-                        className="col-span-2"
-                        metodo={form.data.metodo}
+                    <PagoEnPartes
+                        datos={form.data}
+                        onCambiar={(c) => form.setData((d) => ({ ...d, ...c }))}
+                        total={Number(form.data.monto || 0)}
+                        metodos={metodos}
                         cajaAbierta={caja_abierta}
                         cuentas={cuentas}
-                        desdeCaja={form.data.desde_caja}
-                        cuentaId={form.data.cuenta_id}
-                        onCaja={(v) => form.setData('desde_caja', v)}
-                        onCuenta={(v) => form.setData('cuenta_id', v)}
-                        error={form.errors.desde_caja ?? form.errors.cuenta_id}
+                        errores={form.errors as Record<string, string>}
                     />
                     <div className="col-span-2">
                         <SearchSelect

@@ -37,9 +37,12 @@ type GastoForm struct {
 	Metodo      string          `json:"metodo"`
 	DesdeCaja   bool            `json:"desde_caja"`
 	CuentaID    *int64          `json:"cuenta_id"`
+	Operacion   *string         `json:"operacion"`
 	ProveedorID *int64          `json:"proveedor_id"`
 	TipoDoc     *string         `json:"tipo_doc"`
 	Numero      *string         `json:"numero"`
+	// Para pagarlo en partes (efectivo y transferencia); sin pagos, va todo con metodo.
+	Pagos []bancos.Parte `json:"pagos"`
 }
 
 func (f *GastoForm) Rules() validation.Rules {
@@ -49,8 +52,10 @@ func (f *GastoForm) Rules() validation.Rules {
 		rule.Field(&f.Monto, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
 			Label("monto").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Fecha).Label("fecha").Invalid("Escribe una fecha válida."),
-		rule.Field(&f.Metodo, reglas.Requerido, reglas.Opcion(models.MetodosPago...)).Label("método de pago"),
+		rule.Field(&f.Metodo, rule.When(len(f.Pagos) == 0, reglas.Requerido), reglas.Opcion(models.MetodosPago...)).
+			Label("método de pago"),
 		rule.Field(&f.CuentaID).Label("cuenta").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
 		rule.Field(&f.ProveedorID, model.Exists[models.Proveedor]().Message("Ese proveedor no existe.")).
 			Label("proveedor").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.TipoDoc, reglas.Opcion(models.DocsCompra...)).Label("comprobante"),
@@ -98,7 +103,10 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 	if hoy.Before(fecha) {
 		return gasto, web.Invalid("fecha", "La fecha no puede ser futura.")
 	}
-	if fail := bancos.RevisarFuente(form.Metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+	partes, fail := bancos.Partes(r, form.Pagos, bancos.Parte{
+		Metodo: form.Metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID, Operacion: form.Operacion,
+	})
+	if fail != nil {
 		return gasto, fail
 	}
 
@@ -111,7 +119,6 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 		Concepto:    strings.TrimSpace(form.Concepto),
 		Monto:       form.Monto.Round(2),
 		Fecha:       fecha,
-		Metodo:      form.Metodo,
 		TipoDoc:     "ninguno",
 		Numero:      activos.Limpio(form.Numero),
 		Estado:      models.GastoRegistrado,
@@ -121,7 +128,7 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 	}
 
 	err = db.Transaction(r, func(ctx context.Context) error {
-		return Registrar(ctx, &gasto, form.DesdeCaja, form.CuentaID, userID)
+		return Registrar(ctx, &gasto, partes, userID)
 	})
 	if fail := bancos.ErrorDeFuente(err); fail != nil {
 		return gasto, fail
@@ -133,39 +140,64 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 	return gasto, nil
 }
 
-// Registrar guarda el gasto y lo saca de la caja abierta (o devuelve cajas.ErrSinCaja) o de una
-// cuenta (o bancos.ErrInactiva). Debe correr en una transacción.
-func Registrar(ctx context.Context, gasto *models.Gasto, desdeCaja bool, cuentaID *int64, userID int64) error {
-	if cuentaID != nil {
-		mov, err := bancos.Salida(ctx, *cuentaID, models.OrigenGasto, gasto.Monto, "Gasto: "+gasto.Concepto, userID)
-		if err != nil {
-			return err
-		}
-		gasto.CuentaMovimientoID = &mov
+// Registrar guarda el gasto con sus partes, cada una sacada de la caja abierta (o
+// cajas.ErrSinCaja), de una cuenta (o bancos.ErrInactiva) o solo anotada. Las partes deben sumar
+// el gasto (o bancos.NoCuadran). Debe correr en una transacción.
+func Registrar(ctx context.Context, gasto *models.Gasto, partes []bancos.Parte, userID int64) error {
+	partes, err := bancos.Completar(partes, gasto.Monto)
+	if err != nil {
+		return err
 	}
-	if desdeCaja {
-		egreso, err := cajas.Egreso(ctx, gasto.SucursalID, userID, gasto.Monto, "Gasto: "+gasto.Concepto)
-		if err != nil {
-			return err
-		}
-		gasto.CajaMovimientoID = &egreso
+	gasto.Metodo = bancos.MetodoDe(partes)
+	if err := model.Create(ctx, gasto); err != nil {
+		return err
 	}
 
-	return model.Create(ctx, gasto)
+	concepto := "Gasto: " + gasto.Concepto
+	gasto.Pagos = make([]models.GastoPago, len(partes))
+	for i, p := range partes {
+		pago := models.GastoPago{GastoID: gasto.ID, Metodo: p.Metodo, Monto: p.Monto}
+		if p.CuentaID != nil {
+			mov, err := bancos.Salida(ctx, *p.CuentaID, models.OrigenGasto, p.Monto, concepto, p.Operacion, userID)
+			if err != nil {
+				return err
+			}
+			pago.CuentaMovimientoID = &mov
+		}
+		if p.DesdeCaja {
+			egreso, err := cajas.Egreso(ctx, gasto.SucursalID, userID, p.Monto, concepto)
+			if err != nil {
+				return err
+			}
+			pago.CajaMovimientoID = &egreso
+		}
+		if err := model.Create(ctx, &pago); err != nil {
+			return err
+		}
+		gasto.Pagos[i] = pago
+	}
+
+	return nil
 }
 
 // Anular marca el gasto como anulado; si salió de una caja que sigue abierta, el efectivo vuelve, y
 // si salió de una cuenta, su salida se anula.
 func Anular(ctx context.Context, gasto *models.Gasto, userID int64, motivo string) error {
-	if gasto.CuentaMovimientoID != nil {
-		if err := bancos.Anular(ctx, *gasto.CuentaMovimientoID, userID); err != nil {
-			return err
-		}
+	pagos, err := model.Query[models.GastoPago]().WhereEq("gasto_id", gasto.ID).Get(ctx)
+	if err != nil {
+		return err
 	}
-	if gasto.CajaMovimientoID != nil {
-		concepto := fmt.Sprintf("Gasto #%d anulado", gasto.ID)
-		if err := cajas.Devolver(ctx, *gasto.CajaMovimientoID, userID, concepto); err != nil {
-			return err
+	for _, p := range pagos {
+		if p.CuentaMovimientoID != nil {
+			if err := bancos.Anular(ctx, *p.CuentaMovimientoID, userID); err != nil {
+				return err
+			}
+		}
+		if p.CajaMovimientoID != nil {
+			concepto := fmt.Sprintf("Gasto #%d anulado", gasto.ID)
+			if err := cajas.Devolver(ctx, *p.CajaMovimientoID, userID, concepto); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -179,7 +211,7 @@ func Anular(ctx context.Context, gasto *models.Gasto, userID int64, motivo strin
 func Listado(ctx context.Context, sucursalID int64) ([]models.Gasto, error) {
 	return model.Query[models.Gasto]().
 		WhereEq("sucursal_id", sucursalID).
-		With("proveedor", "user").
+		With("proveedor", "user", "pagos").
 		OrderByDesc("fecha").OrderByDesc("id").
 		Limit(1000).
 		Get(ctx)

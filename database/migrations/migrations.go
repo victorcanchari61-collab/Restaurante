@@ -52,4 +52,7 @@ var All = []db.Migration{
 	{Name: "2026_12_09_035200_create_tesoreria_tables", Run: createTesoreriaTables},
 	{Name: "2026_12_09_040705_create_delivery_tables", Run: createDeliveryTables},
 	{Name: "2026_12_09_041735_create_marketing_tables", Run: createMarketingTables},
+	{Name: "2026_12_09_144625_create_medios_cobro_table", Run: createMediosCobroTable},
+	{Name: "2026_12_09_150106_allow_many_medios_per_metodo", Run: allowManyMediosPerMetodo},
+	{Name: "2026_12_09_152156_create_gasto_pagos_table", Run: createGastoPagosTable},
 }

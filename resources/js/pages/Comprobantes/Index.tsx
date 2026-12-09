@@ -51,6 +51,7 @@ interface Props {
     comprobantes: Comprobante[];
     entorno: string;
     vista: 'ventas' | 'notas';
+    cuentas: { id: number; nombre: string }[];
 }
 
 const TIPOS: Record<Tipo, string> = {
@@ -95,7 +96,7 @@ const soles = (c: number) => `S/ ${(c / 100).toFixed(2)}`;
 const fecha = (s: string) =>
     new Date(s).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, entorno, vista }: Props) {
+export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, entorno, vista, cuentas }: Props) {
     const puede = usePermisos();
     const [enviando, setEnviando] = useState<number | null>(null);
     const [corrigiendo, setCorrigiendo] = useState<Comprobante | null>(null);
@@ -318,6 +319,7 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                     acreditado={(corrigiendo.notas ?? [])
                         .filter((n) => n.tipo === '07' && n.estado !== 'rechazado')
                         .reduce((s, n) => s + cent(n.total), 0)}
+                    cuentas={cuentas}
                     onClose={() => setCorrigiendo(null)}
                 />
             )}
@@ -335,11 +337,24 @@ interface Item {
     precio_unitario: string;
 }
 
-function NotaModal({ origen, acreditado, onClose }: { origen: Comprobante; acreditado: number; onClose: () => void }) {
+function NotaModal({
+    origen,
+    acreditado,
+    cuentas,
+    onClose,
+}: {
+    origen: Comprobante;
+    acreditado: number;
+    cuentas: Props['cuentas'];
+    onClose: () => void;
+}) {
     const [tipo, setTipo] = useState<'07' | '08'>('07');
     const [motivo, setMotivo] = useState('01');
     const [descripcion, setDescripcion] = useState('');
-    const [caja, setCaja] = useState(false);
+    // Por dónde va la plata: nada, la caja abierta o una cuenta ("c:<id>"), con su N° de operación.
+    const [via, setVia] = useState('');
+    const [operacion, setOperacion] = useState('');
+    const cuentaId = via.startsWith('c:') ? Number(via.slice(2)) : null;
     const [items, setItems] = useState<Item[]>(() =>
         (origen.lineas ?? []).map((l) => ({
             linea_id: l.id,
@@ -383,7 +398,9 @@ function NotaModal({ origen, acreditado, onClose }: { origen: Comprobante; acred
                 tipo,
                 motivo,
                 descripcion: descripcion.trim() || null,
-                caja,
+                caja: via === 'caja',
+                cuenta_id: cuentaId,
+                operacion: cuentaId ? operacion.trim() || null : null,
                 items:
                     tipo === '07' && !total
                         ? items
@@ -588,17 +605,34 @@ function NotaModal({ origen, acreditado, onClose }: { origen: Comprobante; acred
                     </div>
                 )}
 
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-                    <input
-                        type="checkbox"
-                        checked={caja}
-                        onChange={(e) => setCaja(e.target.checked)}
-                        className="h-4 w-4 accent-primary-600"
+                <div className={cn('grid gap-3', cuentaId && 'sm:grid-cols-2')}>
+                    <Select
+                        label={tipo === '07' ? 'Devolver el dinero' : 'Cobrar el dinero'}
+                        icon={null}
+                        value={via}
+                        onChange={(e: ChangeEvent<HTMLSelectElement>) => setVia(e.target.value)}
+                        options={[
+                            { value: '', label: 'Ahora no' },
+                            {
+                                value: 'caja',
+                                label:
+                                    tipo === '07' ? 'En efectivo (sale de la caja)' : 'En efectivo (entra a la caja)',
+                            },
+                            ...cuentas.map((c) => ({
+                                value: `c:${c.id}`,
+                                label: `${tipo === '07' ? 'Desde' : 'A'} ${c.nombre} (Yape, transferencia…)`,
+                            })),
+                        ]}
                     />
-                    {tipo === '07'
-                        ? 'Devolver el dinero en efectivo (sale de la caja abierta)'
-                        : 'Cobrar en efectivo ahora (entra a la caja abierta)'}
-                </label>
+                    {cuentaId && (
+                        <Input
+                            label="N° de operación"
+                            maxLength={40}
+                            value={operacion}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => setOperacion(e.target.value)}
+                        />
+                    )}
+                </div>
             </div>
         </Modal>
     );

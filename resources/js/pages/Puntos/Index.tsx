@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { Award, Coins, Gift, PlusCircle, Users } from 'lucide-react';
+import { Award, Coins, Gift, PlusCircle, Settings, Users } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { Badge, Button, Card, ConResumen, DataTable, Input, Modal, SearchSelect } from '@/components/ui';
@@ -51,6 +51,7 @@ const fecha = (s: string) =>
 export default function PuntosIndex({ programa, clientes, movimientos, todos }: Props) {
     const puede = usePermisos();
     const [ajustando, setAjustando] = useState(false);
+    const [configurando, setConfigurando] = useState(false);
     const config = useForm({
         activo: programa.activo,
         soles_por_punto: String(Number(programa.soles_por_punto)),
@@ -63,7 +64,18 @@ export default function PuntosIndex({ programa, clientes, movimientos, todos }: 
     function guardar(e: FormEvent) {
         e.preventDefault();
         config.transform((d) => ({ ...d, minimo_canje: Number(d.minimo_canje) || 0 }));
-        config.put('/puntos/programa', { preserveScroll: true });
+        config.put('/puntos/programa', { preserveScroll: true, onSuccess: () => setConfigurando(false) });
+    }
+
+    function abrirPrograma() {
+        config.setData({
+            activo: programa.activo,
+            soles_por_punto: String(Number(programa.soles_por_punto)),
+            valor_punto: String(Number(programa.valor_punto)),
+            minimo_canje: String(programa.minimo_canje),
+        });
+        config.clearErrors();
+        setConfigurando(true);
     }
 
     function abrirAjuste(c: Cliente | null) {
@@ -167,77 +179,23 @@ export default function PuntosIndex({ programa, clientes, movimientos, todos }: 
             <PageHeader
                 title="Puntos de clientes"
                 actions={
-                    puede('puntos.movimiento') && (
-                        <Button variant="secondary" onClick={() => abrirAjuste(null)}>
-                            <PlusCircle className="h-4 w-4" /> Ajustar puntos
+                    <div className="flex items-center gap-2">
+                        {programa.activo ? (
+                            <Badge variant="green">Programa encendido</Badge>
+                        ) : (
+                            <Badge variant="gray">Programa apagado</Badge>
+                        )}
+                        <Button variant="secondary" onClick={abrirPrograma}>
+                            <Settings className="h-4 w-4" /> Programa
                         </Button>
-                    )
+                        {puede('puntos.movimiento') && (
+                            <Button variant="secondary" onClick={() => abrirAjuste(null)}>
+                                <PlusCircle className="h-4 w-4" /> Ajustar puntos
+                            </Button>
+                        )}
+                    </div>
                 }
             />
-
-            <Card title="Programa" className="mb-4">
-                <form
-                    onSubmit={guardar}
-                    className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[auto_1fr_1fr_1fr_auto]"
-                >
-                    <label className="mb-2.5 flex items-center gap-2 text-sm font-medium text-gray-700">
-                        <input
-                            type="checkbox"
-                            checked={config.data.activo}
-                            disabled={!puede('puntos.config')}
-                            onChange={(e) => config.setData('activo', e.target.checked)}
-                            className="h-4 w-4 rounded border-gray-300 accent-primary-600"
-                        />
-                        Programa encendido
-                    </label>
-                    <Input
-                        label="1 punto por cada (S/)"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        disabled={!puede('puntos.config')}
-                        value={config.data.soles_por_punto}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                            config.setData('soles_por_punto', e.target.value)
-                        }
-                        error={config.errors.soles_por_punto}
-                    />
-                    <Input
-                        label="Cada punto vale (S/)"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        disabled={!puede('puntos.config')}
-                        value={config.data.valor_punto}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => config.setData('valor_punto', e.target.value)}
-                        error={config.errors.valor_punto}
-                    />
-                    <Input
-                        label="Se canjea desde (puntos)"
-                        type="number"
-                        min="1"
-                        disabled={!puede('puntos.config')}
-                        value={config.data.minimo_canje}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => config.setData('minimo_canje', e.target.value)}
-                        error={config.errors.minimo_canje}
-                    />
-                    {puede('puntos.config') && (
-                        <Button type="submit" loading={config.processing}>
-                            Guardar
-                        </Button>
-                    )}
-                </form>
-                {Number(config.data.soles_por_punto) > 0 && Number(config.data.valor_punto) > 0 && (
-                    <p className="mt-3 text-sm text-warm-600">
-                        Por cada S/ 100 que gasta, el cliente se lleva{' '}
-                        <strong>
-                            {soles((100 / Number(config.data.soles_por_punto)) * Number(config.data.valor_punto))}
-                        </strong>{' '}
-                        para su próxima visita (
-                        {((Number(config.data.valor_punto) / Number(config.data.soles_por_punto)) * 100).toFixed(1)}%).
-                    </p>
-                )}
-            </Card>
 
             <ConResumen cifras={cifras}>
                 <DataTable columns={columnas} rows={clientes} searchPlaceholder="Buscar cliente..." />
@@ -286,6 +244,79 @@ export default function PuntosIndex({ programa, clientes, movimientos, todos }: 
                     </div>
                 )}
             </Card>
+
+            <Modal
+                open={configurando}
+                onClose={() => setConfigurando(false)}
+                title="Programa de puntos"
+                size="md"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setConfigurando(false)}>
+                            {puede('puntos.config') ? 'Cancelar' : 'Cerrar'}
+                        </Button>
+                        {puede('puntos.config') && (
+                            <Button type="submit" form="form-programa" loading={config.processing}>
+                                Guardar
+                            </Button>
+                        )}
+                    </>
+                }
+            >
+                <form id="form-programa" onSubmit={guardar} className="grid grid-cols-2 gap-3">
+                    <label className="col-span-2 flex items-center gap-2 text-sm font-medium text-gray-700">
+                        <input
+                            type="checkbox"
+                            checked={config.data.activo}
+                            disabled={!puede('puntos.config')}
+                            onChange={(e) => config.setData('activo', e.target.checked)}
+                            className="h-4 w-4 rounded border-gray-300 accent-primary-600"
+                        />
+                        Programa encendido
+                    </label>
+                    <Input
+                        label="1 punto por cada (S/)"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        disabled={!puede('puntos.config')}
+                        value={config.data.soles_por_punto}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                            config.setData('soles_por_punto', e.target.value)
+                        }
+                        error={config.errors.soles_por_punto}
+                    />
+                    <Input
+                        label="Cada punto vale (S/)"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        disabled={!puede('puntos.config')}
+                        value={config.data.valor_punto}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => config.setData('valor_punto', e.target.value)}
+                        error={config.errors.valor_punto}
+                    />
+                    <Input
+                        label="Se canjea desde (puntos)"
+                        type="number"
+                        min="1"
+                        disabled={!puede('puntos.config')}
+                        value={config.data.minimo_canje}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => config.setData('minimo_canje', e.target.value)}
+                        error={config.errors.minimo_canje}
+                    />
+                </form>
+                {Number(config.data.soles_por_punto) > 0 && Number(config.data.valor_punto) > 0 && (
+                    <p className="mt-3 text-sm text-warm-600">
+                        Por cada S/ 100 que gasta, el cliente se lleva{' '}
+                        <strong>
+                            {soles((100 / Number(config.data.soles_por_punto)) * Number(config.data.valor_punto))}
+                        </strong>{' '}
+                        para su próxima visita (
+                        {((Number(config.data.valor_punto) / Number(config.data.soles_por_punto)) * 100).toFixed(1)}%).
+                    </p>
+                )}
+            </Modal>
 
             <Modal
                 open={ajustando}

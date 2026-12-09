@@ -39,8 +39,11 @@ type CompraForm struct {
 	Metodo      *string    `json:"metodo"`
 	DesdeCaja   bool       `json:"desde_caja"`
 	CuentaID    *int64     `json:"cuenta_id"`
-	Nota        *string    `json:"nota"`
-	Items       []ItemForm `json:"items"`
+	Operacion   *string    `json:"operacion"`
+	// Al contado puede pagarse en partes (efectivo y transferencia) que sumen el total.
+	Pagos []bancos.Parte `json:"pagos"`
+	Nota  *string        `json:"nota"`
+	Items []ItemForm     `json:"items"`
 }
 
 func (f *CompraForm) Rules() validation.Rules {
@@ -58,10 +61,11 @@ func (f *CompraForm) Rules() validation.Rules {
 		rule.Field(&f.Condicion, reglas.Requerido, reglas.Opcion(models.CondicionesCompra...)).Label("condición"),
 		rule.Field(&f.VenceEn).Label("vencimiento").Invalid("Escribe una fecha válida."),
 		rule.Field(&f.Metodo,
-			rule.When(f.Condicion == models.CompraContado, reglas.Requerido),
+			rule.When(f.Condicion == models.CompraContado && len(f.Pagos) == 0, reglas.Requerido),
 			reglas.Opcion(models.MetodosPago...),
 		).Label("método de pago"),
 		rule.Field(&f.Nota, reglas.MaxTexto(255)).Label("nota"),
+		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
 		rule.Field(&f.Items,
 			rule.Required.Message("Agrega al menos un ítem."),
 			rule.Max(80).Message("Registra como máximo :max ítems por compra."),
@@ -101,17 +105,14 @@ type Linea struct {
 	Codigo  *string
 }
 
-// Pago es lo que se paga al registrar una compra al contado.
-type Pago struct {
-	Metodo    string
-	DesdeCaja bool
-	CuentaID  *int64
-}
+// Pago es una parte de lo que se paga de una compra: con qué método y de dónde sale.
+type Pago = bancos.Parte
 
 // Registrar guarda la compra y sus ítems: los insumos entran al stock como lotes (y su costo pasa
 // a ser el último pagado) y los bienes se dan de alta en Activos fijos. Si es al contado, se paga
-// entera. Debe correr en una transacción. origen se agrega al motivo del kardex.
-func Registrar(ctx context.Context, compra *models.Compra, lineas []Linea, contado *Pago, userID int64, origen string) error {
+// entera con las partes de contado, que deben sumar el total (o bancos.NoCuadran; una sola parte sin
+// monto se lleva todo). Debe correr en una transacción. origen se agrega al motivo del kardex.
+func Registrar(ctx context.Context, compra *models.Compra, lineas []Linea, contado []Pago, userID int64, origen string) error {
 	total := numeric.Decimal{}
 	for n := range lineas {
 		item := &lineas[n].Item
@@ -181,12 +182,19 @@ func Registrar(ctx context.Context, compra *models.Compra, lineas []Linea, conta
 	}
 	compra.Items = items
 
-	if contado == nil || total.Sign() <= 0 {
+	if len(contado) == 0 || total.Sign() <= 0 {
 		return nil
 	}
-	_, err = Pagar(ctx, compra, *contado, total, userID, nil)
+	if contado, err = bancos.Completar(contado, total); err != nil {
+		return err
+	}
+	for _, p := range contado {
+		if _, err := Pagar(ctx, compra, p, p.Monto, userID, nil); err != nil {
+			return err
+		}
+	}
 
-	return err
+	return nil
 }
 
 // altaDeBien registra en Activos fijos el bien comprado; la cantidad se redondea a unidades.
@@ -224,7 +232,7 @@ func Pagar(ctx context.Context, compra *models.Compra, fuente Pago, monto numeri
 		return pago, err
 	}
 	if fuente.CuentaID != nil {
-		mov, err := bancos.Salida(ctx, *fuente.CuentaID, models.OrigenCompra, pago.Monto, concepto, userID)
+		mov, err := bancos.Salida(ctx, *fuente.CuentaID, models.OrigenCompra, pago.Monto, concepto, fuente.Operacion, userID)
 		if err != nil {
 			return pago, err
 		}
@@ -346,8 +354,17 @@ func Crear(r *web.Request) (models.Compra, *web.Response) {
 	if (form.DesdeCaja || form.CuentaID != nil) && (form.Condicion != models.CompraContado || form.Metodo == nil) {
 		return compra, web.Invalid("desde_caja", "Solo el pago al contado sale de la caja o de una cuenta.")
 	}
-	if form.Metodo != nil {
-		if fail := bancos.RevisarFuente(*form.Metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+	if len(form.Pagos) > 0 && form.Condicion != models.CompraContado {
+		return compra, web.Invalid("pagos", "Solo el pago al contado se divide en partes.")
+	}
+	var contado []Pago
+	if form.Condicion == models.CompraContado {
+		unica := Pago{DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID, Operacion: form.Operacion}
+		if form.Metodo != nil {
+			unica.Metodo = *form.Metodo
+		}
+		var fail *web.Response
+		if contado, fail = bancos.Partes(r, form.Pagos, unica); fail != nil {
 			return compra, fail
 		}
 	}
@@ -381,11 +398,6 @@ func Crear(r *web.Request) (models.Compra, *web.Response) {
 		}
 		compra.VenceEn = vence
 	}
-	var contado *Pago
-	if form.Condicion == models.CompraContado {
-		contado = &Pago{Metodo: *form.Metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID}
-	}
-
 	userID := models.CurrentUser(r).ID
 	err = db.Transaction(r, func(ctx context.Context) error {
 		return Registrar(ctx, &compra, lineas, contado, userID, "")

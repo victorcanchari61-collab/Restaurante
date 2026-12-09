@@ -41,7 +41,10 @@ type PagoForm struct {
 	Metodo     string          `json:"metodo"`
 	DesdeCaja  bool            `json:"desde_caja"`
 	CuentaID   *int64          `json:"cuenta_id"`
+	Operacion  *string         `json:"operacion"`
 	Nota       *string         `json:"nota"`
+	// Para pagarlo en partes (efectivo y transferencia); deben sumar lo que se paga.
+	Pagos []bancos.Parte `json:"pagos"`
 }
 
 func (f *PagoForm) Rules() validation.Rules {
@@ -56,8 +59,10 @@ func (f *PagoForm) Rules() validation.Rules {
 			Label("descuentos").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Desde, rule.When(sueldo, reglas.Requerido)).Label("desde").Invalid("Escribe una fecha válida."),
 		rule.Field(&f.Hasta, rule.When(sueldo, reglas.Requerido)).Label("hasta").Invalid("Escribe una fecha válida."),
-		rule.Field(&f.Metodo, reglas.Requerido, reglas.Opcion(models.MetodosPago...)).Label("método de pago"),
+		rule.Field(&f.Metodo, rule.When(len(f.Pagos) == 0, reglas.Requerido), reglas.Opcion(models.MetodosPago...)).
+			Label("método de pago"),
 		rule.Field(&f.CuentaID).Label("cuenta").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
 		rule.Field(&f.Nota, reglas.MaxTexto(255)).Label("nota"),
 	)
 }
@@ -96,7 +101,10 @@ func Pagar(r *web.Request) (models.EmpleadoPago, *web.Response) {
 	if form.Tipo == models.PagoSueldo && form.Hasta.Before(*form.Desde) {
 		return pago, web.Invalid("hasta", "El fin del periodo no puede ser antes del inicio.")
 	}
-	if fail := bancos.RevisarFuente(form.Metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+	partes, fail := bancos.Partes(r, form.Pagos, bancos.Parte{
+		Metodo: form.Metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID, Operacion: form.Operacion,
+	})
+	if fail != nil {
 		return pago, fail
 	}
 
@@ -116,7 +124,7 @@ func Pagar(r *web.Request) (models.EmpleadoPago, *web.Response) {
 		Tipo:       form.Tipo,
 		Fecha:      date.Of(models.Ahora()),
 		Monto:      form.Monto.Round(2),
-		Metodo:     form.Metodo,
+		Metodo:     bancos.MetodoDe(partes),
 		Estado:     models.PagoRegistrado,
 		Nota:       activos.Limpio(form.Nota),
 	}
@@ -148,7 +156,7 @@ func Pagar(r *web.Request) (models.EmpleadoPago, *web.Response) {
 				SucursalID: sucursal.ID, UserID: &userID, Categoria: "sueldos", Concepto: concepto,
 				Monto: pago.Total, Fecha: pago.Fecha, Metodo: pago.Metodo, TipoDoc: "ninguno", Estado: models.GastoRegistrado,
 			}
-			if err := gastos.Registrar(ctx, &gasto, form.DesdeCaja, form.CuentaID, userID); err != nil {
+			if err := gastos.Registrar(ctx, &gasto, partes, userID); err != nil {
 				return err
 			}
 			pago.GastoID = &gasto.ID

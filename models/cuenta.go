@@ -7,7 +7,22 @@ import (
 	"go.laravel.com/numeric"
 )
 
-var TiposCuenta = []string{"banco", "billetera", "otro"}
+var TiposCuenta = []string{"banco", "otro"}
+
+// MetodosDigitales son los cobros que no quedan en la caja: caen en la cuenta de su medio de cobro.
+var MetodosDigitales = []string{PagoYape, PagoPlin, PagoTarjeta, PagoTransferencia}
+
+var nombresMetodo = map[string]string{
+	PagoEfectivo: "efectivo", PagoYape: "Yape", PagoPlin: "Plin", PagoTarjeta: "POS", PagoTransferencia: "cuenta",
+}
+
+// NombreMetodo es el método como lo dice el cajero: Yape, Plin, POS.
+func NombreMetodo(metodo string) string {
+	if n, ok := nombresMetodo[metodo]; ok {
+		return n
+	}
+	return metodo
+}
 
 const (
 	CuentaIngreso = "ingreso"
@@ -18,12 +33,15 @@ const (
 	OrigenDeposito      = "deposito"
 	OrigenCompra        = "compra"
 	OrigenGasto         = "gasto"
+	OrigenVenta         = "venta"
+	OrigenNota          = "nota"
 
 	MovimientoVigente = "vigente"
 	MovimientoAnulado = "anulado"
 )
 
-// Cuenta es un lugar donde está la plata fuera de la caja: una cuenta de banco, Yape, Plin.
+// Cuenta es donde está la plata fuera de la caja: una cuenta de banco (u otra, como una caja fuerte).
+// Yape, Plin y el POS no son cuentas: son medios de cobro que caen en una.
 type Cuenta struct {
 	ID           int64           `json:"id"`
 	Nombre       string          `json:"nombre"`
@@ -53,8 +71,10 @@ type CuentaMovimiento struct {
 	Monto            numeric.Decimal `json:"monto"`
 	Fecha            date.Date       `json:"fecha"`
 	Concepto         string          `json:"concepto"`
+	Operacion        *string         `json:"operacion"`
 	ParejaID         *int64          `json:"pareja_id"`
 	CajaMovimientoID *int64          `json:"caja_movimiento_id"`
+	PagoID           *int64          `json:"pago_id"`
 	Estado           string          `json:"estado"`
 	CreatedAt        time.Time       `json:"created_at"`
 	UpdatedAt        time.Time       `json:"updated_at"`
@@ -64,4 +84,24 @@ type CuentaMovimiento struct {
 
 func (CuentaMovimiento) TableName() string {
 	return "cuenta_movimientos"
+}
+
+// MedioCobro es un Yape, Plin, POS o cuenta para transferencias de una sucursal (puede haber varios
+// del mismo método): no tiene saldo, lo que se cobra por él entra a su cuenta.
+type MedioCobro struct {
+	ID         int64     `json:"id"`
+	SucursalID int64     `json:"sucursal_id"`
+	Metodo     string    `json:"metodo"`
+	Nombre     string    `json:"nombre"`
+	CuentaID   int64     `json:"cuenta_id"`
+	Activo     bool      `json:"activo"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+
+	Cuenta   *Cuenta   `json:"cuenta,omitzero" model:"belongs_to"`
+	Sucursal *Sucursal `json:"sucursal,omitzero" model:"belongs_to"`
+}
+
+func (MedioCobro) TableName() string {
+	return "medios_cobro"
 }

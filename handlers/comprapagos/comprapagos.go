@@ -24,6 +24,7 @@ type PagoForm struct {
 	Monto     numeric.Decimal `json:"monto"`
 	DesdeCaja bool            `json:"desde_caja"`
 	CuentaID  *int64          `json:"cuenta_id"`
+	Operacion *string         `json:"operacion"`
 	Nota      *string         `json:"nota"`
 }
 
@@ -33,6 +34,7 @@ func (f *PagoForm) Rules() validation.Rules {
 		rule.Field(&f.Monto, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
 			Label("monto").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.CuentaID).Label("cuenta").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
 		rule.Field(&f.Nota, reglas.MaxTexto(150)).Label("nota"),
 	)
 }
@@ -63,13 +65,13 @@ func Abonar(r *web.Request) (models.CompraPago, *web.Response) {
 	if form.Monto.Round(2).Cmp(debe) > 0 {
 		return pago, web.Invalid("monto", "Es más de lo que se debe (S/ "+debe.Round(2).String()+").")
 	}
-	if fail := bancos.RevisarFuente(form.Metodo, form.DesdeCaja, form.CuentaID); fail != nil {
+	if fail := bancos.RevisarFuente(r, form.Metodo, form.DesdeCaja, form.CuentaID, bancos.Limpia(form.Operacion)); fail != nil {
 		return pago, fail
 	}
 
 	userID := models.CurrentUser(r).ID
 	err = db.Transaction(r, func(ctx context.Context) error {
-		fuente := compras.Pago{Metodo: form.Metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID}
+		fuente := compras.Pago{Metodo: form.Metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID, Operacion: bancos.Limpia(form.Operacion)}
 		pago, err = compras.Pagar(ctx, &compra, fuente, form.Monto, userID, activos.Limpio(form.Nota))
 		return err
 	})

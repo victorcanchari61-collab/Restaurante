@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -18,6 +19,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/bancos"
 	"app/handlers/cajas"
 	"app/handlers/comprobantes"
 	"app/handlers/sucursalactiva"
@@ -36,6 +38,9 @@ type NotaForm struct {
 	Conceptos []ConceptoForm `json:"conceptos"`
 	// Registra en la caja abierta la devolución (crédito) o el cobro (débito) en efectivo.
 	Caja bool `json:"caja"`
+	// O desde/hacia una cuenta bancaria (Yape, transferencia), con su número de operación.
+	CuentaID  *int64  `json:"cuenta_id"`
+	Operacion *string `json:"operacion"`
 }
 
 func (f *NotaForm) Rules() validation.Rules {
@@ -45,6 +50,8 @@ func (f *NotaForm) Rules() validation.Rules {
 		rule.Field(&f.Descripcion, reglas.MaxTexto(250)).Label("sustento"),
 		rule.Field(&f.Items, rule.Max(100).Message("Máximo :max platos.")).Label("platos"),
 		rule.Field(&f.Conceptos, rule.Max(20).Message("Máximo :max conceptos.")).Label("conceptos"),
+		rule.Field(&f.CuentaID).Label("cuenta").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
 	)
 }
 
@@ -125,6 +132,21 @@ func Emitir(r *web.Request) (models.Comprobante, *web.Response) {
 		return origen, web.Invalid("tipo", "El comprobante es de "+origen.Entorno+" y la facturación está en "+emisor.Entorno+".")
 	}
 
+	operacion := bancos.Limpia(form.Operacion)
+	if form.CuentaID != nil {
+		if form.Caja {
+			return origen, web.Invalid("cuenta_id", "La plata va por la caja o por una cuenta, no por las dos.")
+		}
+		if _, err := bancos.Activa(r, *form.CuentaID); err == bancos.ErrInactiva {
+			return origen, web.Invalid("cuenta_id", "Esa cuenta no existe o está desactivada.")
+		} else if err != nil {
+			return origen, web.Fail(err)
+		}
+		if fail := bancos.RevisarOperacion(r, *form.CuentaID, operacion, "operacion", true); fail != nil {
+			return origen, fail
+		}
+	}
+
 	sustento := nombreMotivo
 	if form.Descripcion != nil && strings.TrimSpace(*form.Descripcion) != "" {
 		sustento = strings.TrimSpace(*form.Descripcion)
@@ -165,6 +187,9 @@ func Emitir(r *web.Request) (models.Comprobante, *web.Response) {
 
 		if form.Caja {
 			return registrarEnCaja(ctx, nota, usuario)
+		}
+		if form.CuentaID != nil {
+			return registrarEnCuenta(ctx, nota, *form.CuentaID, operacion, usuario)
 		}
 		return nil
 	})
@@ -292,6 +317,17 @@ func registrarEnCaja(ctx context.Context, nota models.Comprobante, usuario int64
 }
 
 var errSinCaja = errors.New("sin caja abierta")
+
+// registrarEnCuenta saca de la cuenta lo que se devuelve (crédito) o mete lo que se cobra (débito).
+func registrarEnCuenta(ctx context.Context, nota models.Comprobante, cuentaID int64, operacion *string, usuario int64) error {
+	tipo, concepto := models.CuentaEgreso, "Devolución por nota de crédito "+nota.Documento()
+	if nota.Tipo == models.TipoNotaDebito {
+		tipo, concepto = models.CuentaIngreso, "Cobro de nota de débito "+nota.Documento()
+	}
+	_, err := bancos.Mover(ctx, cuentaID, tipo, models.OrigenNota, nota.Total, date.Of(models.Ahora()), concepto, operacion, usuario)
+
+	return err
+}
 
 func Store(r *web.Request) *web.Response {
 	nota, fail := Emitir(r)

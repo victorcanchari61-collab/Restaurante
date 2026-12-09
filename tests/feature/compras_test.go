@@ -89,6 +89,22 @@ func TestCompraAlContadoEntraAlStockYSaleDeLaCaja(t *testing.T) {
 	client.AssertDatabaseHas("caja_movimientos", db.Values{"caja_id": caja.ID, "tipo": "ingreso", "monto": "345.00"})
 	api.PostJSON(anular, map[string]any{"motivo": "Otra vez"}).AssertInvalid("motivo")
 
+	// Al contado en partes: S/ 5 en efectivo de la caja y el resto con tarjeta, sin pasar por la caja.
+	partida := map[string]any{
+		"tipo_doc": "ninguno", "condicion": "contado", "items": []map[string]any{{"descripcion": "Ollas", "unidad": "und", "cantidad": "2", "costo": "10"}},
+		"pagos": []map[string]any{{"metodo": "efectivo", "monto": "5", "desde_caja": true}, {"metodo": "tarjeta", "monto": "10"}},
+	}
+	api.PostJSON(ruta, partida).AssertInvalidMessage("pagos", "Los pagos suman S/ 15.00 y el total es S/ 20.00.")
+	partida["pagos"].([]map[string]any)[1]["monto"] = "15"
+	api.PostJSON(ruta, partida).AssertCreated().AssertJSONPath("data.pagado", "20.00")
+	client.AssertDatabaseHas("caja_movimientos", db.Values{"caja_id": caja.ID, "tipo": "egreso", "monto": "5.00"})
+	client.AssertDatabaseHas("compra_pagos", db.Values{"metodo": "tarjeta", "monto": "15.00", "caja_movimiento_id": nil})
+	api.PostJSON(ruta, map[string]any{
+		"tipo_doc": "ninguno", "condicion": "credito", "proveedor_id": proveedor.ID,
+		"items": []map[string]any{{"descripcion": "Vasos", "unidad": "und", "cantidad": "1", "costo": "5"}},
+		"pagos": []map[string]any{{"metodo": "efectivo", "monto": "5"}},
+	}).AssertInvalidMessage("pagos", "Solo el pago al contado se divide en partes.")
+
 	api.Get("/compras").AssertRedirectContains("/compras")
 	api.Get("/sucursales/" + itoa(sucursal.ID) + "/compras").AssertOK().AssertInertia("Compras/Index")
 	api.Get("/proveedores").AssertOK().AssertInertia("Proveedores/Index")

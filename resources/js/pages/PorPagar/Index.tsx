@@ -49,6 +49,7 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
         monto: '',
         desde_caja: false,
         cuenta_id: '' as number | '',
+        operacion: '',
         nota: '',
     });
     const semana = sumarDias(hoy, 7);
@@ -65,6 +66,7 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
             monto: debe(c).toFixed(2),
             desde_caja: false,
             cuenta_id: '',
+            operacion: '',
             nota: '',
         });
         pago.clearErrors();
@@ -76,7 +78,7 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
         if (!pagando) return;
         pago.transform((x) => ({
             ...x,
-            ...fuente(x.metodo, cajaAbierta, x.desde_caja, x.cuenta_id),
+            ...fuente(x.metodo, cajaAbierta, x.desde_caja, x.cuenta_id, x.operacion),
             nota: x.nota || null,
         }));
         pago.post(`/compras/${pagando.id}/pagos`, { preserveScroll: true, onSuccess: () => setPagando(null) });
@@ -251,8 +253,11 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
                         cuentas={cuentas}
                         desdeCaja={pago.data.desde_caja}
                         cuentaId={pago.data.cuenta_id}
+                        operacion={pago.data.operacion}
                         onCaja={(v) => pago.setData('desde_caja', v)}
                         onCuenta={(v) => pago.setData('cuenta_id', v)}
+                        onOperacion={(v) => pago.setData('operacion', v)}
+                        errorOperacion={pago.errors.operacion}
                         error={pago.errors.desde_caja ?? pago.errors.cuenta_id}
                     />
                     <div className="col-span-2">

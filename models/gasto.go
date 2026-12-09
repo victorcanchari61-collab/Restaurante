@@ -28,19 +28,34 @@ type Gasto struct {
 	Metodo           string          `json:"metodo"`
 	TipoDoc          string          `json:"tipo_doc"`
 	Numero           *string         `json:"numero"`
-	CajaMovimientoID *int64          `json:"caja_movimiento_id"`
-	// La salida de un banco o billetera, si se pagó desde una cuenta.
-	CuentaMovimientoID *int64     `json:"cuenta_movimiento_id"`
 	Estado             string     `json:"estado"`
 	AnuladoEn          *time.Time `json:"anulado_en"`
 	MotivoAnulacion    *string    `json:"motivo_anulacion"`
 	CreatedAt          time.Time  `json:"created_at"`
 	UpdatedAt          time.Time  `json:"updated_at"`
 
-	Proveedor *Proveedor `json:"proveedor,omitzero" model:"belongs_to"`
-	User      *User      `json:"user,omitzero" model:"belongs_to"`
+	Proveedor *Proveedor  `json:"proveedor,omitzero" model:"belongs_to"`
+	User      *User       `json:"user,omitzero" model:"belongs_to"`
+	Pagos     []GastoPago `json:"pagos,omitzero" model:"has_many"`
 }
 
 func (Gasto) TableName() string {
 	return "gastos"
+}
+
+// GastoPago es una parte de lo que se pagó del gasto: con qué método y de dónde salió (la caja,
+// una cuenta, o ninguna de las dos si solo se anotó).
+type GastoPago struct {
+	ID                 int64           `json:"id"`
+	GastoID            int64           `json:"gasto_id"`
+	Metodo             string          `json:"metodo"`
+	Monto              numeric.Decimal `json:"monto"`
+	CajaMovimientoID   *int64          `json:"caja_movimiento_id"`
+	CuentaMovimientoID *int64          `json:"cuenta_movimiento_id"`
+	CreatedAt          time.Time       `json:"created_at"`
+	UpdatedAt          time.Time       `json:"updated_at"`
+}
+
+func (GastoPago) TableName() string {
+	return "gasto_pagos"
 }

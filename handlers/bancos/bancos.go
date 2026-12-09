@@ -167,6 +167,7 @@ func Index(r *web.Request) *web.Response {
 		cuentas     []ConSaldo
 		movimientos []models.CuentaMovimiento
 		sucursales  []models.Sucursal
+		medios      []models.MedioCobro
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -185,8 +186,14 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if medios, err = model.Query[models.MedioCobro]().With("cuenta").WhereIn("sucursal_id", idsDe(sucursales)).
+		OrderBy("sucursal_id").OrderBy("metodo").OrderBy("nombre").Get(r); err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Bancos/Index", inertia.Props{
+		"medios":      medios,
+		"metodos":     models.MetodosDigitales,
 		"cuentas":     cuentas,
 		"movimientos": movimientos,
 		"sucursales":  sucursales,
@@ -223,6 +230,15 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Cuenta eliminada")
 
 	return web.Back()
+}
+
+func idsDe(sucursales []models.Sucursal) []any {
+	ids := []any{0}
+	for _, s := range sucursales {
+		ids = append(ids, s.ID)
+	}
+
+	return ids
 }
 
 // Activas son las cuentas de las que se puede pagar, para elegir en los formularios.

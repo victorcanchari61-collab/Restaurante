@@ -1,7 +1,8 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Ban, CalendarDays, HandCoins, Hourglass, Wallet } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import FuentePago, { fuente, type CuentaPago } from '@/components/FuentePago';
+import type { CuentaPago } from '@/components/FuentePago';
+import PagoEnPartes, { pagoParaEnviar, type Parte } from '@/components/PagoEnPartes';
 import PageHeader from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
@@ -79,6 +80,8 @@ export default function PlanillaIndex({
         metodo: 'efectivo',
         desde_caja: false,
         cuenta_id: '' as number | '',
+        operacion: '',
+        partes: [] as Parte[],
         nota: '',
     };
     const form = useForm(vacio);
@@ -110,7 +113,8 @@ export default function PlanillaIndex({
             descuentos: d.descuentos || '0',
             desde: tipo === 'sueldo' ? d.desde : null,
             hasta: tipo === 'sueldo' ? d.hasta : null,
-            ...fuente(d.metodo, caja_abierta, d.desde_caja, d.cuenta_id),
+            ...pagoParaEnviar(d, caja_abierta),
+            partes: undefined,
             nota: d.nota || null,
         }));
         form.post(`/sucursales/${sucursal.id}/planilla`, { preserveScroll: true, onSuccess: () => setTipo(null) });
@@ -347,14 +351,6 @@ export default function PlanillaIndex({
                         min="0"
                         {...campo('monto')}
                     />
-                    <Select
-                        label="Pagado con"
-                        icon={null}
-                        value={form.data.metodo}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) => form.setData('metodo', e.target.value)}
-                        error={form.errors.metodo}
-                        options={metodos.map((m) => ({ value: m, label: METODOS[m] ?? m }))}
-                    />
                     {tipo === 'sueldo' && (
                         <>
                             <Input
@@ -380,16 +376,14 @@ export default function PlanillaIndex({
                             )}
                         </>
                     )}
-                    <FuentePago
-                        className="col-span-2"
-                        metodo={form.data.metodo}
+                    <PagoEnPartes
+                        datos={form.data}
+                        onCambiar={(c) => form.setData((d) => ({ ...d, ...c }))}
+                        total={tipo === 'sueldo' ? Math.max(neto, 0) : Number(form.data.monto || 0)}
+                        metodos={metodos}
                         cajaAbierta={caja_abierta}
                         cuentas={cuentas}
-                        desdeCaja={form.data.desde_caja}
-                        cuentaId={form.data.cuenta_id}
-                        onCaja={(v) => form.setData('desde_caja', v)}
-                        onCuenta={(v) => form.setData('cuenta_id', v)}
-                        error={form.errors.desde_caja ?? form.errors.cuenta_id}
+                        errores={form.errors as Record<string, string>}
                     />
                     <div className="col-span-2">
                         <Input label="Nota" opcional {...campo('nota')} />

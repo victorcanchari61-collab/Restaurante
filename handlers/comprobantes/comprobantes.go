@@ -510,6 +510,7 @@ func Vista(r *web.Request, vista string, listar func(context.Context, int64) ([]
 		lista      []models.Comprobante
 		sucursales []models.Sucursal
 		emisor     *models.Emisor
+		cuentas    []models.Cuenta
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -522,6 +523,11 @@ func Vista(r *web.Request, vista string, listar func(context.Context, int64) ([]
 		},
 		func(ctx context.Context) (err error) {
 			emisor, err = EmisorActual(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			// Para devolver (o cobrar) una nota por una cuenta.
+			cuentas, err = model.Query[models.Cuenta]().WhereEq("activo", true).OrderBy("nombre").Get(ctx)
 			return err
 		},
 	)
@@ -542,5 +548,6 @@ func Vista(r *web.Request, vista string, listar func(context.Context, int64) ([]
 		"comprobantes": lista,
 		"entorno":      entorno,
 		"vista":        vista,
+		"cuentas":      cuentas,
 	})
 }

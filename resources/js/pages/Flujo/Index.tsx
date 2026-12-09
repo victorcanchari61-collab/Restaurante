@@ -156,12 +156,7 @@ export default function FlujoIndex({ flujo, sucursales, hoy }: Props) {
                     icono={Scale}
                     tono={neto >= 0 ? 'modulo' : 'rojo'}
                 />
-                <TarjetaResumen
-                    label="Hoy en bancos y billeteras"
-                    valor={soles(flujo.en_cuentas)}
-                    icono={PiggyBank}
-                    tono="neutro"
-                />
+                <TarjetaResumen label="Hoy en bancos" valor={soles(flujo.en_cuentas)} icono={PiggyBank} tono="neutro" />
             </div>
 
             <Card title="Entradas y salidas por día" className="mb-4">

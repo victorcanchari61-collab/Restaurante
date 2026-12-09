@@ -87,7 +87,7 @@ func TestPromocionesCuponYPuntosAlCobrar(t *testing.T) {
 	caja.PostJSON(otra+"/cobro", map[string]any{"pagos": pago("40"), "cupon": "bienvenida"}).
 		AssertInvalidMessage("cupon", "Ese cupón ya se usó todas las veces que permitía.")
 	bienvenida, _ := model.Query[models.Cupon]().WhereEq("codigo", "BIENVENIDA").First(client.Context())
-	api.DeleteJSON("/api/cupones/"+itoa(bienvenida.ID)).AssertInvalid("cupon")
+	api.DeleteJSON("/api/cupones/" + itoa(bienvenida.ID)).AssertInvalid("cupon")
 
 	api.GetJSON("/api/puntos").AssertOK().AssertJSONCount("data.clientes", 1).AssertJSONCount("data.movimientos", 3)
 	api.Get("/promociones").AssertOK().AssertInertia("Promociones/Index")

@@ -1,5 +1,5 @@
 import type { ChangeEvent } from 'react';
-import { Select } from '@/components/ui';
+import { Input, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 
 export interface CuentaPago {
@@ -9,7 +9,7 @@ export interface CuentaPago {
 
 /**
  * De dónde sale un pago: en efectivo, de la caja abierta; con otro método, de una cuenta
- * (banco, Yape…). Sin elegir nada, solo se registra el pago.
+ * bancaria, con su N° de operación. Sin elegir nada, solo se registra el pago.
  */
 export default function FuentePago({
     metodo,
@@ -17,9 +17,12 @@ export default function FuentePago({
     cuentas,
     desdeCaja,
     cuentaId,
+    operacion,
     onCaja,
     onCuenta,
+    onOperacion,
     error,
+    errorOperacion,
     className,
 }: {
     metodo: string | null;
@@ -27,9 +30,12 @@ export default function FuentePago({
     cuentas: CuentaPago[];
     desdeCaja: boolean;
     cuentaId: number | '';
+    operacion: string;
     onCaja: (v: boolean) => void;
     onCuenta: (v: number | '') => void;
+    onOperacion: (v: string) => void;
     error?: string;
+    errorOperacion?: string;
     className?: string;
 }) {
     if (!metodo) return null;
@@ -58,7 +64,7 @@ export default function FuentePago({
     if (cuentas.length === 0) return null;
 
     return (
-        <div className={className}>
+        <div className={cn('grid gap-3', cuentaId !== '' && 'sm:grid-cols-2', className)}>
             <Select
                 label="Sale de la cuenta"
                 icon={null}
@@ -68,14 +74,31 @@ export default function FuentePago({
                 error={error}
                 options={[{ value: '', label: 'Ninguna' }, ...cuentas.map((c) => ({ value: c.id, label: c.nombre }))]}
             />
+            {cuentaId !== '' && (
+                <Input
+                    label="N° de operación"
+                    maxLength={40}
+                    value={operacion}
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => onOperacion(e.target.value)}
+                    error={errorOperacion}
+                />
+            )}
         </div>
     );
 }
 
-/** Lo que se manda al servidor según el método: la caja solo con efectivo, la cuenta solo sin él. */
-export function fuente(metodo: string | null, cajaAbierta: boolean, desdeCaja: boolean, cuentaId: number | '') {
+/** Lo que se manda al servidor según el método: la caja solo con efectivo, la cuenta (y su operación) solo sin él. */
+export function fuente(
+    metodo: string | null,
+    cajaAbierta: boolean,
+    desdeCaja: boolean,
+    cuentaId: number | '',
+    operacion: string,
+) {
+    const cuenta = metodo && metodo !== 'efectivo' && cuentaId ? cuentaId : null;
     return {
         desde_caja: metodo === 'efectivo' && cajaAbierta && desdeCaja,
-        cuenta_id: metodo && metodo !== 'efectivo' && cuentaId ? cuentaId : null,
+        cuenta_id: cuenta,
+        operacion: cuenta ? operacion : null,
     };
 }

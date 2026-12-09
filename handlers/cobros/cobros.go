@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/bancos"
 	"app/handlers/cajas"
 	"app/handlers/clientes"
 	"app/handlers/comprobantes"
@@ -58,6 +59,10 @@ type PagoForm struct {
 	Metodo   string           `json:"metodo"`
 	Monto    numeric.Decimal  `json:"monto"`
 	Recibido *numeric.Decimal `json:"recibido"`
+	// N° de operación de Yape, Plin, tarjeta o transferencia; opcional para no frenar la caja.
+	Operacion *string `json:"operacion"`
+	// A cuál Yape (o Plin, POS…) entró, si la sucursal tiene varios.
+	MedioCobroID *int64 `json:"medio_cobro_id"`
 }
 
 func (p *PagoForm) Rules() validation.Rules {
@@ -67,6 +72,8 @@ func (p *PagoForm) Rules() validation.Rules {
 			Label("monto").Invalid(reglas.NoEsNumero),
 		rule.Field(&p.Recibido, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
 			Label("recibido").Invalid(reglas.NoEsNumero),
+		rule.Field(&p.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
+		rule.Field(&p.MedioCobroID).Label("medio de cobro").Invalid(reglas.NoEsNumero),
 	)
 }
 
@@ -79,6 +86,10 @@ func pagosDe(form CobroForm) ([]models.Pago, numeric.Decimal, *web.Response) {
 			return nil, suma, web.Invalid(fmt.Sprintf("pagos.%d.monto", i), "El monto debe ser mayor que 0.")
 		}
 		pago := models.Pago{Metodo: p.Metodo, Monto: p.Monto.Round(2)}
+		if p.Metodo != models.PagoEfectivo {
+			pago.Operacion = bancos.Limpia(p.Operacion)
+			pago.MedioCobroID = p.MedioCobroID
+		}
 		if p.Metodo == models.PagoEfectivo && p.Recibido != nil {
 			if p.Recibido.Cmp(p.Monto) < 0 {
 				return nil, suma, web.Invalid(fmt.Sprintf("pagos.%d.recibido", i), "Lo recibido no alcanza para el monto.")
@@ -91,6 +102,33 @@ func pagosDe(form CobroForm) ([]models.Pago, numeric.Decimal, *web.Response) {
 	}
 
 	return pagos, suma, nil
+}
+
+// medios fija a qué medio de cobro entró cada pago y avisa si su N° de operación ya está en la
+// cuenta de ese medio.
+func medios(ctx context.Context, sucursalID int64, pagos []models.Pago) *web.Response {
+	for i := range pagos {
+		p := &pagos[i]
+		medio, err := bancos.MedioDe(ctx, sucursalID, p.Metodo, p.MedioCobroID)
+		switch {
+		case err == bancos.ErrEligeMedio:
+			return web.Invalid(fmt.Sprintf("pagos.%d.medio_cobro_id", i), "Elige a cuál "+models.NombreMetodo(p.Metodo)+" entró.")
+		case err == bancos.ErrMedioAjeno:
+			return web.Invalid(fmt.Sprintf("pagos.%d.medio_cobro_id", i), "Ese medio no es de esta sucursal o está desactivado.")
+		case err != nil:
+			return web.Fail(err)
+		}
+		p.MedioCobroID = nil
+		if medio == nil {
+			continue
+		}
+		p.MedioCobroID = &medio.ID
+		if fail := bancos.RevisarOperacion(ctx, medio.CuentaID, p.Operacion, fmt.Sprintf("pagos.%d.operacion", i), false); fail != nil {
+			return fail
+		}
+	}
+
+	return nil
 }
 
 var errSinComprobante = errors.New("comprobante no emitido")
@@ -111,6 +149,9 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 	}
 	pagos, suma, fail := pagosDe(form)
 	if fail != nil {
+		return pedido, fail
+	}
+	if fail := medios(r, pedido.SucursalID, pagos); fail != nil {
 		return pedido, fail
 	}
 
@@ -177,6 +218,9 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 		for i := range pagos {
 			pagos[i].PedidoID, pagos[i].CajaID, pagos[i].UserID = pedido.ID, caja.ID, cajero
 			if err := model.Create(ctx, &pagos[i]); err != nil {
+				return err
+			}
+			if err := bancos.Cobrado(ctx, pagos[i], fmt.Sprintf("Venta · pedido #%d", pedido.ID)); err != nil {
 				return err
 			}
 		}

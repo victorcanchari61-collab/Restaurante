@@ -93,7 +93,7 @@ func TestDeliveryConZonaRepartidorYEnvioEnLaCuenta(t *testing.T) {
 	}
 
 	// Una zona con pedidos no se borra.
-	api.DeleteJSON("/api/zonas/"+itoa(surco.ID)).AssertInvalid("zona")
+	api.DeleteJSON("/api/zonas/" + itoa(surco.ID)).AssertInvalid("zona")
 	api.DeleteJSON("/api/zonas/" + itoa(miraflores.ID)).AssertNoContent()
 
 	api.Get("/delivery").AssertRedirect("/sucursales/" + itoa(sucursal.ID) + "/delivery")

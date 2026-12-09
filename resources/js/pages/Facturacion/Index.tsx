@@ -7,6 +7,7 @@ import {
     Hash,
     KeyRound,
     MapPin,
+    Pencil,
     Percent,
     Plus,
     Rocket,
@@ -16,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Alert, Badge, Button, Input, Seccion, Select } from '@/components/ui';
+import { Alert, Badge, Button, Input, Modal, Seccion, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 
@@ -79,9 +80,23 @@ export default function FacturacionIndex({ emisor, tieneClave, listo, sucursales
         clave_sol: '',
     });
 
+    const [editando, setEditando] = useState(false);
+
+    const abrirDatos = () => {
+        form.clearErrors();
+        form.setData('clave_sol', '');
+        setEditando(true);
+    };
+
     const guardar = (e: FormEvent) => {
         e.preventDefault();
-        form.put('/facturacion', { ...opciones, onSuccess: () => form.setData('clave_sol', '') });
+        form.put('/facturacion', {
+            ...opciones,
+            onSuccess: () => {
+                form.setData('clave_sol', '');
+                setEditando(false);
+            },
+        });
     };
 
     const usarPrueba = () =>
@@ -122,7 +137,61 @@ export default function FacturacionIndex({ emisor, tieneClave, listo, sucursales
             )}
 
             <div className="grid gap-4 xl:grid-cols-2">
-                <form onSubmit={guardar} className="space-y-4">
+                <Seccion
+                    title="Empresa y conexión con SUNAT"
+                    extra={
+                        <Button type="button" variant="secondary" size="sm" onClick={abrirDatos}>
+                            <Pencil className="h-4 w-4" /> {emisor ? 'Editar datos' : 'Configurar'}
+                        </Button>
+                    }
+                >
+                    {emisor ? (
+                        <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+                            <Dato label="RUC" valor={emisor.ruc} />
+                            <Dato label="IGV" valor={`${Number(emisor.tasa_igv)}%`} />
+                            <Dato label="Razón social" valor={emisor.razon_social} ancho />
+                            {emisor.nombre_comercial && (
+                                <Dato label="Nombre comercial" valor={emisor.nombre_comercial} ancho />
+                            )}
+                            <Dato
+                                label="Dirección fiscal"
+                                valor={`${emisor.direccion} · ${emisor.distrito}, ${emisor.provincia}, ${emisor.departamento} (${emisor.ubigeo})`}
+                                ancho
+                            />
+                            <Dato label="Entorno" valor={emisor.entorno === 'beta' ? 'Beta (pruebas)' : 'Producción'} />
+                            <Dato
+                                label="Usuario SOL"
+                                valor={`${emisor.usuario_sol ?? '—'} · clave ${tieneClave ? 'guardada' : 'pendiente'}`}
+                            />
+                        </dl>
+                    ) : (
+                        <p className="text-sm text-slate-500">Aún no hay datos de la empresa.</p>
+                    )}
+                </Seccion>
+
+                <div className="space-y-4">
+                    <Certificado emisor={emisor} />
+                    <Series sucursales={sucursales} />
+                </div>
+            </div>
+
+            <Modal
+                open={editando}
+                onClose={() => setEditando(false)}
+                title="Empresa y conexión con SUNAT"
+                size="2xl"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setEditando(false)}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="form-emisor" loading={form.processing}>
+                            Guardar datos
+                        </Button>
+                    </>
+                }
+            >
+                <form id="form-emisor" onSubmit={guardar} className="space-y-4">
                     <Seccion title="Empresa">
                         <div className="grid gap-3 sm:grid-cols-2">
                             <Input
@@ -257,19 +326,9 @@ export default function FacturacionIndex({ emisor, tieneClave, listo, sucursales
                                 error={form.errors.clave_sol}
                             />
                         </div>
-                        <div className="mt-4 flex justify-end">
-                            <Button type="submit" loading={form.processing}>
-                                Guardar datos
-                            </Button>
-                        </div>
                     </Seccion>
                 </form>
-
-                <div className="space-y-4">
-                    <Certificado emisor={emisor} />
-                    <Series sucursales={sucursales} />
-                </div>
-            </div>
+            </Modal>
         </AppLayout>
     );
 }
@@ -282,9 +341,18 @@ function Certificado({ emisor }: { emisor: Emisor | null }) {
     });
     const [generando, setGenerando] = useState(false);
 
+    const [subiendo, setSubiendo] = useState(false);
+
     const subir = (e: FormEvent) => {
         e.preventDefault();
-        form.post('/facturacion/certificado', { ...opciones, forceFormData: true, onSuccess: () => form.reset() });
+        form.post('/facturacion/certificado', {
+            ...opciones,
+            forceFormData: true,
+            onSuccess: () => {
+                form.reset();
+                setSubiendo(false);
+            },
+        });
     };
 
     const generar = () =>
@@ -301,11 +369,27 @@ function Certificado({ emisor }: { emisor: Emisor | null }) {
         <Seccion
             title="Certificado digital"
             extra={
-                emisor?.entorno === 'beta' && (
-                    <Button type="button" variant="secondary" size="sm" loading={generando} onClick={generar}>
-                        <FlaskConical className="h-4 w-4" /> Generar de prueba
+                <div className="flex gap-2">
+                    {emisor?.entorno === 'beta' && (
+                        <Button type="button" variant="secondary" size="sm" loading={generando} onClick={generar}>
+                            <FlaskConical className="h-4 w-4" /> Generar de prueba
+                        </Button>
+                    )}
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={!emisor}
+                        title={emisor ? '' : 'Primero guarda los datos de la empresa'}
+                        onClick={() => {
+                            form.reset();
+                            form.clearErrors();
+                            setSubiendo(true);
+                        }}
+                    >
+                        <Upload className="h-4 w-4" /> Subir certificado
                     </Button>
-                )
+                </div>
             }
         >
             {emisor?.certificado_titular ? (
@@ -325,36 +409,54 @@ function Certificado({ emisor }: { emisor: Emisor | null }) {
                 <p className="mb-4 text-sm text-slate-500">Aún no hay certificado.</p>
             )}
 
-            {form.errors.archivo && (
-                <Alert variant="error" className="mb-3">
-                    {form.errors.archivo}
-                </Alert>
-            )}
-
-            <form onSubmit={subir} className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
-                <label className="block">
-                    <span className="mb-1 block text-sm font-semibold text-slate-700">Archivo .pem o .pfx</span>
-                    <input
-                        type="file"
-                        accept=".pem,.pfx,.p12,.crt,.key"
-                        onChange={(e) => form.setData('archivo', e.target.files?.[0] ?? null)}
-                        className="block h-9 w-full cursor-pointer rounded-lg bg-field text-sm text-slate-600 file:mr-3 file:h-9 file:cursor-pointer file:border-0 file:bg-primary-600 file:px-3 file:text-sm file:font-semibold file:text-white"
+            <Modal
+                open={subiendo}
+                onClose={() => setSubiendo(false)}
+                title="Subir certificado digital"
+                size="md"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setSubiendo(false)}>
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="form-certificado"
+                            loading={form.processing}
+                            disabled={!form.data.archivo}
+                        >
+                            <Upload className="h-4 w-4" /> Subir
+                        </Button>
+                    </>
+                }
+            >
+                {form.errors.archivo && (
+                    <Alert variant="error" className="mb-3">
+                        {form.errors.archivo}
+                    </Alert>
+                )}
+                <form id="form-certificado" onSubmit={subir} className="grid gap-3">
+                    <label className="block">
+                        <span className="mb-1 block text-sm font-semibold text-slate-700">Archivo .pem o .pfx</span>
+                        <input
+                            type="file"
+                            accept=".pem,.pfx,.p12,.crt,.key"
+                            onChange={(e) => form.setData('archivo', e.target.files?.[0] ?? null)}
+                            className="block h-9 w-full cursor-pointer rounded-lg bg-field text-sm text-slate-600 file:mr-3 file:h-9 file:cursor-pointer file:border-0 file:bg-primary-600 file:px-3 file:text-sm file:font-semibold file:text-white"
+                        />
+                    </label>
+                    <Input
+                        label="Contraseña"
+                        icon={FileKey2}
+                        opcional
+                        type="password"
+                        autoComplete="new-password"
+                        value={form.data.clave}
+                        onChange={(e) => form.setData('clave', e.target.value)}
                     />
-                </label>
-                <Input
-                    label="Contraseña"
-                    icon={FileKey2}
-                    opcional
-                    type="password"
-                    autoComplete="new-password"
-                    value={form.data.clave}
-                    onChange={(e) => form.setData('clave', e.target.value)}
-                />
-                <Button type="submit" loading={form.processing} disabled={!emisor || !form.data.archivo}>
-                    <Upload className="h-4 w-4" /> Subir
-                </Button>
-            </form>
-            {!emisor && <p className="mt-2 text-xs text-slate-500">Primero guarda los datos de la empresa.</p>}
+                </form>
+            </Modal>
+            {!emisor && <p className="text-xs text-slate-500">Primero guarda los datos de la empresa.</p>}
         </Seccion>
     );
 }
@@ -383,20 +485,18 @@ function Series({ sucursales }: { sucursales: Props['sucursales'] }) {
                     <div key={suc.id}>
                         <div className="mb-2 flex items-center justify-between">
                             <h3 className="text-sm font-bold text-slate-800">{suc.nombre}</h3>
-                            {agregando !== suc.id && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                        form.reset();
-                                        form.clearErrors();
-                                        setAgregando(suc.id);
-                                    }}
-                                >
-                                    <Plus className="h-4 w-4" /> Serie
-                                </Button>
-                            )}
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    form.reset();
+                                    form.clearErrors();
+                                    setAgregando(suc.id);
+                                }}
+                            >
+                                <Plus className="h-4 w-4" /> Serie
+                            </Button>
                         </div>
                         {suc.series.length === 0 ? (
                             <p className="text-xs text-slate-500">
@@ -427,47 +527,64 @@ function Series({ sucursales }: { sucursales: Props['sucursales'] }) {
                                 ))}
                             </div>
                         )}
-                        {agregando === suc.id && (
-                            <form
-                                onSubmit={(e) => crear(e, suc.id)}
-                                className="mt-3 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[10rem_1fr_8rem_auto] sm:items-end"
-                            >
-                                <Select
-                                    label="Tipo"
-                                    icon={null}
-                                    value={form.data.tipo}
-                                    onChange={(e) => form.setData('tipo', e.target.value as Tipo)}
-                                    options={(Object.keys(TIPOS) as Tipo[]).map((t) => ({ value: t, label: TIPOS[t] }))}
-                                />
-                                <Input
-                                    label="Serie"
-                                    maxLength={4}
-                                    placeholder={EJEMPLO[form.data.tipo]}
-                                    value={form.data.serie}
-                                    onChange={(e) => form.setData('serie', e.target.value.toUpperCase())}
-                                    error={form.errors.serie}
-                                />
-                                <Input
-                                    label="Último N°"
-                                    type="number"
-                                    min="0"
-                                    value={form.data.ultimo}
-                                    onChange={(e) => form.setData('ultimo', e.target.value)}
-                                    error={form.errors.ultimo}
-                                />
-                                <div className="flex gap-1">
-                                    <Button type="button" variant="secondary" onClick={() => setAgregando(null)}>
-                                        Cancelar
-                                    </Button>
-                                    <Button type="submit" loading={form.processing}>
-                                        Crear
-                                    </Button>
-                                </div>
-                            </form>
-                        )}
                     </div>
                 ))}
             </div>
+            <Modal
+                open={agregando !== null}
+                onClose={() => setAgregando(null)}
+                title={`Nueva serie · ${sucursales.find((x) => x.id === agregando)?.nombre ?? ''}`}
+                size="md"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setAgregando(null)}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="form-serie" loading={form.processing}>
+                            Crear
+                        </Button>
+                    </>
+                }
+            >
+                <form
+                    id="form-serie"
+                    onSubmit={(e) => agregando !== null && crear(e, agregando)}
+                    className="grid grid-cols-3 gap-3"
+                >
+                    <Select
+                        label="Tipo"
+                        icon={null}
+                        value={form.data.tipo}
+                        onChange={(e) => form.setData('tipo', e.target.value as Tipo)}
+                        options={(Object.keys(TIPOS) as Tipo[]).map((t) => ({ value: t, label: TIPOS[t] }))}
+                    />
+                    <Input
+                        label="Serie"
+                        maxLength={4}
+                        placeholder={EJEMPLO[form.data.tipo]}
+                        value={form.data.serie}
+                        onChange={(e) => form.setData('serie', e.target.value.toUpperCase())}
+                        error={form.errors.serie}
+                    />
+                    <Input
+                        label="Último N°"
+                        type="number"
+                        min="0"
+                        value={form.data.ultimo}
+                        onChange={(e) => form.setData('ultimo', e.target.value)}
+                        error={form.errors.ultimo}
+                    />
+                </form>
+            </Modal>
         </Seccion>
+    );
+}
+
+function Dato({ label, valor, ancho }: { label: string; valor: string; ancho?: boolean }) {
+    return (
+        <div className={cn(ancho && 'sm:col-span-2')}>
+            <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+            <dd className="text-slate-900">{valor}</dd>
+        </div>
     );
 }

@@ -38,7 +38,7 @@ var Catalogo = []Pantalla{
 	{"gasto", "Gastos", "Compras", []string{"list", "create", "anular"}},
 
 	{"porpagar", "Cuentas por pagar", "Tesorería", []string{"list"}},
-	{"cuenta", "Bancos y billeteras", "Tesorería", []string{"list", "create", "edit", "delete", "movimiento"}},
+	{"cuenta", "Bancos y medios de cobro", "Tesorería", []string{"list", "create", "edit", "delete", "movimiento"}},
 	{"flujo", "Flujo de caja", "Tesorería", []string{"list"}},
 
 	{"reparto", "Pedidos delivery", "Delivery", []string{"list", "estado"}},

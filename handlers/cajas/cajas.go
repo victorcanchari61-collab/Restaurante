@@ -205,6 +205,7 @@ func Show(r *web.Request) *web.Response {
 		sucursales  []models.Sucursal
 		facturacion comprobantes.Facturacion
 		conDoc      []models.Cliente
+		medios      []models.MedioCobro
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -233,6 +234,12 @@ func Show(r *web.Request) *web.Response {
 			conDoc, err = clientes.Frecuentes(ctx)
 			return err
 		},
+		func(ctx context.Context) (err error) {
+			// Para elegir a cuál Yape (o Plin, POS…) entró un pago cuando hay más de uno.
+			medios, err = model.Query[models.MedioCobro]().
+				WhereEq("sucursal_id", sucursal.ID).WhereEq("activo", true).OrderBy("nombre").Get(ctx)
+			return err
+		},
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -254,6 +261,7 @@ func Show(r *web.Request) *web.Response {
 		"metodos":     models.MetodosPago,
 		"facturacion": facturacion,
 		"clientes":    conDoc,
+		"medios":      medios,
 	})
 }
 

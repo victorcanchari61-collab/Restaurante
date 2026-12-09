@@ -26,6 +26,7 @@ type DepositoForm struct {
 	SucursalID int64           `json:"sucursal_id"`
 	Monto      numeric.Decimal `json:"monto"`
 	Concepto   *string         `json:"concepto"`
+	Operacion  *string         `json:"operacion"`
 }
 
 func (f *DepositoForm) Rules() validation.Rules {
@@ -34,6 +35,7 @@ func (f *DepositoForm) Rules() validation.Rules {
 		rule.Field(&f.Monto, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(999999999)).
 			Label("monto").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Concepto, reglas.MaxTexto(100)).Label("concepto"),
+		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
 	)
 }
 
@@ -55,6 +57,10 @@ func Depositar(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 	}
 	if form.Monto.Sign() <= 0 {
 		return mov, web.Invalid("monto", "El monto debe ser mayor que 0.")
+	}
+	operacion := bancos.Limpia(form.Operacion)
+	if fail := bancos.RevisarOperacion(r, cuenta.ID, operacion, "operacion", true); fail != nil {
+		return mov, fail
 	}
 	user := models.CurrentUser(r)
 	if !user.EnSucursal(form.SucursalID) {
@@ -78,7 +84,7 @@ func Depositar(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 			return err
 		}
 		mov, err = bancos.Mover(ctx, cuenta.ID, models.CuentaIngreso, models.OrigenDeposito, form.Monto,
-			date.Of(models.Ahora()), concepto, user.ID)
+			date.Of(models.Ahora()), concepto, operacion, user.ID)
 		if err != nil {
 			return err
 		}

@@ -7,6 +7,7 @@ import {
     CreditCard,
     Gift,
     HandCoins,
+    Hash,
     Landmark,
     Lock,
     MinusCircle,
@@ -121,6 +122,14 @@ interface Props {
     metodos: Metodo[];
     facturacion: Facturacion;
     clientes: ClienteConDoc[];
+    medios: MedioCobro[];
+}
+
+/** Un Yape, Plin o POS de la sucursal; si un método tiene varios, el cajero elige a cuál entró. */
+interface MedioCobro {
+    id: number;
+    metodo: Metodo;
+    nombre: string;
 }
 
 interface ClienteConDoc {
@@ -208,6 +217,7 @@ export default function CajaIndex({
     metodos,
     facturacion,
     clientes,
+    medios,
 }: Props) {
     const puede = usePermisos();
     const [cobrando, setCobrando] = useState<Pedido | null>(null);
@@ -309,6 +319,7 @@ export default function CajaIndex({
                 <CobroModal
                     pedido={cobrando}
                     metodos={metodos}
+                    medios={medios}
                     facturacion={facturacion}
                     clientes={clientes}
                     onClose={() => setCobrando(null)}
@@ -678,6 +689,8 @@ interface Parte {
     metodo: Metodo;
     monto: string;
     recibido: string;
+    operacion: string;
+    medio: number | '';
 }
 
 type Modo = 'uno' | 'comensal' | 'iguales';
@@ -685,12 +698,14 @@ type Modo = 'uno' | 'comensal' | 'iguales';
 function CobroModal({
     pedido,
     metodos,
+    medios,
     facturacion,
     clientes,
     onClose,
 }: {
     pedido: Pedido;
     metodos: Metodo[];
+    medios: MedioCobro[];
     facturacion: Facturacion;
     clientes: ClienteConDoc[];
     onClose: () => void;
@@ -775,6 +790,8 @@ function CobroModal({
                 monto: aTexto(n.monto),
                 metodo: antes[i]?.metodo ?? 'efectivo',
                 recibido: '',
+                operacion: '',
+                medio: '',
             })),
         );
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -793,7 +810,14 @@ function CobroModal({
     const agregar = () =>
         setPartes((ps) => [
             ...ps,
-            { etiqueta: `Pago ${ps.length + 1}`, metodo: 'tarjeta', monto: aTexto(Math.max(0, falta)), recibido: '' },
+            {
+                etiqueta: `Pago ${ps.length + 1}`,
+                metodo: 'tarjeta',
+                monto: aTexto(Math.max(0, falta)),
+                recibido: '',
+                operacion: '',
+                medio: '',
+            },
         ]);
 
     const cobrar = () => {
@@ -809,6 +833,8 @@ function CobroModal({
                     metodo: p.metodo,
                     monto: aTexto(cent(p.monto)),
                     recibido: p.metodo === 'efectivo' && p.recibido ? aTexto(cent(p.recibido)) : null,
+                    operacion: p.metodo !== 'efectivo' && p.operacion.trim() ? p.operacion.trim() : null,
+                    medio_cobro_id: p.metodo !== 'efectivo' && p.medio ? p.medio : null,
                 })),
                 comprobante: { ...comprobante, cliente_direccion: comprobante.cliente_direccion || null },
             },
@@ -1054,6 +1080,7 @@ function CobroModal({
                                 key={i}
                                 parte={p}
                                 metodos={metodos}
+                                medios={medios.filter((m) => m.metodo === p.metodo)}
                                 quitable={partes.length > 1}
                                 onCambiar={(c) => cambiar(i, c)}
                                 onQuitar={() => setPartes((ps) => ps.filter((_, k) => k !== i))}
@@ -1219,12 +1246,14 @@ function CamposComprobante({
 function FilaPago({
     parte,
     metodos,
+    medios,
     quitable,
     onCambiar,
     onQuitar,
 }: {
     parte: Parte;
     metodos: Metodo[];
+    medios: MedioCobro[];
     quitable: boolean;
     onCambiar: (c: Partial<Parte>) => void;
     onQuitar: () => void;
@@ -1256,7 +1285,7 @@ function FilaPago({
                         <button
                             key={m}
                             type="button"
-                            onClick={() => onCambiar({ metodo: m })}
+                            onClick={() => onCambiar({ metodo: m, medio: '' })}
                             className={cn(
                                 'flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition',
                                 activo
@@ -1290,6 +1319,30 @@ function FilaPago({
                         placeholder={parte.monto}
                         value={parte.recibido}
                         onChange={(e) => onCambiar({ recibido: e.target.value })}
+                    />
+                )}
+                {medios.length > 1 && (
+                    <Select
+                        label="Entró a"
+                        icon={null}
+                        value={parte.medio}
+                        onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                            onCambiar({ medio: e.target.value ? Number(e.target.value) : '' })
+                        }
+                        options={[
+                            { value: '', label: 'Elige…' },
+                            ...medios.map((m) => ({ value: m.id, label: m.nombre })),
+                        ]}
+                    />
+                )}
+                {parte.metodo !== 'efectivo' && (
+                    <Input
+                        label="N° de operación"
+                        icon={Hash}
+                        opcional
+                        maxLength={40}
+                        value={parte.operacion}
+                        onChange={(e) => onCambiar({ operacion: e.target.value })}
                     />
                 )}
             </div>

@@ -227,7 +227,7 @@ export const navigation = [
         sys: 'tesoreria',
         children: [
             { label: 'Cuentas por pagar', icon: CalendarClock, to: '/cuentas-por-pagar', permiso: 'porpagar.list' },
-            { label: 'Bancos y billeteras', icon: PiggyBank, to: '/bancos', permiso: 'cuenta.list' },
+            { label: 'Bancos', icon: PiggyBank, to: '/bancos', permiso: 'cuenta.list' },
             { label: 'Flujo de caja', icon: ArrowLeftRight, to: '/flujo', permiso: 'flujo.list' },
         ],
     },

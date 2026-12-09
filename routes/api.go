@@ -46,6 +46,7 @@ import (
 	"app/handlers/api/lotebajas"
 	"app/handlers/api/lotes"
 	"app/handlers/api/me"
+	"app/handlers/api/medioscobro"
 	"app/handlers/api/mesaestados"
 	"app/handlers/api/mesajuntas"
 	"app/handlers/api/mesaposiciones"
@@ -163,6 +164,10 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/bancos/{cuenta}/movimientos", bancos.Movimiento).Name("api.banco-movimientos.store")
 		route.Post("/bancos/{cuenta}/depositos", bancos.Deposito).Name("api.depositos.store")
 		route.Post("/transferencias", bancos.Transferencia).Name("api.transferencias.store")
+		route.Get("/medios-cobro", medioscobro.Index).Name("api.medios-cobro.index")
+		route.Post("/medios-cobro", medioscobro.Store).Name("api.medios-cobro.store")
+		route.Put("/medios-cobro/{medio}", medioscobro.Update).Name("api.medios-cobro.update")
+		route.Delete("/medios-cobro/{medio}", medioscobro.Destroy).Name("api.medios-cobro.destroy")
 		route.Post("/banco-movimientos/{movimiento}/anulacion", bancos.Anulacion).Name("api.banco-anulaciones.store")
 		route.Get("/flujo", flujo.Index).Name("api.flujo")
 

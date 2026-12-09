@@ -53,6 +53,7 @@ import (
 	"app/handlers/llevar"
 	"app/handlers/lotebajas"
 	"app/handlers/lotes"
+	"app/handlers/medioscobro"
 	"app/handlers/mesaestados"
 	"app/handlers/mesajuntas"
 	"app/handlers/mesaposiciones"
@@ -179,6 +180,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/bancos/{cuenta}/movimientos", cuentamovimientos.Store).Name("banco-movimientos.store")
 		route.Post("/bancos/{cuenta}/depositos", depositos.Store).Name("depositos.store")
 		route.Post("/transferencias", transferencias.Store).Name("transferencias.store")
+		route.Post("/medios-cobro", medioscobro.Store).Name("medios-cobro.store")
+		route.Put("/medios-cobro/{medio}", medioscobro.Update).Name("medios-cobro.update")
+		route.Delete("/medios-cobro/{medio}", medioscobro.Destroy).Name("medios-cobro.destroy")
 		route.Post("/banco-movimientos/{movimiento}/anulacion", cuentaanulaciones.Store).Name("banco-anulaciones.store")
 		route.Get("/flujo", flujo.Index).Name("flujo")
 

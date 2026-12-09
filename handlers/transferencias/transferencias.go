@@ -28,6 +28,7 @@ type TransferenciaForm struct {
 	Monto     numeric.Decimal `json:"monto"`
 	Fecha     *date.Date      `json:"fecha"`
 	Concepto  *string         `json:"concepto"`
+	Operacion *string         `json:"operacion"`
 }
 
 func (f *TransferenciaForm) Rules() validation.Rules {
@@ -38,6 +39,7 @@ func (f *TransferenciaForm) Rules() validation.Rules {
 			Label("monto").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Fecha).Label("fecha").Invalid("Escribe una fecha válida."),
 		rule.Field(&f.Concepto, reglas.MaxTexto(120)).Label("concepto"),
+		rule.Field(&f.Operacion, reglas.MaxTexto(40)).Label("N° de operación"),
 	)
 }
 
@@ -78,6 +80,12 @@ func Transferir(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 		return salida, web.Fail(err)
 	}
 
+	operacion := bancos.Limpia(form.Operacion)
+	for _, id := range []int64{origen.ID, destino.ID} {
+		if fail := bancos.RevisarOperacion(r, id, operacion, "operacion", true); fail != nil {
+			return salida, fail
+		}
+	}
 	detalle := ""
 	if form.Concepto != nil && strings.TrimSpace(*form.Concepto) != "" {
 		detalle = " · " + strings.TrimSpace(*form.Concepto)
@@ -86,12 +94,12 @@ func Transferir(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 	err = db.Transaction(r, func(ctx context.Context) error {
 		var err error
 		salida, err = bancos.Mover(ctx, origen.ID, models.CuentaEgreso, models.OrigenTransferencia, form.Monto, fecha,
-			"A "+destino.Nombre+detalle, userID)
+			"A "+destino.Nombre+detalle, operacion, userID)
 		if err != nil {
 			return err
 		}
 		entrada, err := bancos.Mover(ctx, destino.ID, models.CuentaIngreso, models.OrigenTransferencia, form.Monto, fecha,
-			"De "+origen.Nombre+detalle, userID)
+			"De "+origen.Nombre+detalle, operacion, userID)
 		if err != nil {
 			return err
 		}
