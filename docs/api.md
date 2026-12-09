@@ -393,6 +393,68 @@ Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/lotes
 - En `/requerimientos` se cuentan los requerimientos que esperan el paso que el usuario puede resolver.
 - En `/lotes` se cuentan los lotes vencidos o que vencen en 3 días.
 
+## Tesorería
+
+### Cuentas por pagar
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/cuentas-por-pagar` | `porpagar.list` | `200`, `{ data: [compra] }` con `proveedor` |
+
+Las compras no anuladas que aún deben algo, de las sucursales del usuario; primero la que vence antes. Se pagan con `POST /compras/{id}/pagos` (ver [Compras](#compras)).
+
+### Bancos y billeteras
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/bancos` | `cuenta.list` | `200`, `{ data: [cuenta] }` con `saldo` |
+| POST | `/bancos` | `cuenta.create` | `201`, `{ data: cuenta }` |
+| PUT | `/bancos/{id}` | `cuenta.edit` | `200`, `{ data: cuenta }` |
+| DELETE | `/bancos/{id}` | `cuenta.delete` | `204` |
+| GET | `/bancos/{id}/movimientos` | `cuenta.list` | `200`, `{ data: [movimiento] }` (los últimos 1000) |
+| POST | `/bancos/{id}/movimientos` | `cuenta.movimiento` | `201`, `{ data: movimiento }` |
+| POST | `/bancos/{id}/depositos` | `cuenta.movimiento` | `201`, `{ data: movimiento }` |
+| POST | `/transferencias` | `cuenta.movimiento` | `201`, `{ data: movimiento }` (la salida) |
+| POST | `/banco-movimientos/{id}/anulacion` | `cuenta.movimiento` | `200`, `{ data: movimiento }` |
+
+**Cuenta**
+
+```json
+{ "nombre": "BCP soles", "tipo": "banco", "banco": "BCP", "numero": "191-1234567-0-12", "cci": "00219100123456701254", "titular": "Restaurante SAC", "saldo_inicial": "1000", "activo": true }
+```
+
+- `tipo`: `banco`, `billetera` u `otro`. `cci` tiene 20 dígitos.
+- `saldo` = `saldo_inicial` + entradas − salidas, sin lo anulado.
+- Con movimientos no se borra (`422` en `cuenta`): se desactiva.
+
+**Movimientos**
+
+- A mano: `{ "tipo": "ingreso" | "egreso", "monto": "15", "fecha": "2026-12-08", "concepto": "Comisión" }`. `fecha` por defecto hoy, no futura.
+- Transferencia: `{ "origen_id": 1, "destino_id": 2, "monto": "200", "fecha": null, "concepto": null }`. Crea la salida y la entrada, unidas por `pareja_id`.
+- Depósito de caja: `{ "sucursal_id": 1, "monto": "300", "concepto": null }`. Saca el efectivo de la caja abierta de esa sucursal y lo pone en la cuenta. Sin caja abierta, `422` en `sucursal_id`.
+- `origen`: `manual`, `transferencia`, `deposito`, `compra` o `gasto`.
+- Anular (sin cuerpo): solo `manual`, `transferencia` (anula los dos lados) y `deposito` (el efectivo vuelve a la caja si sigue abierta). Los de `compra` y `gasto` se anulan al anular la compra o el gasto.
+
+**Pagar desde una cuenta**
+
+Los pagos de compras (`POST /sucursales/{id}/compras` al contado y `POST /compras/{id}/pagos`), los gastos y los pagos al personal aceptan `cuenta_id`:
+
+- Con `cuenta_id`, el pago sale de esa cuenta (un movimiento `egreso` de origen `compra` o `gasto`).
+- `cuenta_id` no va con `efectivo`, y no va junto con `desde_caja` (`422` en `cuenta_id`).
+- Si la cuenta no existe o está desactivada, `422` en `cuenta_id`.
+- Al anular la compra o el gasto, su salida de la cuenta se anula.
+
+### Flujo de caja
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/flujo?desde=2026-12-01&hasta=2026-12-08&sucursal=1` | `flujo.list` | `200`, `{ data: flujo }` |
+
+- Por defecto, del primero del mes a hoy, de todas las sucursales del usuario (`sucursal` opcional).
+- `entro`: lo cobrado en ventas (pagos registrados en caja). `salio`: los pagos a proveedores y los gastos. `neto` = `entro` − `salio`.
+- `en_cuentas`: el saldo de hoy de las cuentas activas.
+- `por_dia` `[{ fecha, entro, salio }]`, `entradas` por método, `salidas` por concepto (`compras` y cada categoría de gasto), `sucursales` `[{ nombre, entro, salio }]`.
+
 ## Personal
 
 ### Empleados

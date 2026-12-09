@@ -1,5 +1,6 @@
 import {
     Armchair,
+    ArrowLeftRight,
     Banknote,
     BarChart3,
     BookOpen,
@@ -21,8 +22,10 @@ import {
     IdCard,
     IdCardLanyard,
     KeyRound,
+    Landmark,
     LayoutDashboard,
     Package,
+    PiggyBank,
     Receipt,
     ScrollText,
     ShoppingBag,
@@ -182,9 +185,19 @@ export const navigation = [
         ],
     },
     {
+        label: 'Tesorería',
+        icon: Landmark,
+        sys: 'tesoreria',
+        children: [
+            { label: 'Cuentas por pagar', icon: CalendarClock, to: '/cuentas-por-pagar', permiso: 'porpagar.list' },
+            { label: 'Bancos y billeteras', icon: PiggyBank, to: '/bancos', permiso: 'cuenta.list' },
+            { label: 'Flujo de caja', icon: ArrowLeftRight, to: '/flujo', permiso: 'flujo.list' },
+        ],
+    },
+    {
         label: 'Personal',
         icon: IdCardLanyard,
-        sys: 'tesoreria',
+        sys: 'brand',
         children: [
             {
                 label: 'Empleados',

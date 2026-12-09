@@ -44,7 +44,13 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
     const puede = usePermisos();
     const [sucursal, setSucursal] = useState(0);
     const [pagando, setPagando] = useState<Compra | null>(null);
-    const pago = useForm({ metodo: 'transferencia', monto: '', desde_caja: false, cuenta_id: '' as number | '', nota: '' });
+    const pago = useForm({
+        metodo: 'transferencia',
+        monto: '',
+        desde_caja: false,
+        cuenta_id: '' as number | '',
+        nota: '',
+    });
     const semana = sumarDias(hoy, 7);
     const vencida = (c: Compra) => Boolean(c.vence_en && c.vence_en.slice(0, 10) < hoy);
     const porVencer = (c: Compra) => Boolean(c.vence_en && !vencida(c) && c.vence_en.slice(0, 10) <= semana);
@@ -54,7 +60,13 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
     const cajaAbierta = pagando ? cajas_abiertas.includes(pagando.sucursal_id) : false;
 
     function abrir(c: Compra) {
-        pago.setData({ metodo: 'transferencia', monto: debe(c).toFixed(2), desde_caja: false, cuenta_id: '', nota: '' });
+        pago.setData({
+            metodo: 'transferencia',
+            monto: debe(c).toFixed(2),
+            desde_caja: false,
+            cuenta_id: '',
+            nota: '',
+        });
         pago.clearErrors();
         setPagando(c);
     }
@@ -62,7 +74,11 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
     function pagar(e: FormEvent) {
         e.preventDefault();
         if (!pagando) return;
-        pago.transform((x) => ({ ...x, ...fuente(x.metodo, cajaAbierta, x.desde_caja, x.cuenta_id), nota: x.nota || null }));
+        pago.transform((x) => ({
+            ...x,
+            ...fuente(x.metodo, cajaAbierta, x.desde_caja, x.cuenta_id),
+            nota: x.nota || null,
+        }));
         pago.post(`/compras/${pagando.id}/pagos`, { preserveScroll: true, onSuccess: () => setPagando(null) });
     }
 
@@ -70,7 +86,14 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
     const total = filas.length;
     const tarjeta = (label: string, icono: unknown, tono: string, filtro: (c: Compra) => boolean) => {
         const lista = filas.filter(filtro);
-        return { label: `${label} (${lista.length})`, valor: soles(suma(lista)), icono, tono, filtro, parte: total ? lista.length / total : 0 };
+        return {
+            label: `${label} (${lista.length})`,
+            valor: soles(suma(lista)),
+            icono,
+            tono,
+            filtro,
+            parte: total ? lista.length / total : 0,
+        };
     };
     const porProveedor = new Map<string, number>();
     filas.forEach((c) => {
@@ -110,7 +133,11 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
         ...(sucursales.length > 1
             ? [{ key: 'sucursal', label: 'Sucursal', render: (c: Compra) => nombreSucursal(c.sucursal_id) }]
             : []),
-        { key: 'fecha', label: 'Fecha', render: (c: Compra) => <span className="whitespace-nowrap">{fecha(c.fecha)}</span> },
+        {
+            key: 'fecha',
+            label: 'Fecha',
+            render: (c: Compra) => <span className="whitespace-nowrap">{fecha(c.fecha)}</span>,
+        },
         {
             key: 'vence_en',
             label: 'Vence',
@@ -142,7 +169,12 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
             label: 'Acciones',
             actions: (c: Compra) =>
                 puede('compra.pagar') && (
-                    <button aria-label="Pagar" title="Pagar" onClick={() => abrir(c)} className={claseAccion('confirmar')}>
+                    <button
+                        aria-label="Pagar"
+                        title="Pagar"
+                        onClick={() => abrir(c)}
+                        className={claseAccion('confirmar')}
+                    >
                         <HandCoins className="h-4 w-4" />
                     </button>
                 ),
@@ -162,7 +194,10 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
                                 icon={null}
                                 aria-label="Sucursal"
                                 onChange={(e: ChangeEvent<HTMLSelectElement>) => setSucursal(Number(e.target.value))}
-                                options={[{ value: 0, label: 'Todas las sucursales' }, ...sucursales.map((s) => ({ value: s.id, label: s.nombre }))]}
+                                options={[
+                                    { value: 0, label: 'Todas las sucursales' },
+                                    ...sucursales.map((s) => ({ value: s.id, label: s.nombre })),
+                                ]}
                             />
                         </div>
                     )
