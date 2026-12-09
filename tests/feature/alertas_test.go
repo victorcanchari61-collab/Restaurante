@@ -299,6 +299,52 @@ func TestAlertasDeComprobantesSinEnviarORechazados(t *testing.T) {
 	}
 }
 
+func TestAlertasDeGuiasSinRespuestaORechazadas(t *testing.T) {
+	client := tests.New(t)
+	sucursal := client.Create(factories.Sucursal)
+	almacenero := userWithRole(t, client, "Almacenero", "guia.list")
+	sinPermiso := userWithRole(t, client, "Mozo", "pedido.list")
+
+	guia := func(estado string, emitida time.Time) *models.Guia {
+		return crear(t, client, &models.Guia{SucursalID: sucursal.ID, UserID: almacenero.ID, Estado: estado, EmitidaEn: &emitida,
+			TrasladoEn: date.Of(emitida), Motivo: models.MotivoOtros, Modalidad: models.TransportePrivado,
+			PesoBruto: numeric.MustParse("1"), PesoUnidad: "KGM", PartidaUbigeo: "150122", PartidaDireccion: "A",
+			LlegadaUbigeo: "150101", LlegadaDireccion: "B", DestinatarioTipoDoc: "1", DestinatarioNumDoc: "12345678",
+			DestinatarioNombre: "Ana"})
+	}
+	ahora := time.Now()
+	guia(models.GuiaBorrador, ahora)
+	guia(models.GuiaPendiente, ahora)
+	guia(models.GuiaError, ahora)
+	guia(models.GuiaEnviada, ahora)
+	guia(models.GuiaEnviando, ahora)
+	colgada := guia(models.GuiaEnviando, ahora)
+	if _, err := db.Table("guias").WhereEq("id", colgada.ID).
+		Update(client.Context(), db.Values{"updated_at": ahora.Add(-5 * time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	guia(models.GuiaAceptada, ahora)
+	guia(models.GuiaAnulada, ahora)
+	guia(models.GuiaRechazada, ahora.AddDate(0, 0, -1))
+	guia(models.GuiaRechazada, ahora.AddDate(0, 0, -(alertas.DiasRechazados+1)))
+
+	clave := "@" + itoa(sucursal.ID)
+	lista := alertasDe(t, client, almacenero)
+	if a := lista[alertas.GuiasPendientes+clave]; a.Cantidad != 4 || a.Severidad != alertas.Advertencia ||
+		a.Link != "/sucursales/"+itoa(sucursal.ID)+"/guias" {
+		t.Errorf("guías pendientes = %+v", a)
+	}
+	if a := lista[alertas.GuiasRechazadas+clave]; a.Cantidad != 1 || a.Severidad != alertas.Critica {
+		t.Errorf("guías rechazadas = %+v", a)
+	}
+	if len(lista) != 2 {
+		t.Errorf("se esperaban 2 alertas: %+v", lista)
+	}
+	if len(alertasDe(t, client, sinPermiso)) != 0 {
+		t.Error("sin guia.list no ve las alertas de guías")
+	}
+}
+
 func TestAlertaDeCertificadoDigital(t *testing.T) {
 	client := tests.New(t)
 	contador := userWithRole(t, client, models.RoleAdmin, "facturacion.config")

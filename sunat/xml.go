@@ -1,6 +1,7 @@
 package sunat
 
 import (
+	"slices"
 	"strings"
 
 	"go.laravel.com/numeric"
@@ -37,10 +38,17 @@ const huecoFirma = "<ext:ExtensionContent></ext:ExtensionContent>"
 // escritor arma XML canónico: elementos con apertura y cierre, y texto escapado como lo hace C14N.
 type escritor struct{ strings.Builder }
 
+// abrir escribe los atributos ordenados por nombre, como C14N: si no, SUNAT calcula otro digest.
 func (w *escritor) abrir(nombre string, atributos ...string) {
-	w.WriteString("<" + nombre)
+	pares := make([][2]string, 0, len(atributos)/2)
 	for i := 0; i+1 < len(atributos); i += 2 {
-		w.WriteString(" " + atributos[i] + `="` + escaparAtributo(atributos[i+1]) + `"`)
+		pares = append(pares, [2]string{atributos[i], atributos[i+1]})
+	}
+	slices.SortFunc(pares, func(a, b [2]string) int { return strings.Compare(a[0], b[0]) })
+
+	w.WriteString("<" + nombre)
+	for _, p := range pares {
+		w.WriteString(" " + p[0] + `="` + escaparAtributo(p[1]) + `"`)
 	}
 	w.WriteString(">")
 }
@@ -149,22 +157,7 @@ func (c Comprobante) XML() []byte {
 		w.cerrar("cac:BillingReference")
 	}
 
-	w.abrir("cac:Signature")
-	w.el("cbc:ID", "SignSUNAT")
-	w.abrir("cac:SignatoryParty")
-	w.abrir("cac:PartyIdentification")
-	w.el("cbc:ID", c.Empresa.RUC)
-	w.cerrar("cac:PartyIdentification")
-	w.abrir("cac:PartyName")
-	w.el("cbc:Name", c.Empresa.RazonSocial)
-	w.cerrar("cac:PartyName")
-	w.cerrar("cac:SignatoryParty")
-	w.abrir("cac:DigitalSignatureAttachment")
-	w.abrir("cac:ExternalReference")
-	w.el("cbc:URI", "#SignSUNAT")
-	w.cerrar("cac:ExternalReference")
-	w.cerrar("cac:DigitalSignatureAttachment")
-	w.cerrar("cac:Signature")
+	w.firmante(c.Empresa)
 
 	e := c.Empresa
 	w.abrir("cac:AccountingSupplierParty")
@@ -298,6 +291,26 @@ func (c Comprobante) XML() []byte {
 	w.WriteString("</" + doc.raiz + ">")
 
 	return []byte(w.String())
+}
+
+// firmante dice quién firma el documento y dónde está la firma (la de UBLExtensions).
+func (w *escritor) firmante(e Empresa) {
+	w.abrir("cac:Signature")
+	w.el("cbc:ID", "SignSUNAT")
+	w.abrir("cac:SignatoryParty")
+	w.abrir("cac:PartyIdentification")
+	w.el("cbc:ID", e.RUC)
+	w.cerrar("cac:PartyIdentification")
+	w.abrir("cac:PartyName")
+	w.el("cbc:Name", e.RazonSocial)
+	w.cerrar("cac:PartyName")
+	w.cerrar("cac:SignatoryParty")
+	w.abrir("cac:DigitalSignatureAttachment")
+	w.abrir("cac:ExternalReference")
+	w.el("cbc:URI", "#SignSUNAT")
+	w.cerrar("cac:ExternalReference")
+	w.cerrar("cac:DigitalSignatureAttachment")
+	w.cerrar("cac:Signature")
 }
 
 // detraccion va antes de la forma de pago: la cuenta del Banco de la Nación donde se deposita y el

@@ -14,18 +14,25 @@ import (
 )
 
 type SucursalForm struct {
-	Nombre    string          `json:"nombre"`
-	Direccion string          `json:"direccion"`
-	Telefono  *string         `json:"telefono"`
-	Horarios  *string         `json:"horarios"`
-	Impuesto  numeric.Decimal `json:"impuesto"`
-	Activo    bool            `json:"activo"`
+	Nombre    string `json:"nombre"`
+	Direccion string `json:"direccion"`
+	// Para las guías de remisión: el ubigeo del local y su código de establecimiento anexo en SUNAT.
+	Ubigeo                *string         `json:"ubigeo"`
+	CodigoEstablecimiento *string         `json:"codigo_establecimiento"`
+	Telefono              *string         `json:"telefono"`
+	Horarios              *string         `json:"horarios"`
+	Impuesto              numeric.Decimal `json:"impuesto"`
+	Activo                bool            `json:"activo"`
 }
 
 func (f *SucursalForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Nombre, reglas.Requerido, reglas.MaxTexto(255)).Label("nombre"),
 		rule.Field(&f.Direccion, reglas.Requerido, reglas.MaxTexto(255)).Label("dirección"),
+		rule.Field(&f.Ubigeo, reglas.Formato(`^\d{6}$`, "El ubigeo tiene 6 dígitos.")).Label("ubigeo"),
+		rule.Field(&f.CodigoEstablecimiento,
+			reglas.Formato(`^\d{4}$`, "El código de establecimiento tiene 4 dígitos (0000 es el domicilio fiscal)."),
+		).Label("código de establecimiento"),
 		rule.Field(&f.Telefono, reglas.MaxTexto(30)).Label("teléfono"),
 		rule.Field(&f.Horarios, reglas.MaxTexto(255)).Label("horarios"),
 		rule.Field(&f.Impuesto, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(100)).
@@ -37,6 +44,8 @@ func (f *SucursalForm) Rules() validation.Rules {
 func (f *SucursalForm) Fill(s *models.Sucursal) {
 	s.Nombre = f.Nombre
 	s.Direccion = f.Direccion
+	s.Ubigeo = f.Ubigeo
+	s.CodigoEstablecimiento = f.CodigoEstablecimiento
 	s.Telefono = f.Telefono
 	s.Horarios = f.Horarios
 	s.Impuesto = f.Impuesto

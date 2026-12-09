@@ -8,12 +8,15 @@ import (
 )
 
 type Sucursal struct {
-	ID        int64           `json:"id"`
-	Nombre    string          `json:"nombre"`
-	Direccion string          `json:"direccion"`
-	Telefono  *string         `json:"telefono"`
-	Horarios  *string         `json:"horarios"`
-	Impuesto  numeric.Decimal `json:"impuesto"`
+	ID        int64  `json:"id"`
+	Nombre    string `json:"nombre"`
+	Direccion string `json:"direccion"`
+	// Para las guías de remisión: el ubigeo del local y su código de establecimiento anexo en SUNAT.
+	Ubigeo                *string         `json:"ubigeo"`
+	CodigoEstablecimiento *string         `json:"codigo_establecimiento"`
+	Telefono              *string         `json:"telefono"`
+	Horarios              *string         `json:"horarios"`
+	Impuesto              numeric.Decimal `json:"impuesto"`
 	// Hasta qué porcentaje del precio sin IGV puede costar la receta de un plato.
 	FoodCostObjetivo numeric.Decimal `json:"food_cost_objetivo" db:",default"`
 	// El token de la carta QR general (solo ver la carta, sin mesa) y si la carta recibe pedidos.

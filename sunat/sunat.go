@@ -1,4 +1,5 @@
-// Package sunat arma, firma y envía a SUNAT las boletas, facturas y sus notas de crédito y débito (UBL 2.1).
+// Package sunat arma, firma y envía a SUNAT las boletas, facturas y sus notas de crédito y débito, y las
+// guías de remisión (UBL 2.1).
 //
 // El XML se escribe ya en forma canónica (C14N): sin CDATA, sin elementos vacíos abreviados y con todos los
 // espacios de nombres en la raíz. Así el digest se saca de los mismos bytes que se envían.

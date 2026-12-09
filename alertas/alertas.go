@@ -1,7 +1,7 @@
 // Package alertas junta lo que necesita atención en las sucursales del usuario: stock bajo,
-// lotes vencidos, cajas sin cerrar, deudas vencidas, comprobantes sin enviar, etc. Cada alerta
-// solo cuenta (consultas baratas sobre columnas indexadas) porque se calcula en cada página, y
-// solo aparece si el usuario puede entrar a la pantalla que la resuelve.
+// lotes vencidos, cajas sin cerrar, deudas vencidas, comprobantes y guías sin enviar, etc. Cada
+// alerta solo cuenta (consultas baratas sobre columnas indexadas) porque se calcula en cada
+// página, y solo aparece si el usuario puede entrar a la pantalla que la resuelve.
 package alertas
 
 import (
@@ -44,6 +44,8 @@ const (
 	MantenimientoVencido   = "mantenimiento_vencido"
 	MantenimientoPorVencer = "mantenimiento_por_vencer"
 	PedidosQR              = "pedidos_qr"
+	GuiasPendientes        = "guias_pendientes"
+	GuiasRechazadas        = "guias_rechazadas"
 )
 
 const (
@@ -94,6 +96,9 @@ func Para(ctx context.Context, permisos []string, sucursales []models.Sucursal) 
 	}
 	if puede("comprobante.list") {
 		reglas = append(reglas, c.comprobantes)
+	}
+	if puede("guia.list") {
+		reglas = append(reglas, c.guias)
 	}
 	if puede("facturacion.config") {
 		reglas = append(reglas, c.certificado)
@@ -170,6 +175,9 @@ var vistaDelMenu = map[string]string{
 	MantenimientoPorVencer: "/mantenimiento",
 
 	PedidosQR: "/pos",
+
+	GuiasPendientes: "/guias",
+	GuiasRechazadas: "/guias",
 }
 
 var orden = map[string]int{Critica: 0, Advertencia: 1, Info: 2}
@@ -413,6 +421,39 @@ func (c consulta) comprobantes(ctx context.Context) ([]Alerta, error) {
 		c.alertas(pendientes, Alerta{Tipo: ComprobantesPendientes, Severidad: Advertencia, Titulo: "Comprobantes sin enviar a SUNAT"},
 			"/sucursales/%d/comprobantes",
 			func(n int) string { return plural(n, "pendiente", "pendientes") + " o con error de envío" })...,
+	), err
+}
+
+// guias: las emitidas que SUNAT aún no acepta (por enviar, con error o esperando la respuesta del
+// ticket) y las rechazadas recientes, que hay que corregir con otra guía.
+func (c consulta) guias(ctx context.Context) ([]Alerta, error) {
+	var pendientes, rechazadas []conteo
+	err := task.Run(ctx,
+		func(ctx context.Context) (err error) {
+			q := db.Table("guias").WhereRaw("(estado in (?, ?, ?) or (estado = ? and updated_at < ?))",
+				models.GuiaPendiente, models.GuiaError, models.GuiaEnviada, models.GuiaEnviando, c.ahora.Add(-2*time.Minute))
+			pendientes, err = c.porSucursal(ctx, q, "sucursal_id")
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			q := db.Table("guias").WhereEq("estado", models.GuiaRechazada).
+				WhereGe("emitida_en", c.ahora.AddDate(0, 0, -DiasRechazados))
+			rechazadas, err = c.porSucursal(ctx, q, "sucursal_id")
+			return err
+		},
+	)
+
+	return append(
+		c.alertas(rechazadas, Alerta{Tipo: GuiasRechazadas, Severidad: Critica, Titulo: "Guías de remisión rechazadas"},
+			"/sucursales/%d/guias",
+			func(n int) string {
+				return fmt.Sprintf("%s por SUNAT en los últimos %d días", plural(n, "rechazada", "rechazadas"), DiasRechazados)
+			}),
+		c.alertas(pendientes, Alerta{Tipo: GuiasPendientes, Severidad: Advertencia, Titulo: "Guías de remisión sin respuesta de SUNAT"},
+			"/sucursales/%d/guias",
+			func(n int) string {
+				return plural(n, "guía emitida espera", "guías emitidas esperan") + " envío o respuesta"
+			})...,
 	), err
 }
 

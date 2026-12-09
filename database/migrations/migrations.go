@@ -71,4 +71,5 @@ var All = []db.Migration{
 	{Name: "2026_12_09_220137_add_gre_to_sucursales_table", Run: addGreToSucursalesTable},
 	{Name: "2026_12_09_220150_add_gre_to_emisores_table", Run: addGreToEmisoresTable},
 	{Name: "2026_12_09_220203_create_guias_table", Run: createGuiasTable},
+	{Name: "2026_12_09_220214_create_guia_items_table", Run: createGuiaItemsTable},
 }

@@ -41,6 +41,7 @@ import (
 	"app/handlers/comprobanteenvios"
 	"app/handlers/comprobantenotas"
 	"app/handlers/comprobantes"
+	"app/handlers/credencialesgre"
 	"app/handlers/cuentaanulaciones"
 	"app/handlers/cuentamovimientos"
 	"app/handlers/cuentas"
@@ -58,6 +59,12 @@ import (
 	"app/handlers/foodcostobjetivos"
 	"app/handlers/gastoanulaciones"
 	"app/handlers/gastos"
+	"app/handlers/guiaanulaciones"
+	"app/handlers/guiaarchivos"
+	"app/handlers/guiaconsultas"
+	"app/handlers/guiaenvios"
+	"app/handlers/guiarecepciones"
+	"app/handlers/guias"
 	"app/handlers/horarios"
 	"app/handlers/insumos"
 	"app/handlers/inventariomovimientos"
@@ -206,6 +213,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/tomas-inventario/{toma}/conteo", tomaconteos.Update).Name("toma-conteos.update")
 		route.Post("/tomas-inventario/{toma}/cierre", tomacierres.Store).Name("toma-cierres.store")
 		route.Post("/tomas-inventario/{toma}/anulacion", tomaanulaciones.Store).Name("toma-anulaciones.store")
+		route.Get("/guias", guias.Index).Name("guias")
+		route.Get("/sucursales/{sucursal}/guias", guias.Show).Name("guias.show")
+		route.Post("/sucursales/{sucursal}/guias", guias.Store).Name("guias.store")
+		route.Put("/guias/{guia}", guias.Update).Name("guias.update")
+		route.Delete("/guias/{guia}", guias.Destroy).Name("guias.destroy")
+		route.Post("/guias/{guia}/envio", guiaenvios.Store).Name("guia-envios.store")
+		route.Post("/guias/{guia}/consulta", guiaconsultas.Store).Name("guia-consultas.store")
+		route.Post("/guias/{guia}/anulacion", guiaanulaciones.Store).Name("guia-anulaciones.store")
+		route.Post("/guias/{guia}/recepcion", guiarecepciones.Store).Name("guia-recepciones.store")
+		route.Get("/guias/{guia}/archivos/{archivo}", guiaarchivos.Show).Name("guia-archivos.show")
 
 		route.Get("/activos", activos.Index).Name("activos")
 		route.Get("/sucursales/{sucursal}/activos", activos.Show).Name("activos.show")
@@ -375,6 +392,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/series", series.Store).Name("series.store")
 		route.Delete("/series/{serie}", series.Destroy).Name("series.destroy")
 		route.Put("/facturacion/tributos", tributos.Update).Name("tributos.update")
+		route.Put("/facturacion/gre", credencialesgre.Update).Name("credenciales-gre.update")
 		route.Post("/detracciones", detracciones.Store).Name("detracciones.store")
 		route.Put("/detracciones/{detraccion}", detracciones.Update).Name("detracciones.update")
 		route.Delete("/detracciones/{detraccion}", detracciones.Destroy).Name("detracciones.destroy")

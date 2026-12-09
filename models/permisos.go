@@ -36,6 +36,7 @@ var Catalogo = []Pantalla{
 	{"activo", "Activos fijos", "Inventario", []string{"list", "create", "edit", "delete", "trasladar", "baja"}},
 	{"mantenimiento", "Mantenimiento", "Inventario", []string{"list", "create", "edit", "delete", "registrar"}},
 	{"requerimiento", "Requerimientos", "Inventario", []string{"list", "create", "revisar", "aprobar", "atender"}},
+	{"guia", "Guías de remisión", "Inventario", []string{"list", "create", "emitir", "anular", "recibir"}},
 
 	{"proveedor", "Proveedores", "Compras", []string{"list", "create", "edit", "delete"}},
 	{"compra", "Compras", "Compras", []string{"list", "create", "pagar", "anular"}},
@@ -101,6 +102,8 @@ var Acciones = []struct {
 	{"contar", "Contar"},
 	{"registrar", "Registrar"},
 	{"export", "Exportar"},
+	{"emitir", "Emitir"},
+	{"recibir", "Recibir"},
 }
 
 func Permisos() []string {

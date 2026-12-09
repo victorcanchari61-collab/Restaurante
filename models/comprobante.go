@@ -16,6 +16,7 @@ const (
 	TipoNotaCredito = "07"
 	TipoNotaDebito  = "08"
 	TipoNotaVenta   = "NV"
+	TipoGuia        = "09"
 
 	ComprobantePendiente = "pendiente"
 	ComprobanteEnviando  = "enviando"
@@ -47,6 +48,9 @@ type Emisor struct {
 	Entorno            string                   `json:"entorno"`
 	UsuarioSOL         *string                  `json:"usuario_sol" db:"usuario_sol"`
 	ClaveSOL           *crypt.Encrypted[string] `json:"-" db:"clave_sol"`
+	// Las guías de remisión van por la API REST de SUNAT, con las credenciales de una aplicación de SOL.
+	GreClientID        *string                  `json:"gre_client_id" db:"gre_client_id"`
+	GreClientSecret    *crypt.Encrypted[string] `json:"-" db:"gre_client_secret"`
 	Certificado        *crypt.Encrypted[string] `json:"-"`
 	CertificadoTitular *string                  `json:"certificado_titular"`
 	CertificadoVence   *time.Time               `json:"certificado_vence"`
@@ -61,6 +65,11 @@ func (Emisor) TableName() string {
 // Listo dice si ya puede emitir boletas y facturas: tiene clave SOL y certificado.
 func (e Emisor) Listo() bool {
 	return e.UsuarioSOL != nil && *e.UsuarioSOL != "" && e.ClaveSOL != nil && e.Certificado != nil
+}
+
+// ListoGRE dice si además puede emitir guías de remisión: tiene las credenciales de la API de SUNAT.
+func (e Emisor) ListoGRE() bool {
+	return e.Listo() && e.GreClientID != nil && *e.GreClientID != "" && e.GreClientSecret != nil
 }
 
 type Serie struct {

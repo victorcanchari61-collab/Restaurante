@@ -37,6 +37,7 @@ import (
 	"app/handlers/api/comprobanteenvios"
 	"app/handlers/api/comprobantenotas"
 	"app/handlers/api/comprobantes"
+	"app/handlers/api/credencialesgre"
 	"app/handlers/api/cuentas"
 	"app/handlers/api/cupones"
 	"app/handlers/api/detracciones"
@@ -49,6 +50,11 @@ import (
 	"app/handlers/api/foodcostobjetivos"
 	"app/handlers/api/gastoanulaciones"
 	"app/handlers/api/gastos"
+	"app/handlers/api/guiaanulaciones"
+	"app/handlers/api/guiaconsultas"
+	"app/handlers/api/guiaenvios"
+	"app/handlers/api/guiarecepciones"
+	"app/handlers/api/guias"
 	"app/handlers/api/horarios"
 	"app/handlers/api/insumos"
 	"app/handlers/api/inventariomovimientos"
@@ -107,6 +113,7 @@ import (
 	"app/handlers/apitokens"
 	"app/handlers/comprobantearchivos"
 	"app/handlers/descuentos"
+	"app/handlers/guiaarchivos"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
@@ -186,6 +193,16 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Put("/activos/{activo}", activos.Update).Name("api.activos.update")
 		route.Delete("/activos/{activo}", activos.Destroy).Name("api.activos.destroy")
 		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("api.activo-traslados.store")
+		route.Get("/sucursales/{sucursal}/guias", guias.Index).Name("api.guias.index")
+		route.Post("/sucursales/{sucursal}/guias", guias.Store).Name("api.guias.store")
+		route.Get("/guias/{guia}", guias.Show).Name("api.guias.show")
+		route.Put("/guias/{guia}", guias.Update).Name("api.guias.update")
+		route.Delete("/guias/{guia}", guias.Destroy).Name("api.guias.destroy")
+		route.Post("/guias/{guia}/envio", guiaenvios.Store).Name("api.guia-envios.store")
+		route.Post("/guias/{guia}/consulta", guiaconsultas.Store).Name("api.guia-consultas.store")
+		route.Post("/guias/{guia}/anulacion", guiaanulaciones.Store).Name("api.guia-anulaciones.store")
+		route.Post("/guias/{guia}/recepcion", guiarecepciones.Store).Name("api.guia-recepciones.store")
+		route.Get("/guias/{guia}/archivos/{archivo}", guiaarchivos.Show).Name("api.guia-archivos.show")
 		route.Post("/activos/{activo}/baja", activobajas.Store).Name("api.activo-bajas.store")
 		route.Get("/sucursales/{sucursal}/planes-mantenimiento", mantenimientoplanes.Index).Name("api.mantenimiento-planes.index")
 		route.Post("/sucursales/{sucursal}/planes-mantenimiento", mantenimientoplanes.Store).Name("api.mantenimiento-planes.store")
@@ -337,6 +354,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/series", series.Store).Name("api.series.store")
 		route.Delete("/series/{serie}", series.Destroy).Name("api.series.destroy")
 		route.Put("/facturacion/tributos", tributos.Update).Name("api.tributos.update")
+		route.Put("/facturacion/gre", credencialesgre.Update).Name("api.credenciales-gre.update")
 		route.Get("/detracciones", detracciones.Index).Name("api.detracciones.index")
 		route.Post("/detracciones", detracciones.Store).Name("api.detracciones.store")
 		route.Put("/detracciones/{detraccion}", detracciones.Update).Name("api.detracciones.update")

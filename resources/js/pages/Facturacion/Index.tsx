@@ -23,7 +23,7 @@ import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 
-type Tipo = 'NV' | '03' | '01' | '07' | '08';
+type Tipo = 'NV' | '03' | '01' | '07' | '08' | '09';
 
 interface Emisor {
     ruc: string;
@@ -43,6 +43,7 @@ interface Emisor {
     usuario_sol: string | null;
     certificado_titular: string | null;
     certificado_vence: string | null;
+    gre_client_id: string | null;
 }
 
 interface Serie {
@@ -55,6 +56,7 @@ interface Serie {
 interface Props {
     emisor: Emisor | null;
     tieneClave: boolean;
+    tieneSecretoGre: boolean;
     listo: boolean;
     sucursales: { id: number; nombre: string; series: Serie[] }[];
     prueba: { ruc: string; usuario: string; clave: string };
@@ -76,11 +78,27 @@ const TIPOS: Record<Tipo, string> = {
     NV: 'Nota de venta',
     '07': 'Nota de crédito',
     '08': 'Nota de débito',
+    '09': 'Guía de remisión',
 };
-const EJEMPLO: Record<Tipo, string> = { '01': 'F001', '03': 'B001', NV: 'NV01', '07': 'FC01', '08': 'FD01' };
+const EJEMPLO: Record<Tipo, string> = {
+    '01': 'F001',
+    '03': 'B001',
+    NV: 'NV01',
+    '07': 'FC01',
+    '08': 'FD01',
+    '09': 'T001',
+};
 const opciones = { preserveScroll: true };
 
-export default function FacturacionIndex({ emisor, tieneClave, listo, sucursales, prueba, detracciones }: Props) {
+export default function FacturacionIndex({
+    emisor,
+    tieneClave,
+    tieneSecretoGre,
+    listo,
+    sucursales,
+    prueba,
+    detracciones,
+}: Props) {
     const form = useForm({
         ruc: emisor?.ruc ?? '',
         razon_social: emisor?.razon_social ?? '',
@@ -187,6 +205,7 @@ export default function FacturacionIndex({ emisor, tieneClave, listo, sucursales
 
                 <div className="space-y-4">
                     <Certificado emisor={emisor} />
+                    <CredencialesGre emisor={emisor} tieneSecreto={tieneSecretoGre} />
                     <Series sucursales={sucursales} />
                 </div>
             </div>
@@ -591,6 +610,86 @@ function Series({ sucursales }: { sucursales: Props['sucursales'] }) {
                         value={form.data.ultimo}
                         onChange={(e) => form.setData('ultimo', e.target.value)}
                         error={form.errors.ultimo}
+                    />
+                </form>
+            </Modal>
+        </Seccion>
+    );
+}
+
+function CredencialesGre({ emisor, tieneSecreto }: { emisor: Emisor | null; tieneSecreto: boolean }) {
+    const form = useForm({ gre_client_id: emisor?.gre_client_id ?? '', gre_client_secret: '' });
+    const [editando, setEditando] = useState(false);
+
+    const guardar = (e: FormEvent) => {
+        e.preventDefault();
+        form.put('/facturacion/gre', {
+            ...opciones,
+            onSuccess: () => {
+                form.setData('gre_client_secret', '');
+                setEditando(false);
+            },
+        });
+    };
+
+    return (
+        <Seccion
+            title="Guías de remisión (API SUNAT)"
+            extra={
+                <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={!emisor}
+                    title={emisor ? '' : 'Primero guarda los datos de la empresa'}
+                    onClick={() => {
+                        form.clearErrors();
+                        form.setData({ gre_client_id: emisor?.gre_client_id ?? '', gre_client_secret: '' });
+                        setEditando(true);
+                    }}
+                >
+                    <KeyRound className="h-4 w-4" /> Credenciales
+                </Button>
+            }
+        >
+            <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+                <Dato label="client_id" valor={emisor?.gre_client_id || '—'} />
+                <Dato label="client_secret" valor={tieneSecreto ? 'guardado' : 'pendiente'} />
+            </dl>
+
+            <Modal
+                open={editando}
+                onClose={() => setEditando(false)}
+                title="Credenciales de la API de guías"
+                size="md"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setEditando(false)}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="form-gre" loading={form.processing}>
+                            Guardar
+                        </Button>
+                    </>
+                }
+            >
+                <form id="form-gre" onSubmit={guardar} className="grid gap-3">
+                    <Input
+                        label="client_id"
+                        icon={Hash}
+                        value={form.data.gre_client_id}
+                        onChange={(e) => form.setData('gre_client_id', e.target.value)}
+                        error={form.errors.gre_client_id}
+                    />
+                    <Input
+                        label="client_secret"
+                        icon={KeyRound}
+                        type="password"
+                        autoComplete="new-password"
+                        placeholder={tieneSecreto ? '•••••••• (guardado)' : ''}
+                        value={form.data.gre_client_secret}
+                        onChange={(e) => form.setData('gre_client_secret', e.target.value)}
+                        error={form.errors.gre_client_secret}
                     />
                 </form>
             </Modal>

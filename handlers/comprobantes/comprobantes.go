@@ -39,6 +39,7 @@ var NombresTipo = map[string]string{
 	models.TipoNotaVenta:   "nota de venta",
 	models.TipoNotaCredito: "nota de crédito",
 	models.TipoNotaDebito:  "nota de débito",
+	models.TipoGuia:        "guía de remisión",
 }
 
 // ComprobanteForm es el comprobante que se pide al cobrar y para quién sale.

@@ -80,6 +80,8 @@ Lo que necesita atención en las sucursales del usuario (solo la suya si tiene u
 | `toma_en_curso` | advertencia | Tomas de inventario `en_curso` empezadas hace más de 24 horas | `toma.list` |
 | `comprobantes_pendientes` | advertencia | Comprobantes `pendiente`, `error` o `enviando` hace más de 2 minutos | `comprobante.list` |
 | `comprobantes_rechazados` | critica | Comprobantes `rechazado` emitidos en los últimos 7 días | `comprobante.list` |
+| `guias_pendientes` | advertencia | Guías de remisión `pendiente`, `error`, `enviada` (SUNAT no responde el ticket) o `enviando` hace más de 2 minutos | `guia.list` |
+| `guias_rechazadas` | critica | Guías de remisión `rechazada` emitidas en los últimos 7 días | `guia.list` |
 | `certificado` | advertencia / critica | Certificado digital que vence en 30 días o menos / ya vencido (sin sucursal) | `facturacion.config` |
 | `mantenimiento_vencido` | critica | Planes de mantenimiento activos, de bienes que no están de baja, con `proxima_en` pasada | `mantenimiento.list` |
 | `mantenimiento_por_vencer` | advertencia | Planes de mantenimiento activos que tocan hoy o en los próximos 3 días | `mantenimiento.list` |
@@ -95,7 +97,7 @@ Lo que necesita atención en las sucursales del usuario (solo la suya si tiene u
 | PUT | `/sucursales/{id}` | `sucursal.edit` | `200` `{ "data": { ... } }` |
 | DELETE | `/sucursales/{id}` | `sucursal.delete` | `204` |
 
-Campos: `nombre` (obligatorio), `direccion` (obligatorio), `telefono`, `horarios`,
+Campos: `nombre` (obligatorio), `direccion` (obligatorio), `ubigeo` (6 dígitos, opcional), `codigo_establecimiento` (código de establecimiento anexo en SUNAT, 4 dígitos; `0000` es el domicilio fiscal; opcional), `telefono`, `horarios`,
 `impuesto` (obligatorio, de 0 a 100, enviado como texto, por ejemplo `"18.00"`) y `activo` (booleano).
 La sucursal trae además `food_cost_objetivo` (35.00 al crearla), que se cambia aparte (ver [Costo por plato](#costo-por-plato-food-cost)), y `carta_pedidos` (si su carta QR recibe pedidos, ver [Carta QR](#carta-qr-y-pedidos-desde-la-mesa)).
 
@@ -477,6 +479,64 @@ Cerrar (sin cuerpo):
 - Sin ningún insumo contado, o si la toma no está `en_curso`: `422` en `toma`.
 
 Anular: `{ "motivo": "Se contó mal" }`. Solo una toma `en_curso` (si no, `422` en `motivo`); lo contado se descarta y el stock no cambia.
+
+### Guías de remisión (remitente)
+
+Guía de remisión electrónica remitente (GRE, tipo `09`, formato 2022): sustenta el traslado de bienes (insumos del catálogo o bienes descritos a mano) desde una sucursal. Nace como **borrador** (sin número; se edita o se elimina); al **emitirla** toma el siguiente número de la serie `T…` de la sucursal (ver [Configuración](#configuración-administrador)), se firma y se envía a la API REST de SUNAT, que devuelve un **ticket**; con él se consulta la constancia (CDR).
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/guias` | `guia.list` | `200`, `{ data: [guía] }` (las que salen de la sucursal y las emitidas que llegan a ella; las 500 últimas) |
+| POST | `/sucursales/{id}/guias` | `guia.create` | `201`, `{ data: guía }` (borrador) |
+| GET | `/guias/{id}` | `guia.list` | `200`, `{ data: guía }` con `items`, `sucursal`, `destino_sucursal`, `user`, `recibida_por` |
+| PUT | `/guias/{id}` | `guia.create` | `200`, `{ data: guía }`. Solo un borrador; si no, `422` en `guia` |
+| DELETE | `/guias/{id}` | `guia.create` | `204`. Solo un borrador |
+| POST | `/guias/{id}/envio` | `guia.emitir` | `200`, `{ data: guía }`. Emite un borrador y lo envía; reenvía una `pendiente`, `error` o `enviando` colgada |
+| POST | `/guias/{id}/consulta` | `guia.emitir` | `200`, `{ data: guía }`. Pregunta por el ticket de una guía `enviada` |
+| POST | `/guias/{id}/anulacion` | `guia.anular` | `200`, `{ data: guía }` |
+| POST | `/guias/{id}/recepcion` | `guia.recibir` | `200`, `{ data: guía }` |
+| GET | `/guias/{id}/archivos/{a4\|ticket\|xml\|cdr}` | `guia.list` | PDF (A4 o ticket 80 mm, con QR), XML firmado o CDR zipeado. `404` si aún no hay XML o CDR |
+
+Filtros del listado (query): `desde` y `hasta` (fecha de traslado, `AAAA-MM-DD`), `motivo` y `estado`. Una guía de otra sucursal (que no sale ni llega a una del usuario) da `404`; editar, emitir, consultar y anular solo se hacen desde la sucursal de origen.
+
+```json
+{
+  "traslado_en": "2026-12-10",
+  "motivo": "04",
+  "modalidad": "02",
+  "conductor_doc": "12345678", "conductor_nombres": "Juan", "conductor_apellidos": "Pérez Rojas",
+  "conductor_licencia": "Q12345678", "vehiculo_placa": "ABC-123",
+  "peso_bruto": "25.5", "peso_unidad": "KGM", "bultos": 3,
+  "partida_ubigeo": "150122", "partida_direccion": "Av. Larco 123", "partida_codigo": "0000",
+  "destino_sucursal_id": 2,
+  "llegada_ubigeo": "150131", "llegada_direccion": "Av. Conquistadores 456", "llegada_codigo": "0001",
+  "mover_stock": true,
+  "items": [{ "insumo_id": 7, "cantidad": "20" }, { "descripcion": "Cajas de botellas", "unidad": "BX", "cantidad": "4" }]
+}
+```
+
+- `traslado_en`: inicio del traslado, hoy o después (al emitir se vuelve a revisar). `motivo` (catálogo 20): `01` venta, `02` compra, `04` traslado entre establecimientos de la misma empresa, `06` devolución, `13` otros (con `motivo_descripcion`, obligatoria).
+- `modalidad` (catálogo 18): `01` transporte público (`transportista_ruc` de 11 dígitos, `transportista_nombre`, `transportista_mtc` opcional) o `02` privado (`conductor_doc` DNI de 8 dígitos, `conductor_nombres`, `conductor_apellidos`, `conductor_licencia` de 9 o 10 letras y números, `vehiculo_placa` de 6 a 8 caracteres; se guarda en mayúsculas y sin guion).
+- `peso_bruto` mayor que 0, en `KGM` o `TNE`; `bultos` opcional.
+- Partida y llegada: `*_ubigeo` (6 dígitos, INEI), `*_direccion` y `*_codigo` (establecimiento anexo SUNAT, 4 dígitos, opcional). No pueden ser el mismo punto. La página los llena con el ubigeo, la dirección y el código de cada sucursal.
+- Motivo `04`: `destino_sucursal_id` (otra sucursal) es obligatorio y el destinatario es la propia empresa (se toma de la facturación: debe estar configurada). En los demás motivos: `destinatario_tipo_doc` (`6` RUC, `1` DNI, `4` carné de extranjería), `destinatario_num_doc`, `destinatario_nombre` y, opcional, `proveedor_id`.
+- Documento relacionado (opcional): `compra_id` (una compra con factura o boleta de un proveedor con RUC; toma su número y RUC) o `doc_tipo` (`01`, `03`, `09`), `doc_numero` (`F001-123`) y `doc_ruc` (sin él, el de la empresa).
+- `items` (1 a 100): un `insumo_id` lleva el nombre del insumo, código `I{id}` y su unidad convertida a SUNAT (kg → `KGM`, g → `GRM`, l → `LTR`, ml → `MLT`, und → `NIU`); sin insumo, `descripcion` y `unidad` (`KGM`, `GRM`, `LTR`, `MLT`, `NIU`, `BX`, `PK`, `ZZ`; por defecto `NIU`). `cantidad` mayor que 0.
+- `mover_stock` (solo motivo `04`, y todos los bienes deben ser insumos): al confirmar la recepción, el stock sale del origen y entra al destino.
+- `observaciones` hasta 250 caracteres.
+
+**Estados:** `borrador` → `pendiente` (numerada, por enviar) → `enviando` → `enviada` (SUNAT dio ticket y aún no responde) → `aceptada`, `observada` o `rechazada`. `error` es un envío que se puede reintentar (SUNAT caído, credenciales que fallan, error que no es de la guía). `anulada` es solo del sistema. La guía trae `documento` (`T001-7`), `ticket`, `sunat_codigo`, `sunat_mensaje`, `sunat_qr` (el enlace de consulta que SUNAT pone en la constancia, si viene), `tiene_xml` y `tiene_cdr`.
+
+- Emitir sin las credenciales de la API (ver [Configuración](#configuración-administrador)) o sin serie `09` en la sucursal: `422` en `guia`. Si al enviar SUNAT da ticket, se consulta una vez enseguida; si aún procesa, queda `enviada` y se consulta después con `/consulta`. Si la consulta no llega a SUNAT, la guía sigue `enviada` (el ticket sigue valiendo).
+- **Anular:** `{ "motivo": "Ubigeo errado" }` (opcional). Solo `pendiente`, `error` o `rechazada`; la guía queda `anulada` en el sistema y su número no se reutiliza. Una guía `aceptada` u `observada` no se anula aquí (`422` en `guia`): la GRE no tiene comunicación de baja por servicio web y se da de baja en SUNAT Operaciones en Línea. `enviada`: primero consulta su estado.
+- **Recibir** (sin cuerpo): solo una guía de motivo `04` aceptada u observada, desde la sucursal de destino y una sola vez. Si `mover_stock`, registra en el kardex una salida en el origen y una entrada en el destino (al costo del insumo) con motivo "Guía T001-1". Hasta entonces, lo que viaja sigue contado en el origen.
+
+Dudas abiertas sobre SUNAT:
+
+- SUNAT no publica un entorno de pruebas propio para la API de GRE: en `beta` se usa `gre-test.nubefact.com` (el de pruebas de Nubefact, el que usan las librerías de facturación), con el `client_id` de prueba de cada empresa. Producción: token en `api-seguridad.sunat.gob.pe/v1/clientessol/{client_id}/oauth2/token/` y envío/consulta en `api-cpe.sunat.gob.pe/v1/contribuyente/gem/comprobantes/…`.
+- El QR impreso usa el enlace que SUNAT devuelve en el CDR (`DocumentResponse/DocumentReference/DocumentDescription`); si no viene, lleva los datos de la guía con su resumen (hash), como en las boletas.
+- La firma usa RSA-SHA1 como el resto de comprobantes (SUNAT la acepta para GRE). El token se pide en cada envío o consulta (no se guarda); no hay una tarea que consulte los tickets sola: la alerta `guias_pendientes` avisa.
+- No se cubren los motivos de importación/exportación, la GRE transportista ni el traslado en vehículos M1/L.
 
 ## Activos fijos
 
@@ -1402,8 +1462,11 @@ Certificado: `multipart/form-data` con `archivo` (.pem o .pfx, hasta 512 KB) y `
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
 | PUT | `/facturacion/tributos` | `facturacion.config` | `200`, `{ data: emisor }`. `422` en `cuenta_detracciones` si aún no hay empresa |
+| PUT | `/facturacion/gre` | `facturacion.config` | `200`, `{ data: emisor, listo_gre }`. `422` en `gre_client_id` si aún no hay empresa |
 
 `{ "cuenta_detracciones": "00-099-025344", "agente_retencion": true, "retencion_tasa": "3", "retencion_minimo": "700" }`. `cuenta_detracciones` es la cuenta de la empresa en el Banco de la Nación (dígitos y guiones; `null` la quita); sin ella no se emiten facturas con detracción. `retencion_tasa` es obligatoria si `agente_retencion` es `true`.
+
+**Guías de remisión (API REST de SUNAT):** `{ "gre_client_id": "…", "gre_client_secret": "…" }` (secreto vacío conserva el guardado; se guarda cifrado y nunca se devuelve). Son las credenciales de la aplicación registrada en SUNAT Operaciones en Línea (Empresa › Credenciales de API SUNAT); el usuario y la clave SOL son los de arriba. La empresa trae `gre_client_id`; `listo_gre` dice si ya se pueden emitir guías (empresa, clave SOL, certificado y estas credenciales).
 
 ### Catálogo de detracciones
 
@@ -1416,7 +1479,7 @@ Certificado: `multipart/form-data` con `archivo` (.pem o .pfx, hasta 512 KB) y `
 
 `{ "codigo": "037", "descripcion": "Demás servicios gravados con el IGV", "porcentaje": "12", "minimo": "700", "activo": true }`. `codigo` son 3 dígitos (catálogo 54 de SUNAT) y no se repite. Viene cargado con los códigos vigentes (por ejemplo `001` azúcar 10 %, `014` carnes 4 %, `022` intermediación laboral 12 %, `027` transporte de carga 4 % desde S/ 400, `037` demás servicios 12 %); los % cambian por resolución de SUNAT, así que se editan aquí. Solo los `activo` se pueden elegir.
 
-Serie: `{ "tipo": "03", "serie": "B001", "ultimo": 0 }`. Factura `F` + 3 caracteres, boleta `B` + 3, notas de crédito (`07`) y débito (`08`) `F` o `B` + 3 (según lo que corrijan), nota de venta hasta 4. `ultimo` es el último número ya usado (para seguir la numeración de otro sistema).
+Serie: `{ "tipo": "03", "serie": "B001", "ultimo": 0 }`. Factura `F` + 3 caracteres, boleta `B` + 3, notas de crédito (`07`) y débito (`08`) `F` o `B` + 3 (según lo que corrijan), nota de venta hasta 4, guía de remisión (`09`) `T` + 3 (`T001`). Una serie `09` usada por alguna guía tampoco se elimina. `ultimo` es el último número ya usado (para seguir la numeración de otro sistema).
 
 ## Libros electrónicos (PLE)
 

@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Building2, Clock, Edit, MapPin, Percent, Phone, Trash2 } from 'lucide-react';
+import { Building2, Clock, Edit, Hash, MapPin, Percent, Phone, Trash2 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal } from '@/components/ui';
@@ -12,6 +12,8 @@ interface Sucursal {
     id: number;
     nombre: string;
     direccion: string;
+    ubigeo: string | null;
+    codigo_establecimiento: string | null;
     telefono: string | null;
     horarios: string | null;
     impuesto: string;
@@ -19,7 +21,16 @@ interface Sucursal {
     users_count?: number;
 }
 
-const vacia = { nombre: '', direccion: '', telefono: '', horarios: '', impuesto: '18.00', activo: true };
+const vacia = {
+    nombre: '',
+    direccion: '',
+    ubigeo: '',
+    codigo_establecimiento: '',
+    telefono: '',
+    horarios: '',
+    impuesto: '18.00',
+    activo: true,
+};
 
 export default function Index({ sucursales }: { sucursales: Sucursal[] }) {
     const puede = usePermisos();
@@ -36,6 +47,8 @@ export default function Index({ sucursales }: { sucursales: Sucursal[] }) {
                 ? {
                       nombre: sucursal.nombre,
                       direccion: sucursal.direccion,
+                      ubigeo: sucursal.ubigeo ?? '',
+                      codigo_establecimiento: sucursal.codigo_establecimiento ?? '',
                       telefono: sucursal.telefono ?? '',
                       horarios: sucursal.horarios ?? '',
                       impuesto: sucursal.impuesto,
@@ -50,6 +63,8 @@ export default function Index({ sucursales }: { sucursales: Sucursal[] }) {
         e.preventDefault();
         form.transform((data) => ({
             ...data,
+            ubigeo: data.ubigeo.trim() || null,
+            codigo_establecimiento: data.codigo_establecimiento.trim() || null,
             telefono: data.telefono.trim() || null,
             horarios: data.horarios.trim() || null,
         }));
@@ -66,7 +81,9 @@ export default function Index({ sucursales }: { sucursales: Sucursal[] }) {
         });
     }
 
-    const campo = (key: 'nombre' | 'direccion' | 'telefono' | 'horarios' | 'impuesto') => ({
+    const campo = (
+        key: 'nombre' | 'direccion' | 'ubigeo' | 'codigo_establecimiento' | 'telefono' | 'horarios' | 'impuesto',
+    ) => ({
         value: form.data[key],
         onChange: (e: ChangeEvent<HTMLInputElement>) => form.setData(key, e.target.value),
         error: form.errors[key],
@@ -155,6 +172,26 @@ export default function Index({ sucursales }: { sucursales: Sucursal[] }) {
                 <form id="form-sucursal" onSubmit={guardar} className="space-y-3">
                     <Input label="Nombre" icon={Building2} {...campo('nombre')} autoFocus />
                     <Input label="Dirección" icon={MapPin} {...campo('direccion')} />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <Input
+                            label="Ubigeo"
+                            icon={MapPin}
+                            opcional
+                            inputMode="numeric"
+                            maxLength={6}
+                            placeholder="150122"
+                            {...campo('ubigeo')}
+                        />
+                        <Input
+                            label="Cód. establecimiento SUNAT"
+                            icon={Hash}
+                            opcional
+                            inputMode="numeric"
+                            maxLength={4}
+                            placeholder="0000"
+                            {...campo('codigo_establecimiento')}
+                        />
+                    </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                         <Input label="Teléfono" icon={Phone} {...campo('telefono')} />
                         <Input label="Impuesto (%)" icon={Percent} inputMode="decimal" {...campo('impuesto')} />

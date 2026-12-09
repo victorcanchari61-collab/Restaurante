@@ -114,12 +114,13 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Facturacion/Index", inertia.Props{
-		"emisor":       emisor,
-		"tieneClave":   emisor != nil && emisor.ClaveSOL != nil,
-		"listo":        emisor != nil && emisor.Listo(),
-		"sucursales":   conSeries,
-		"prueba":       map[string]string{"ruc": RUCPrueba, "usuario": UsuarioPrueba, "clave": ClavePrueba},
-		"detracciones": codigos,
+		"emisor":          emisor,
+		"tieneClave":      emisor != nil && emisor.ClaveSOL != nil,
+		"tieneSecretoGre": emisor != nil && emisor.GreClientSecret != nil,
+		"listo":           emisor != nil && emisor.Listo(),
+		"sucursales":      conSeries,
+		"prueba":          map[string]string{"ruc": RUCPrueba, "usuario": UsuarioPrueba, "clave": ClavePrueba},
+		"detracciones":    codigos,
 	})
 }
 

@@ -8,7 +8,7 @@
             (function () {
                 try {
                     var t = localStorage.getItem('tema') || 'sistema';
-                    if (location.pathname === '/login') t = 'claro';
+                    if (/^\/(login$|carta\/|mi-pedido\/)/.test(location.pathname)) t = 'claro';
                     var oscuro = t === 'oscuro' || (t === 'sistema' && window.matchMedia('(prefers-color-scheme: dark)').matches);
                     document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
                 } catch (e) {}

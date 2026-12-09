@@ -57,19 +57,15 @@ type Respuesta struct {
 	Mensaje string
 	Notas   []string
 	CDR     []byte // el zip de la constancia de recepción
+	// Ticket es, en las guías de remisión, con el que se consulta si SUNAT ya respondió.
+	Ticket string
+	// QR es, en las guías de remisión, el enlace de consulta que SUNAT pone en la constancia.
+	QR string
 }
 
 // Enviar manda el XML firmado al servicio sendBill del entorno y lee la constancia (CDR).
 func Enviar(ctx context.Context, entorno string, cred Credenciales, nombre string, firmado []byte) Respuesta {
-	var zipeado bytes.Buffer
-	z := zip.NewWriter(&zipeado)
-	f, err := z.Create(nombre + ".xml")
-	if err == nil {
-		_, err = f.Write(firmado)
-	}
-	if err == nil {
-		err = z.Close()
-	}
+	zipeado, err := zipear(nombre, firmado)
 	if err != nil {
 		return Respuesta{Estado: Error, Mensaje: err.Error()}
 	}
@@ -81,7 +77,7 @@ func Enviar(ctx context.Context, entorno string, cred Credenciales, nombre strin
 		`<wsse:Password>` + escaparTexto(cred.Clave) + `</wsse:Password>` +
 		`</wsse:UsernameToken></wsse:Security></soapenv:Header>` +
 		`<soapenv:Body><ser:sendBill><fileName>` + nombre + `.zip</fileName>` +
-		`<contentFile>` + base64.StdEncoding.EncodeToString(zipeado.Bytes()) + `</contentFile>` +
+		`<contentFile>` + base64.StdEncoding.EncodeToString(zipeado) + `</contentFile>` +
 		`</ser:sendBill></soapenv:Body></soapenv:Envelope>`
 
 	// SUNAT responde 401 (sin sobre SOAP) cuando le llegan envíos muy seguidos: se espera y se vuelve a intentar.
@@ -109,6 +105,21 @@ func Enviar(ctx context.Context, entorno string, cred Credenciales, nombre strin
 	}
 
 	return leerRespuesta(res.Text())
+}
+
+// zipear mete el XML firmado en el zip que SUNAT recibe, con el mismo nombre.
+func zipear(nombre string, firmado []byte) ([]byte, error) {
+	var zipeado bytes.Buffer
+	z := zip.NewWriter(&zipeado)
+	f, err := z.Create(nombre + ".xml")
+	if err == nil {
+		_, err = f.Write(firmado)
+	}
+	if err == nil {
+		err = z.Close()
+	}
+
+	return zipeado.Bytes(), err
 }
 
 var digitos = regexp.MustCompile(`\d{3,4}`)
@@ -164,12 +175,16 @@ func leerCDR(zipeado []byte) Respuesta {
 			Notas   []string `xml:"Note"`
 			Codigo  string   `xml:"DocumentResponse>Response>ResponseCode"`
 			Mensaje string   `xml:"DocumentResponse>Response>Description"`
+			QR      string   `xml:"DocumentResponse>DocumentReference>DocumentDescription"`
 		}
 		if xml.Unmarshal(contenido, &cdr) != nil || cdr.Codigo == "" {
 			continue
 		}
 
 		r := Respuesta{Codigo: cdr.Codigo, Mensaje: cdr.Mensaje, Notas: cdr.Notas, CDR: zipeado}
+		if strings.HasPrefix(cdr.QR, "http") {
+			r.QR = strings.TrimSpace(cdr.QR)
+		}
 		n, _ := strconv.Atoi(cdr.Codigo)
 		switch {
 		case n >= 2000 && n <= 3999:
