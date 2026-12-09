@@ -1,7 +1,8 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { ArrowDownWideNarrow, Banknote, ClipboardList, Edit, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import RecetaModal, { costoReceta, type InsumoReceta, type LineaReceta } from '@/components/inventario/RecetaModal';
+import { FoodCostBadge, type NivelFoodCost } from '@/components/inventario/FoodCost';
+import RecetaModal, { type InsumoReceta, type LineaReceta } from '@/components/inventario/RecetaModal';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select, Tabs } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
@@ -34,17 +35,26 @@ interface Estacion {
     activo: boolean;
 }
 
+/** Lo que cuesta el plato en la sucursal activa (ver Costo por plato). */
+interface Costo {
+    costo: string;
+    food_cost: string | null;
+    nivel: NivelFoodCost;
+    sin_receta: boolean;
+}
+
 interface Props {
     productos: Producto[];
     categorias: Categoria[];
     estaciones: Estacion[];
     insumos: InsumoReceta[];
+    costos: Record<number, Costo> | null;
 }
 
 const opciones = { preserveScroll: true, preserveState: true };
 const categoriaVacia = { nombre: '', orden: 0, activo: true };
 
-export default function Index({ productos, categorias, estaciones, insumos }: Props) {
+export default function Index({ productos, categorias, estaciones, insumos, costos }: Props) {
     const puede = usePermisos();
     const [tab, setTab] = useState<'productos' | 'categorias'>('productos');
 
@@ -184,13 +194,22 @@ export default function Index({ productos, categorias, estaciones, insumos }: Pr
             key: 'receta',
             label: 'Costo receta',
             align: 'right',
-            getSortValue: (p: Fila) => costoReceta(p.recetas ?? [], insumos),
-            render: (p: Fila) =>
-                p.recetas?.length ? (
-                    <span className="whitespace-nowrap">S/ {costoReceta(p.recetas, insumos).toFixed(2)}</span>
-                ) : (
-                    <span className="text-warm-400">Sin receta</span>
-                ),
+            getSortValue: (p: Fila) => Number(costos?.[p.id]?.costo ?? 0),
+            render: (p: Fila) => {
+                const c = costos?.[p.id];
+                if (!c || c.sin_receta) return <span className="text-warm-400">Sin receta</span>;
+                return <span className="whitespace-nowrap">S/ {c.costo}</span>;
+            },
+        },
+        {
+            key: 'food_cost',
+            label: 'Food cost',
+            align: 'right',
+            getSortValue: (p: Fila) => Number(costos?.[p.id]?.food_cost ?? -1),
+            render: (p: Fila) => {
+                const c = costos?.[p.id];
+                return c ? <FoodCostBadge foodCost={c.food_cost} nivel={c.nivel} /> : null;
+            },
         },
         { key: 'activo', label: 'Estado', render: (p: Fila) => estado(p.activo) },
         {

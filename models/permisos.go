@@ -27,10 +27,14 @@ var Catalogo = []Pantalla{
 	{"producto", "Productos", "Carta", []string{"list", "create", "edit", "delete"}},
 	{"categoria", "Categorías", "Carta", []string{"create", "edit", "delete"}},
 	{"estacion", "Estaciones", "Carta", []string{"list", "create", "edit", "delete"}},
+	{"foodcost", "Costo por plato", "Carta", []string{"list", "edit"}},
+	{"cartaqr", "Carta QR", "Carta", []string{"list", "edit"}},
 
 	{"insumo", "Insumos", "Inventario", []string{"list", "create", "edit", "delete"}},
 	{"stock", "Stock, lotes y kardex", "Inventario", []string{"list", "movimiento"}},
+	{"toma", "Tomas de inventario", "Inventario", []string{"list", "create", "contar", "cerrar", "anular"}},
 	{"activo", "Activos fijos", "Inventario", []string{"list", "create", "edit", "delete", "trasladar", "baja"}},
+	{"mantenimiento", "Mantenimiento", "Inventario", []string{"list", "create", "edit", "delete", "registrar"}},
 	{"requerimiento", "Requerimientos", "Inventario", []string{"list", "create", "revisar", "aprobar", "atender"}},
 
 	{"proveedor", "Proveedores", "Compras", []string{"list", "create", "edit", "delete"}},
@@ -38,6 +42,7 @@ var Catalogo = []Pantalla{
 	{"gasto", "Gastos", "Compras", []string{"list", "create", "anular"}},
 
 	{"porpagar", "Cuentas por pagar", "Tesorería", []string{"list"}},
+	{"porcobrar", "Cuentas por cobrar", "Tesorería", []string{"list", "cobrar", "anular"}},
 	{"cuenta", "Bancos y medios de cobro", "Tesorería", []string{"list", "create", "edit", "delete", "movimiento"}},
 	{"flujo", "Flujo de caja", "Tesorería", []string{"list"}},
 
@@ -61,6 +66,7 @@ var Catalogo = []Pantalla{
 	{"user", "Usuarios", "Configuración", []string{"list", "create", "edit", "delete"}},
 	{"role", "Roles", "Configuración", []string{"list", "create", "edit", "delete"}},
 	{"acceso", "Accesos", "Configuración", []string{"list", "edit"}},
+	{"bitacora", "Bitácora", "Configuración", []string{"list"}},
 }
 
 // Cómo se nombra cada acción en pantalla, en el orden en que se leen las columnas.
@@ -90,6 +96,8 @@ var Acciones = []struct {
 	{"pagar", "Pagar"},
 	{"anular", "Anular"},
 	{"marcar", "Marcar"},
+	{"contar", "Contar"},
+	{"registrar", "Registrar"},
 }
 
 func Permisos() []string {

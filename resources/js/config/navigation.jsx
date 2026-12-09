@@ -9,8 +9,10 @@ import {
     CalendarDays,
     Boxes,
     Building2,
+    Calculator,
     ChefHat,
     ClipboardCheck,
+    ClipboardList,
     Contact,
     ConciergeBell,
     CookingPot,
@@ -21,6 +23,7 @@ import {
     Flame,
     Gift,
     HandCoins,
+    Handshake,
     IdCard,
     IdCardLanyard,
     KeyRound,
@@ -32,6 +35,7 @@ import {
     PiggyBank,
     Receipt,
     ScrollText,
+    ShieldCheck,
     ShoppingBag,
     ShoppingCart,
     SlidersHorizontal,
@@ -43,6 +47,7 @@ import {
     Users,
     Wallet,
     Warehouse,
+    Wrench,
 } from 'lucide-react';
 
 /**
@@ -154,6 +159,13 @@ export const navigation = [
         children: [
             { label: 'Productos', icon: ChefHat, to: '/productos', permiso: 'producto.list' },
             { label: 'Estaciones', icon: Flame, to: '/estaciones', permiso: 'estacion.list' },
+            {
+                label: 'Costo por plato',
+                icon: Calculator,
+                to: '/costo-por-plato',
+                permiso: 'foodcost.list',
+                coincide: /^\/costo-por-plato$|^\/sucursales\/\d+\/costo-por-plato$/,
+            },
         ],
     },
     {
@@ -168,6 +180,13 @@ export const navigation = [
                 to: '/activos',
                 permiso: 'activo.list',
                 coincide: /^\/activos$|^\/sucursales\/\d+\/activos$/,
+            },
+            {
+                label: 'Mantenimiento',
+                icon: Wrench,
+                to: '/mantenimiento',
+                permiso: 'mantenimiento.list',
+                coincide: /^\/mantenimiento$|^\/sucursales\/\d+\/mantenimiento$/,
             },
             {
                 label: 'Requerimientos',
@@ -196,6 +215,13 @@ export const navigation = [
                 to: '/kardex',
                 permiso: 'stock.list',
                 coincide: /^\/kardex$|^\/sucursales\/\d+\/kardex$/,
+            },
+            {
+                label: 'Tomas de inventario',
+                icon: ClipboardList,
+                to: '/tomas-inventario',
+                permiso: 'toma.list',
+                coincide: /^\/tomas-inventario(\/\d+)?$|^\/sucursales\/\d+\/tomas-inventario$/,
             },
         ],
     },
@@ -227,6 +253,7 @@ export const navigation = [
         sys: 'tesoreria',
         children: [
             { label: 'Cuentas por pagar', icon: CalendarClock, to: '/cuentas-por-pagar', permiso: 'porpagar.list' },
+            { label: 'Cuentas por cobrar', icon: Handshake, to: '/cuentas-por-cobrar', permiso: 'porcobrar.list' },
             { label: 'Bancos', icon: PiggyBank, to: '/bancos', permiso: 'cuenta.list' },
             { label: 'Flujo de caja', icon: ArrowLeftRight, to: '/flujo', permiso: 'flujo.list' },
         ],
@@ -296,6 +323,7 @@ export const navigation = [
             { label: 'Usuarios', icon: Users, to: '/usuarios', permiso: 'user.list' },
             { label: 'Roles', icon: IdCard, to: '/roles', permiso: 'role.list' },
             { label: 'Accesos', icon: KeyRound, to: '/accesos', permiso: 'acceso.list' },
+            { label: 'Bitácora', icon: ShieldCheck, to: '/bitacora', permiso: 'bitacora.list' },
         ],
     },
 ];

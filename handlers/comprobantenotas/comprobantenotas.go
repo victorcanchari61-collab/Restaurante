@@ -22,6 +22,7 @@ import (
 	"app/handlers/bancos"
 	"app/handlers/cajas"
 	"app/handlers/comprobantes"
+	"app/handlers/porcobrar"
 	"app/handlers/sucursalactiva"
 	"app/models"
 	"app/reglas"
@@ -120,6 +121,9 @@ func Emitir(r *web.Request) (models.Comprobante, *web.Response) {
 	case nombreMotivo == "":
 		return origen, web.Invalid("motivo", "El motivo no vale para esta nota.")
 	}
+	if fail := sinDeuda(r, origen, form.Tipo); fail != nil {
+		return origen, fail
+	}
 
 	emisor, fail, err := comprobantes.Puede(r, form.Tipo)
 	if err != nil {
@@ -208,6 +212,24 @@ func Emitir(r *web.Request) (models.Comprobante, *web.Response) {
 	}
 
 	return nota, nil
+}
+
+// sinDeuda no deja acreditar una venta al crédito que el cliente aún debe: la deuda quedaría en pie
+// por algo que se anuló o rebajó.
+func sinDeuda(ctx context.Context, origen models.Comprobante, tipo string) *web.Response {
+	if tipo != models.TipoNotaCredito || origen.PedidoID == nil {
+		return nil
+	}
+	deuda, err := porcobrar.Pendiente(ctx, *origen.PedidoID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if deuda != nil {
+		return web.Invalid("tipo", fmt.Sprintf("%s se vendió al crédito y aún debe S/ %s: cóbralo o anula su cuenta por cobrar primero.",
+			origen.Documento(), deuda.Saldo()))
+	}
+
+	return nil
 }
 
 // rechazo deshace la transacción: con el error si lo hubo, o con errSinNota si la nota no pasó una regla.

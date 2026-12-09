@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/foodcost"
 	"app/models"
 	"app/reglas"
 )
@@ -93,12 +94,17 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	costos, err := foodcost.DeLaSucursalActiva(r, productos)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Productos/Index", inertia.Props{
 		"productos":  productos,
 		"categorias": categorias,
 		"estaciones": estaciones,
 		"insumos":    insumos,
+		"costos":     costos,
 	})
 }
 

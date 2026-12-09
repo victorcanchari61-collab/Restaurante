@@ -14,6 +14,7 @@ var MetodosDigitales = []string{PagoYape, PagoPlin, PagoTarjeta, PagoTransferenc
 
 var nombresMetodo = map[string]string{
 	PagoEfectivo: "efectivo", PagoYape: "Yape", PagoPlin: "Plin", PagoTarjeta: "POS", PagoTransferencia: "cuenta",
+	PagoCredito: "crédito",
 }
 
 // NombreMetodo es el método como lo dice el cajero: Yape, Plin, POS.
@@ -35,6 +36,7 @@ const (
 	OrigenGasto         = "gasto"
 	OrigenVenta         = "venta"
 	OrigenNota          = "nota"
+	OrigenCobranza      = "cobranza"
 
 	MovimientoVigente = "vigente"
 	MovimientoAnulado = "anulado"

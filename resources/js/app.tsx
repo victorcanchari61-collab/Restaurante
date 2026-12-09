@@ -1,5 +1,5 @@
 import '../css/app.css';
-import { createInertiaApp, socketId } from '@inertiajs/react';
+import { createInertiaApp, router, socketId } from '@inertiajs/react';
 import { configureEcho, echo } from '@laravel/echo-react';
 import type { AuthorizerCallback } from 'pusher-js';
 
@@ -37,6 +37,14 @@ configureEcho({
     }),
 });
 socketId.resolveUsing(() => echo().socketId());
+
+// Página vencida (token CSRF viejo, sesión expirada): en vez del error 419, se recarga la
+// página y el servidor manda al login si hace falta.
+router.on('httpException', (event) => {
+    if (event.detail.response.status !== 419) return;
+    window.location.reload();
+    return false;
+});
 
 void createInertiaApp({
     serverHead: true,

@@ -141,10 +141,22 @@ func Alta(ctx context.Context, activo *models.Activo, userID *int64, detalle str
 	return Registrar(ctx, activo.ID, userID, models.ActivoMovAlta, detalle)
 }
 
+// Usuarios son los que pueden tener un bien a su cargo: los activos de la sucursal y los que no
+// tienen una fija.
+func Usuarios(ctx context.Context, sucursalID int64) ([]models.User, error) {
+	return model.Query[models.User]().
+		WhereEq("activo", true).
+		WhereGroup(func(q *model.Builder[models.User]) *model.Builder[models.User] {
+			return q.WhereEq("sucursal_id", sucursalID).OrWhere("sucursal_id", "=", nil)
+		}).
+		OrderBy("name").
+		Get(ctx)
+}
+
 func Listado(ctx context.Context, sucursalID int64) ([]models.Activo, error) {
 	return model.Query[models.Activo]().
 		WhereEq("sucursal_id", sucursalID).
-		With("area", "responsable", "movimientos.user").
+		With("area", "responsable", "movimientos.user", "planes").
 		OrderBy("codigo").
 		Get(ctx)
 }
@@ -365,13 +377,7 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			usuarios, err = model.Query[models.User]().
-				WhereEq("activo", true).
-				WhereGroup(func(q *model.Builder[models.User]) *model.Builder[models.User] {
-					return q.WhereEq("sucursal_id", sucursal.ID).OrWhere("sucursal_id", "=", nil)
-				}).
-				OrderBy("name").
-				Get(ctx)
+			usuarios, err = Usuarios(ctx, sucursal.ID)
 			return err
 		},
 	)

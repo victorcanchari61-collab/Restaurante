@@ -68,13 +68,25 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 		return pedido, web.Fail(err)
 	}
 
-	ids := make([]any, len(form.Items))
-	for i, item := range form.Items {
-		ids[i] = item.ProductoID
-	}
-	lista, err := model.Query[models.Producto]().WhereIn("id", ids).WhereEq("activo", true).Get(r)
+	pedido, fail, err = AgregarRonda(r, pedido, form.Items, models.CurrentUser(r).ID)
 	if err != nil {
 		return pedido, web.Fail(err)
+	}
+
+	return pedido, fail
+}
+
+// AgregarRonda manda a cocina una ronda de platos del pedido: valida que cada producto siga a la
+// venta y que el comensal esté en la mesa, y copia nombre, precio y estación de cada uno. Responde
+// 422 (sin error) si algún plato no pasa.
+func AgregarRonda(ctx context.Context, pedido models.Pedido, envio []EnvioItem, userID int64) (models.Pedido, *web.Response, error) {
+	ids := make([]any, len(envio))
+	for i, item := range envio {
+		ids[i] = item.ProductoID
+	}
+	lista, err := model.Query[models.Producto]().WhereIn("id", ids).WhereEq("activo", true).Get(ctx)
+	if err != nil {
+		return pedido, nil, err
 	}
 	productos := map[int64]models.Producto{}
 	for _, p := range lista {
@@ -82,7 +94,7 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 	}
 
 	var invalidos validation.Errors
-	for i, item := range form.Items {
+	for i, item := range envio {
 		if _, ok := productos[item.ProductoID]; !ok {
 			invalidos.Add(fmt.Sprintf("items.%d.producto_id", i), "Este producto ya no está a la venta.")
 		}
@@ -91,10 +103,10 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 		}
 	}
 	if len(invalidos) > 0 {
-		return pedido, web.InvalidErrors(invalidos)
+		return pedido, web.InvalidErrors(invalidos), nil
 	}
 
-	err = db.Transaction(r, func(ctx context.Context) error {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
 		bloqueado, err := model.Query[models.Pedido]().WhereEq("id", pedido.ID).LockForUpdate().First(ctx)
 		if err != nil {
 			return err
@@ -102,19 +114,19 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 		pedido = bloqueado
 		ronda := pedido.Rondas + 1
 
-		items := make([]models.PedidoItem, len(form.Items))
+		items := make([]models.PedidoItem, len(envio))
 		total := pedido.Total
-		for i, envio := range form.Items {
-			producto := productos[envio.ProductoID]
+		for i, plato := range envio {
+			producto := productos[plato.ProductoID]
 			items[i] = models.PedidoItem{
 				PedidoID:   pedido.ID,
 				ProductoID: producto.ID,
 				EstacionID: producto.EstacionID,
 				Nombre:     producto.Nombre,
 				Precio:     producto.Precio,
-				Cantidad:   envio.Cantidad,
-				Nota:       envio.Nota,
-				Comensal:   envio.Comensal,
+				Cantidad:   plato.Cantidad,
+				Nota:       plato.Nota,
+				Comensal:   plato.Comensal,
 				Ronda:      ronda,
 				Estado:     models.ItemEnviado,
 			}
@@ -123,17 +135,14 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 		if err := model.CreateMany(ctx, items); err != nil {
 			return err
 		}
-		if err := inventario.DescontarVenta(ctx, pedido, items, models.CurrentUser(r).ID); err != nil {
+		if err := inventario.DescontarVenta(ctx, pedido, items, userID); err != nil {
 			return err
 		}
 
 		return model.Update(ctx, &pedido, db.Values{"rondas": ronda, "total": total.Round(2)})
 	})
-	if err != nil {
-		return pedido, web.Fail(err)
-	}
 
-	return pedido, nil
+	return pedido, nil, err
 }
 
 func Store(r *web.Request) *web.Response {

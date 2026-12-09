@@ -1,5 +1,5 @@
 // Package cuentaanulaciones anula un movimiento de cuenta hecho aquí (a mano, transferencia o
-// depósito). Los que vienen de una compra o un gasto se anulan desde ellos.
+// depósito). Los que vienen de una compra, un gasto o un abono se anulan desde ellos.
 package cuentaanulaciones
 
 import (
@@ -32,6 +32,8 @@ func Anular(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 		return mov, web.Invalid("movimiento", "Este movimiento es el pago de una compra: anula la compra.")
 	case mov.Origen == models.OrigenGasto:
 		return mov, web.Invalid("movimiento", "Este movimiento es un gasto: anúlalo desde Gastos o Pagos al personal.")
+	case mov.Origen == models.OrigenCobranza:
+		return mov, web.Invalid("movimiento", "Este movimiento es un abono de un cliente: anúlalo desde Cuentas por cobrar.")
 	}
 
 	err = db.Transaction(r, func(ctx context.Context) error {

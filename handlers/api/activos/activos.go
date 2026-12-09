@@ -40,7 +40,7 @@ func Show(r *web.Request) *web.Response {
 	if fail != nil {
 		return fail
 	}
-	if err := model.Load(r, &activo, "area", "responsable", "movimientos.user"); err != nil {
+	if err := model.Load(r, &activo, "area", "responsable", "movimientos.user", "planes"); err != nil {
 		return web.Fail(err)
 	}
 

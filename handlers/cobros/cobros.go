@@ -23,6 +23,7 @@ import (
 	"app/handlers/comprobantes"
 	"app/handlers/descuentos"
 	"app/handlers/pedidos"
+	"app/handlers/porcobrar"
 	"app/models"
 	"app/reglas"
 	"app/sunat"
@@ -67,7 +68,7 @@ type PagoForm struct {
 
 func (p *PagoForm) Rules() validation.Rules {
 	return validation.For(p,
-		rule.Field(&p.Metodo, reglas.Requerido, reglas.Opcion(models.MetodosPago...)).Label("método"),
+		rule.Field(&p.Metodo, reglas.Requerido, reglas.Opcion(models.MetodosCobro...)).Label("método"),
 		rule.Field(&p.Monto, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
 			Label("monto").Invalid(reglas.NoEsNumero),
 		rule.Field(&p.Recibido, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
@@ -77,22 +78,26 @@ func (p *PagoForm) Rules() validation.Rules {
 	)
 }
 
-// pagosDe arma los pagos del formulario; en efectivo, lo recibido debe alcanzar y la diferencia es el vuelto.
-func pagosDe(form CobroForm) ([]models.Pago, numeric.Decimal, *web.Response) {
-	var suma numeric.Decimal
+// pagosDe arma los pagos del formulario; en efectivo, lo recibido debe alcanzar y la diferencia es el
+// vuelto. También dice cuánto queda al crédito.
+func pagosDe(form CobroForm) ([]models.Pago, numeric.Decimal, numeric.Decimal, *web.Response) {
+	var suma, credito numeric.Decimal
 	pagos := make([]models.Pago, len(form.Pagos))
 	for i, p := range form.Pagos {
 		if p.Monto.Sign() <= 0 {
-			return nil, suma, web.Invalid(fmt.Sprintf("pagos.%d.monto", i), "El monto debe ser mayor que 0.")
+			return nil, suma, credito, web.Invalid(fmt.Sprintf("pagos.%d.monto", i), "El monto debe ser mayor que 0.")
 		}
 		pago := models.Pago{Metodo: p.Metodo, Monto: p.Monto.Round(2)}
-		if p.Metodo != models.PagoEfectivo {
+		if p.Metodo == models.PagoCredito {
+			credito = credito.Add(pago.Monto)
+		}
+		if p.Metodo != models.PagoEfectivo && p.Metodo != models.PagoCredito {
 			pago.Operacion = bancos.Limpia(p.Operacion)
 			pago.MedioCobroID = p.MedioCobroID
 		}
 		if p.Metodo == models.PagoEfectivo && p.Recibido != nil {
 			if p.Recibido.Cmp(p.Monto) < 0 {
-				return nil, suma, web.Invalid(fmt.Sprintf("pagos.%d.recibido", i), "Lo recibido no alcanza para el monto.")
+				return nil, suma, credito, web.Invalid(fmt.Sprintf("pagos.%d.recibido", i), "Lo recibido no alcanza para el monto.")
 			}
 			pago.Recibido = p.Recibido
 			pago.Vuelto = p.Recibido.Sub(p.Monto).Round(2)
@@ -101,7 +106,7 @@ func pagosDe(form CobroForm) ([]models.Pago, numeric.Decimal, *web.Response) {
 		suma = suma.Add(pago.Monto)
 	}
 
-	return pagos, suma, nil
+	return pagos, suma, credito, nil
 }
 
 // medios fija a qué medio de cobro entró cada pago y avisa si su N° de operación ya está en la
@@ -131,7 +136,10 @@ func medios(ctx context.Context, sucursalID int64, pagos []models.Pago) *web.Res
 	return nil
 }
 
-var errSinComprobante = errors.New("comprobante no emitido")
+var (
+	errSinComprobante = errors.New("comprobante no emitido")
+	errSinCredito     = errors.New("crédito no aprobado")
+)
 
 func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 	if err := auth.Authorize(r, models.Can("pedido.cobrar")); err != nil {
@@ -147,7 +155,7 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 	if err != nil {
 		return pedido, web.Fail(err)
 	}
-	pagos, suma, fail := pagosDe(form)
+	pagos, suma, credito, fail := pagosDe(form)
 	if fail != nil {
 		return pedido, fail
 	}
@@ -270,13 +278,26 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 				return err
 			}
 		}
+		if credito.Sign() > 0 {
+			var comprobanteID *int64
+			if comprobante.ID != 0 {
+				comprobanteID = &comprobante.ID
+			}
+			if fail, err = porcobrar.Fiar(ctx, pedido, clienteID, comprobanteID, credito, cajero); err != nil || fail != nil {
+				// Sin crédito no hay cobro: se deshace todo, comprobante incluido.
+				if fail != nil {
+					err = errSinCredito
+				}
+				return err
+			}
+		}
 		if err := sumarPuntos(ctx, &pedido, clienteID, desc, cajero); err != nil {
 			return err
 		}
 
 		return pedidos.CambiarMesa(ctx, pedido, models.MesaLibre)
 	})
-	if errors.Is(err, errSinComprobante) {
+	if errors.Is(err, errSinComprobante) || errors.Is(err, errSinCredito) {
 		return pedido, fail
 	}
 	if err != nil {

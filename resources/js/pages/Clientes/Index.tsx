@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Edit, IdCard, Phone, Repeat, Trash2, UserRound } from 'lucide-react';
+import { Edit, Handshake, IdCard, Phone, Repeat, Trash2, UserRound } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
@@ -18,6 +18,8 @@ interface Cliente {
     referencia: string | null;
     nota: string | null;
     activo: boolean;
+    limite_credito: string | null;
+    dias_credito: number;
     pedidos_count?: number;
 }
 
@@ -33,6 +35,8 @@ const vacio = {
     direccion: '',
     referencia: '',
     nota: '',
+    limite_credito: '',
+    dias_credito: '',
     activo: true,
 };
 type Campo = Exclude<keyof typeof vacio, 'activo'>;
@@ -60,6 +64,8 @@ export default function ClientesIndex({ clientes }: { clientes: Cliente[] }) {
                       direccion: c.direccion ?? '',
                       referencia: c.referencia ?? '',
                       nota: c.nota ?? '',
+                      limite_credito: c.limite_credito ?? '',
+                      dias_credito: c.limite_credito ? String(c.dias_credito) : '',
                       activo: c.activo,
                   }
                 : vacio,
@@ -77,6 +83,8 @@ export default function ClientesIndex({ clientes }: { clientes: Cliente[] }) {
             direccion: d.direccion || null,
             referencia: d.referencia || null,
             nota: d.nota || null,
+            limite_credito: d.limite_credito || null,
+            dias_credito: Number(d.dias_credito) || 0,
         }));
         const cerrar = { ...opciones, onSuccess: () => setAbierto(false) };
         if (editando) form.put(`/clientes/${editando.id}`, cerrar);
@@ -106,6 +114,7 @@ export default function ClientesIndex({ clientes }: { clientes: Cliente[] }) {
             grupo('Con RUC', IdCard, 'verde', (c) => c.tipo_doc === 'ruc'),
             grupo('Con teléfono', Phone, 'neutro', (c) => Boolean(c.telefono)),
             grupo(`Frecuentes (${FRECUENTE}+ pedidos)`, Repeat, 'ambar', (c) => (c.pedidos_count ?? 0) >= FRECUENTE),
+            grupo('Con crédito', Handshake, 'neutro', (c) => Number(c.limite_credito) > 0),
         ],
         reparto: {
             titulo: 'Por documento',
@@ -148,6 +157,21 @@ export default function ClientesIndex({ clientes }: { clientes: Cliente[] }) {
             key: 'direccion',
             label: 'Dirección',
             render: (c: Cliente) => <span className="line-clamp-1 max-w-xs">{c.direccion ?? '—'}</span>,
+        },
+        {
+            key: 'limite_credito',
+            label: 'Crédito',
+            align: 'right',
+            getSortValue: (c: Cliente) => Number(c.limite_credito),
+            render: (c: Cliente) =>
+                Number(c.limite_credito) > 0 ? (
+                    <span className="whitespace-nowrap">
+                        S/ {Number(c.limite_credito).toFixed(2)}
+                        <span className="text-xs text-warm-500"> · {c.dias_credito} d</span>
+                    </span>
+                ) : (
+                    <span className="text-warm-400">—</span>
+                ),
         },
         { key: 'pedidos_count', label: 'Pedidos', align: 'right', render: (c: Cliente) => c.pedidos_count ?? 0 },
         {
@@ -255,6 +279,24 @@ export default function ClientesIndex({ clientes }: { clientes: Cliente[] }) {
                     </div>
                     <Input label="Referencia" opcional placeholder="Frente al parque…" {...campo('referencia')} />
                     <Input label="Nota" opcional placeholder="Alérgico al maní, mesa favorita…" {...campo('nota')} />
+                    <Input
+                        label="Límite de crédito (S/)"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        opcional
+                        placeholder="Sin crédito"
+                        {...campo('limite_credito')}
+                    />
+                    <Input
+                        label="Días de crédito"
+                        type="number"
+                        min="0"
+                        max="365"
+                        opcional
+                        placeholder="0"
+                        {...campo('dias_credito')}
+                    />
                     <label className="col-span-2 flex items-center gap-2 text-sm text-gray-700">
                         <input
                             type="checkbox"

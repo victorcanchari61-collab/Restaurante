@@ -48,6 +48,42 @@ Cada `POST`, `PUT`, `PATCH` o `DELETE` que sale bien (por la web o por esta API)
 - La pestaña que hizo el cambio no recibe su propio aviso (cabecera `X-Socket-ID`).
 - Sin conexión al WebSocket, la app puede seguir consultando cada cierto tiempo.
 
+## Alertas
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/alertas` | — (cada alerta pide el suyo) | `200`, `{ data: [alerta] }` |
+
+Lo que necesita atención en las sucursales del usuario (solo la suya si tiene una fija; si no, todas las activas), primero las críticas. La web trae la misma lista en el prop compartido `alertas` (la campana de arriba).
+
+```json
+{
+  "tipo": "lotes_vencidos", "severidad": "critica", "titulo": "Lotes vencidos",
+  "detalle": "2 lotes vencidos con stock", "cantidad": 2,
+  "link": "/sucursales/1/lotes", "sucursal_id": 1, "sucursal": "Centro"
+}
+```
+
+- `severidad`: `critica`, `advertencia` o `info`. `link` es la pantalla web que lo resuelve. `sucursal_id` y `sucursal` son `null` en lo que es de toda la empresa.
+- Hay una alerta por tipo y sucursal, solo si su `cantidad` es mayor que 0.
+
+| `tipo` | Severidad | Cuándo | Permiso |
+|---|---|---|---|
+| `stock_bajo` | advertencia | Insumos activos con `stock_minimo` > 0 cuyo stock en la sucursal es igual o menor (sin stock cuenta como 0) | `stock.list` |
+| `lotes_vencidos` | critica | Lotes con cantidad cuyo `vence_en` ya pasó | `stock.list` |
+| `lotes_por_vencer` | advertencia | Lotes con cantidad que vencen hoy o en los próximos 3 días | `stock.list` |
+| `caja_sin_cerrar` | critica | Caja `abierta` desde antes de hoy | `caja.list` |
+| `por_cobrar_vencidas` | advertencia | Cuentas por cobrar `pendiente` con `vence_en` pasado | `porcobrar.list` |
+| `por_pagar_vencidas` | critica | Compras al crédito con saldo y `vence_en` pasado | `porpagar.list` |
+| `por_pagar_por_vencer` | advertencia | Compras al crédito con saldo que vencen hoy o en los próximos 3 días | `porpagar.list` |
+| `requerimientos` | info | Requerimientos en el paso que el usuario resuelve (`pendiente` con `requerimiento.revisar`, `por_aprobar` con `requerimiento.aprobar`, `aprobado` con `requerimiento.atender`) | esos |
+| `toma_en_curso` | advertencia | Tomas de inventario `en_curso` empezadas hace más de 24 horas | `toma.list` |
+| `comprobantes_pendientes` | advertencia | Comprobantes `pendiente`, `error` o `enviando` hace más de 2 minutos | `comprobante.list` |
+| `comprobantes_rechazados` | critica | Comprobantes `rechazado` emitidos en los últimos 7 días | `comprobante.list` |
+| `certificado` | advertencia / critica | Certificado digital que vence en 30 días o menos / ya vencido (sin sucursal) | `facturacion.config` |
+| `mantenimiento_vencido` | critica | Planes de mantenimiento activos, de bienes que no están de baja, con `proxima_en` pasada | `mantenimiento.list` |
+| `mantenimiento_por_vencer` | advertencia | Planes de mantenimiento activos que tocan hoy o en los próximos 3 días | `mantenimiento.list` |
+
 ## Sucursales
 
 | Método | Ruta | Permiso | Respuesta |
@@ -60,6 +96,7 @@ Cada `POST`, `PUT`, `PATCH` o `DELETE` que sale bien (por la web o por esta API)
 
 Campos: `nombre` (obligatorio), `direccion` (obligatorio), `telefono`, `horarios`,
 `impuesto` (obligatorio, de 0 a 100, enviado como texto, por ejemplo `"18.00"`) y `activo` (booleano).
+La sucursal trae además `food_cost_objetivo` (35.00 al crearla), que se cambia aparte (ver [Costo por plato](#costo-por-plato-food-cost)).
 
 ## Usuarios, roles y accesos
 
@@ -110,6 +147,45 @@ Solicitudes: el usuario pide `{ "permiso": "mesa.delete", "motivo": "..." }`; si
 pendiente del mismo permiso se devuelve esa. Responder: `{ "aprobada": true, "alcance": "una_vez",
 "expira_en": ..., "respuesta": "..." }` (al aprobar se le da el permiso) o `{ "aprobada": false,
 "respuesta": "..." }`. Una solicitud ya resuelta da `422`.
+
+## Bitácora de auditoría
+
+Cada `POST`, `PUT`, `PATCH` o `DELETE` que sale bien (por la web o por esta API) queda anotado en la
+bitácora: quién, cuándo, en qué sucursal, qué módulo y acción, por qué ruta y con qué datos. También
+se anotan los intentos sin permiso (`403`). No se anotan las lecturas (`GET`), los errores de
+validación (`422`) ni otros errores, ni el inicio o cierre de sesión ni elegir la sucursal activa.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/bitacora` | `bitacora.list` | `200`, `{ data: [registro], filtros, limite }` |
+
+Filtros en la URL, todos opcionales:
+
+- `desde` y `hasta` (`AAAA-MM-DD`, hora de Perú). Por defecto, los últimos 7 días.
+- `usuario_id`, `sucursal_id`, `modulo` (por ejemplo `gastos`, `cajas`, `cuentas-por-cobrar`) y
+  `accion` (`crear`, `editar`, `eliminar`, `anular`, `cerrar`, `cobrar`, `dar de baja`, ...).
+
+Quien tiene sucursal fija solo ve lo de su sucursal. Vienen hasta `limite` (1000) registros, del más
+nuevo al más antiguo, cada uno con `user` y `sucursal`:
+
+```json
+{
+  "id": 81, "user_id": 3, "sucursal_id": 1, "modulo": "gastos", "accion": "anular",
+  "ruta": "api.gasto-anulaciones.store", "metodo": "POST", "uri": "/api/gastos/{gasto}/anulacion",
+  "path": "/api/gastos/12/anulacion", "parametros": { "gasto": "12" },
+  "entrada": { "motivo": "Registrado dos veces" }, "canal": "api", "ip": "190.12.0.5",
+  "agente": "okhttp/4.12.0", "estado": 200, "created_at": "2026-12-09T15:20:01-05:00"
+}
+```
+
+- `modulo` es la primera parte de la ruta (sin `/api` ni `/sucursales/{id}`); `accion` sale del método
+  y del último tramo de la ruta (`DELETE` es `eliminar`, `…/anulacion` es `anular`, `POST` crear,
+  `PUT`/`PATCH` editar).
+- `sucursal_id` es la de la ruta; si no la lleva, la fija del usuario o (en la web) la elegida en el menú.
+- `entrada` son los datos enviados sin contraseñas, PIN, tokens, claves ni certificados (`"[oculto]"`);
+  los archivos aparecen como `"[archivo]"` y los textos o listas largas, recortados.
+- `estado` es el código HTTP de la respuesta (`403` = intento sin permiso).
+- Se guarda `BITACORA_DIAS` días (365 por defecto); la tarea `bitacora:limpiar` borra lo anterior cada día.
 
 ## Áreas y mesas
 
@@ -173,6 +249,45 @@ Campos del producto:
 - `descripcion`.
 - `precio` (obligatorio, texto como `"38.50"`).
 - `activo`.
+
+### Costo por plato (food cost)
+
+Cuánto cuesta preparar cada plato según su receta y qué parte de su precio se va en insumos, con el IGV y el objetivo de la sucursal.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/costo-por-plato` | `foodcost.list` | `200`, `{ data: [plato], resumen }`, todos los productos por nombre |
+| GET | `/sucursales/{id}/costo-por-plato/{producto}` | `foodcost.list` | `200`, `{ data: plato }` |
+| PUT | `/sucursales/{id}/food-cost-objetivo` | `foodcost.edit` | `200`, `{ data: sucursal }` |
+
+Cómo se calcula:
+- **Costo**: suma de `cantidad` × `costo` del insumo de cada línea de la receta. La cantidad va en la unidad del insumo (no hay conversiones ni merma). El costo del insumo es el último pagado en una compra o entrada, o el puesto a mano.
+- Los precios de la carta **incluyen** el IGV (`impuesto` de la sucursal). `precio_sin_igv` = `precio` × 100 / (100 + `impuesto`).
+- **Margen** (S/) = `precio_sin_igv` − `costo`.
+- **Food cost** (%) = `costo` / `precio_sin_igv` × 100.
+
+Un plato:
+
+```json
+{ "id": 5, "nombre": "Lomo saltado", "categoria_id": 2, "categoria": "Fondos", "activo": true,
+  "precio": "29.50", "precio_sin_igv": "25.00", "costo": "9.68", "margen": "15.33", "food_cost": "38.70",
+  "nivel": "cerca", "sin_receta": false, "insumo_sin_costo": false,
+  "receta": [ { "insumo_id": 1, "insumo": "Lomo fino", "unidad": "kg", "cantidad": "0.200", "costo_unitario": "45.0000",
+                "subtotal": "9.0000", "parte": "93.02", "sin_costo": false } ] }
+```
+
+- `receta` va de la línea que más cuesta a la que menos; `parte` es su % del costo del plato.
+- `nivel`: `objetivo` (food cost hasta el objetivo), `cerca` (hasta 10 puntos encima), `sobre` (más arriba, o sin precio) o `sin_receta`.
+- Sin receta: `sin_receta: true`, `costo` `"0.00"`, `margen` y `food_cost` `null`. Con precio 0, `food_cost` es `null`.
+- `insumo_sin_costo: true` si algún insumo de la receta tiene costo 0 (su línea trae `sin_costo: true`): el costo real es mayor.
+
+`resumen` cuenta solo los productos activos:
+- `objetivo` e `impuesto` de la sucursal.
+- `food_cost`: el ponderado, suma de costos / suma de precios sin IGV de los platos con receta (`null` si no hay).
+- `sobre_objetivo`: platos con receta cuyo food cost pasa el objetivo. `sin_receta`: platos sin receta.
+- `margen_promedio`: promedio del margen de los platos con receta (`null` si no hay).
+
+Objetivo: `{ "food_cost_objetivo": "32" }`, de 1 a 100 (`422` en `food_cost_objetivo`).
 
 ## Salón y pedidos (mesero)
 
@@ -272,14 +387,52 @@ Cada entrada crea un lote. Lo que sale (salida, ajuste a la baja o venta) se gas
 - Baja: `{ "motivo": "Vencido" }`. Saca lo que queda del lote como `merma`. Si el lote ya está en cero responde `422`.
 - El insumo tiene `perecible` (boolean) en su formulario.
 
+### Tomas de inventario (conteo físico)
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/tomas-inventario` | `toma.list` | `200`, `{ data: [toma] }` (últimas 300, con `user`) |
+| POST | `/sucursales/{id}/tomas-inventario` | `toma.create` | `201`, `{ data: toma }` con `lineas` |
+| GET | `/tomas-inventario/{id}` | `toma.list` | `200`, `{ data: toma }` con `user` y `lineas` (con `insumo`, por nombre) |
+| PUT | `/tomas-inventario/{id}/conteo` | `toma.contar` | `200`, `{ data: toma }` con `lineas` |
+| POST | `/tomas-inventario/{id}/cierre` | `toma.cerrar` | `200`, `{ data: toma }` con `lineas` |
+| POST | `/tomas-inventario/{id}/anulacion` | `toma.anular` | `200`, `{ data: toma }` |
+
+Abrir: `{ "categoria": "cocina", "fecha": "2026-12-09", "responsable": "Rosa", "nota": "Cierre de mes" }` (todo opcional).
+
+- Sin `categoria` se cuentan todos los insumos; con ella, solo los de esa categoría (`cocina`, `bebida`, `bar`, `limpieza`, `descartable` u `otro`). Entran los insumos activos y los inactivos que aún tienen stock. Si no hay ninguno: `422` en `categoria`.
+- `fecha` por defecto hoy; no puede ser futura. `responsable` por defecto el nombre del usuario.
+- Al abrirse guarda una línea por insumo con `stock_sistema` y `costo` de ese momento.
+- Una sucursal tiene a lo más una toma `en_curso`: si ya hay una, `422` en `toma`.
+- Toma: `{ id, sucursal_id, categoria, fecha, responsable, nota, estado, total_lineas, contadas, faltante, sobrante, cerrada_en, anulada_en, motivo_anulacion }`. `estado`: `en_curso`, `cerrada` o `anulada`. `faltante` y `sobrante` son la diferencia valorizada (cantidad × costo, en soles, ambos positivos): mientras está en curso, contra `stock_sistema`; cerrada, el ajuste aplicado.
+- Línea: `{ id, insumo_id, stock_sistema, costo, cantidad_contada, stock_cierre, ajuste, inventario_movimiento_id, insumo }`. `cantidad_contada` es `null` mientras no se cuente.
+
+Contar (se puede guardar de a pocos):
+
+```json
+{ "lineas": [{ "id": 15, "cantidad_contada": "4.5" }, { "id": 16, "cantidad_contada": null }] }
+```
+
+- Solo cambian las líneas enviadas; `null` la deja sin contar. `cantidad_contada` de 0 en adelante (`422` en `lineas.N.cantidad_contada`). Una línea de otra toma: `422` en `lineas.N.id`.
+- Solo en una toma `en_curso`; si no, `422` en `toma`.
+
+Cerrar (sin cuerpo):
+
+- Cada insumo contado queda con stock igual a lo contado: se registra un movimiento `ajuste` con motivo "Toma de inventario #id" (en el kardex y en los lotes, como un ajuste a mano) solo si hay diferencia.
+- El ajuste se calcula contra el stock **al cerrar**, no contra la foto del inicio: si entre medio se vendió o entró algo, el stock final igual queda en lo contado. Cierra apenas termines de contar. Cada línea guarda `stock_sistema` (al abrir), `stock_cierre` (al cerrar), `ajuste` (contado − `stock_cierre`) e `inventario_movimiento_id`.
+- Las líneas sin contar no se ajustan ("sin cambio"): quedan con `cantidad_contada` y `ajuste` en `null` (sí guardan `stock_cierre`).
+- Sin ningún insumo contado, o si la toma no está `en_curso`: `422` en `toma`.
+
+Anular: `{ "motivo": "Se contó mal" }`. Solo una toma `en_curso` (si no, `422` en `motivo`); lo contado se descarta y el stock no cambia.
+
 ## Activos fijos
 
 Los bienes de cada sucursal: mobiliario, equipos, menaje y electrónica. No se gastan al vender.
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/sucursales/{id}/activos` | `activo.list` | `200`, `{ data: [activo] }` con `area`, `responsable` y `movimientos` |
-| GET | `/activos/{id}` | `activo.list` | `200`, `{ data: activo }` con su hoja de vida (`movimientos`) |
+| GET | `/sucursales/{id}/activos` | `activo.list` | `200`, `{ data: [activo] }` con `area`, `responsable`, `movimientos` y `planes` (de mantenimiento) |
+| GET | `/activos/{id}` | `activo.list` | `200`, `{ data: activo }` con su hoja de vida (`movimientos`) y sus `planes` de mantenimiento |
 | POST | `/sucursales/{id}/activos` | `activo.create` | `201`, `{ data: activo }` |
 | PUT | `/activos/{id}` | `activo.edit` | `200`, `{ data: activo }` |
 | DELETE | `/activos/{id}` | `activo.delete` | `204` |
@@ -333,7 +486,7 @@ Los bienes de cada sucursal: mobiliario, equipos, menaje y electrónica. No se g
 
 **Hoja de vida**
 
-Cada movimiento tiene `tipo` (`alta`, `cambio`, `traslado` o `baja`), `detalle`, `user` y `created_at`.
+Cada movimiento tiene `tipo` (`alta`, `cambio`, `traslado`, `baja` o `mantenimiento`), `detalle`, `user` y `created_at`.
 
 Los bienes (ítems sin insumo) que llegan al atender un requerimiento se registran solos como activos de esa sucursal:
 
@@ -341,6 +494,74 @@ Los bienes (ítems sin insumo) que llegan al atender un requerimiento se registr
 - con la cantidad recibida, redondeada a entero;
 - con el costo y la fecha de compra;
 - con `requerimiento_item_id`.
+
+### Mantenimiento
+
+Los planes de mantenimiento de cada bien (qué tarea, cada cuánto) y los mantenimientos hechos.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/planes-mantenimiento` | `mantenimiento.list` | `200`, `{ data: [plan] }` con `bien`, `responsable` y `proveedor` |
+| GET | `/planes-mantenimiento/{id}` | `mantenimiento.list` | `200`, `{ data: plan }` con sus `mantenimientos` |
+| POST | `/sucursales/{id}/planes-mantenimiento` | `mantenimiento.create` | `201`, `{ data: plan }` |
+| PUT | `/planes-mantenimiento/{id}` | `mantenimiento.edit` | `200`, `{ data: plan }` |
+| DELETE | `/planes-mantenimiento/{id}` | `mantenimiento.delete` | `204` |
+| GET | `/sucursales/{id}/mantenimientos` | `mantenimiento.list` | `200`, `{ data: [mantenimiento] }` con `bien`, `plan`, `user`, `proveedor` y `gasto` (los últimos 1000) |
+| POST | `/sucursales/{id}/mantenimientos` | `mantenimiento.registrar` | `201`, `{ data: mantenimiento }` |
+
+**Planes**
+
+```json
+{
+  "activo_id": 12,
+  "tarea": "Limpieza de campana",
+  "cada": 2,
+  "unidad": "semanas",
+  "desde": "2026-12-01",
+  "responsable_id": 5,
+  "proveedor_id": null,
+  "costo_estimado": "80",
+  "activo": true
+}
+```
+
+- `unidad`: `dias`, `semanas` o `meses`; `cada` de 1 a 999.
+- `activo_id` debe ser un bien de la sucursal que no esté de baja. Al editar, el bien no cambia.
+- `desde` (por defecto hoy) es desde cuándo se cuenta. `proxima_en` se calcula: `ultimo_en` (o `desde`, si nunca se hizo) más la frecuencia. Al sumar meses, el 31 pasa al último día del mes.
+- `activo` (por defecto `true`): un plan inactivo no avisa ni se puede cumplir.
+- La lista trae primero los activos, el que toca antes arriba. Solo trae los de bienes que no están de baja.
+- Un plan con mantenimientos no se borra: responde `422` en `plan` (hay que desactivarlo).
+
+**Registrar un mantenimiento**
+
+```json
+{
+  "plan_id": 3,
+  "activo_id": null,
+  "fecha": "2026-12-09",
+  "descripcion": "Cambio de válvula",
+  "costo": "120",
+  "proveedor_id": 2,
+  "tipo_doc": "boleta",
+  "numero": "B001-77",
+  "estado": "bueno",
+  "gasto": true,
+  "metodo": "efectivo",
+  "desde_caja": true
+}
+```
+
+- Con `plan_id` es `preventivo`: el bien es el del plan, `descripcion` es opcional (por defecto, la tarea) y el plan debe estar activo. Su `ultimo_en` pasa a `fecha` y se recalcula `proxima_en`; uno anotado con fecha anterior al último no la hace retroceder.
+- Sin `plan_id` es `correctivo` (una reparación): `activo_id` y `descripcion` son obligatorios.
+- El bien debe ser de la sucursal de la ruta y no estar de baja (`422` en `activo_id` o `plan_id`).
+- `fecha`: por defecto hoy; no puede ser futura. `tipo_doc` (por defecto `ninguno`), `numero` y `proveedor_id` son opcionales.
+- `estado` (opcional: `bueno`, `regular` o `malogrado`) cambia el estado del bien.
+- Queda en la hoja de vida del bien un movimiento `mantenimiento` (por ejemplo `Correctivo: Cambio de válvula (S/ 120.00); Estado: malogrado → bueno`).
+- `gasto: true` registra el costo (mayor que 0) como un gasto de categoría `mantenimiento`, con los mismos campos de pago que [Gastos](#gastos): `metodo`, `desde_caja`, `cuenta_id`, `operacion` o, en partes, `pagos`. El mantenimiento guarda su `gasto_id`.
+
+**Historial**
+
+Filtros opcionales en la URL: `desde`, `hasta` (`AAAA-MM-DD`), `activo_id` y `tipo` (`preventivo` o `correctivo`). Sin fechas, trae los últimos 1000. Solo los hechos en la sucursal de la ruta.
 
 ## Requerimientos
 
@@ -398,10 +619,11 @@ Lo que una sucursal pide comprar. Estados, en orden:
 
 ### Avisos
 
-Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/lotes": m }`.
+Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/lotes": m, "/mantenimiento": k }`, sumados de las [alertas](#alertas) del usuario.
 
 - En `/requerimientos` se cuentan los requerimientos que esperan el paso que el usuario puede resolver.
 - En `/lotes` se cuentan los lotes vencidos o que vencen en 3 días.
+- En `/mantenimiento` se cuentan los planes de mantenimiento vencidos o que tocan en 3 días.
 
 ## Tesorería
 
@@ -412,6 +634,36 @@ Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/lotes
 | GET | `/cuentas-por-pagar` | `porpagar.list` | `200`, `{ data: [compra] }` con `proveedor` |
 
 Las compras no anuladas que aún deben algo, de las sucursales del usuario; primero la que vence antes. Se pagan con `POST /compras/{id}/pagos` (ver [Compras](#compras)).
+
+### Cuentas por cobrar
+
+Lo que los clientes deben por las ventas al crédito (ver el método `credito` en [Caja y cobro](#caja-y-cobro-cajero)).
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/cuentas-por-cobrar` | `porcobrar.list` | `200`, `{ data: [cuenta] }` con `cliente`, `comprobante` y `abonos` |
+| GET | `/cuentas-por-cobrar/{id}` | `porcobrar.list` | `200`, `{ data: cuenta }` con `cliente`, `comprobante` y `abonos` (con `user`) |
+| POST | `/cuentas-por-cobrar/{id}/abonos` | `porcobrar.cobrar` | `201`, `{ data: abono }` |
+| POST | `/abonos/{id}/anulacion` | `porcobrar.anular` | `200`, `{ data: abono }` |
+| POST | `/cuentas-por-cobrar/{id}/anulacion` | `porcobrar.anular` | `200`, `{ data: cuenta }` |
+
+- La lista trae las `pendiente` de las sucursales del usuario (primero la que vence antes) y las últimas 300 `pagada` o `anulada`.
+- Una cuenta: `cliente_id`, `sucursal_id`, `pedido_id`, `comprobante_id`, `fecha`, `vence_en` (fecha + `dias_credito` del cliente), `monto`, `abonado`, `estado` (`pendiente`, `pagada` o `anulada`). El saldo es `monto` − `abonado`. Está vencida si sigue `pendiente` y `vence_en` ya pasó.
+
+Abono:
+
+```json
+{ "metodo": "transferencia", "monto": "50.00", "cuenta_id": 2, "operacion": "123456", "nota": "opcional" }
+```
+
+- `metodo`: `efectivo`, `tarjeta`, `yape`, `plin` o `transferencia`.
+- En `efectivo` entra a la caja abierta de la sucursal de la cuenta como ingreso "Cobranza #id · cliente". Sin caja abierta: `422` en `metodo`. Con `cuenta_id`: `422` en `cuenta_id`.
+- Los demás métodos piden `cuenta_id` (`422` si falta, no existe o está desactivada) y `operacion` (`422` si falta o ya está en esa cuenta); entra a la cuenta como movimiento `cobranza`. Ese movimiento no se anula desde Bancos.
+- `monto` mayor que 0 y hasta el saldo (`422` en `monto`). Una cuenta `pagada` o `anulada` no recibe abonos. Cuando el saldo llega a 0, pasa a `pagada`.
+
+Anular un abono pide `{ "motivo": "Yape rebotado" }`: su movimiento de banco se anula y, si entró en efectivo y esa caja sigue abierta, sale de ella como egreso "Abono #id anulado" (si la caja ya cerró, su arqueo queda como fue). El monto vuelve a deberse y la cuenta vuelve a `pendiente`. Uno ya anulado: `422` en `motivo`.
+
+Anular la cuenta (`{ "motivo": "..." }`) la deja `anulada`: ya no se cobra ni ocupa el crédito del cliente. Con abonos vigentes, `422` en `motivo` (se anulan antes).
 
 ### Bancos y medios de cobro
 
@@ -497,7 +749,7 @@ La compra al contado, el gasto y el pago al personal pueden pagarse con varios m
 | GET | `/flujo?desde=2026-12-01&hasta=2026-12-08&sucursal=1` | `flujo.list` | `200`, `{ data: flujo }` |
 
 - Por defecto, del primero del mes a hoy, de todas las sucursales del usuario (`sucursal` opcional).
-- `entro`: lo cobrado en ventas (pagos registrados en caja). `salio`: los pagos a proveedores y los gastos. `neto` = `entro` − `salio`.
+- `entro`: lo cobrado en ventas (pagos registrados en caja, sin la parte al crédito) y los abonos vigentes de los clientes (en `entradas` como `cobranzas`). `salio`: los pagos a proveedores y los gastos. `neto` = `entro` − `salio`.
 - `en_cuentas`: el saldo de hoy de las cuentas activas.
 - `por_dia` `[{ fecha, entro, salio }]`, `entradas` por método, `salidas` por concepto (`compras` y cada categoría de gasto), `sucursales` `[{ nombre, entro, salio }]`.
 
@@ -651,11 +903,14 @@ Comunes a todas las sucursales.
   "direccion": "Av. Larco 345",
   "referencia": "Frente al parque",
   "nota": "Alérgica al maní",
+  "limite_credito": "500.00",
+  "dias_credito": 15,
   "activo": true
 }
 ```
 
 - `tipo_doc`: `dni` (8 dígitos), `ruc` (11 dígitos), `ce` (6 a 12 caracteres) u `otro` (número opcional). El número no se repite.
+- `limite_credito` (opcional): cuánto puede deber a la vez por ventas al crédito; `null` o `0` = sin crédito. `dias_credito` (0 a 365): el plazo de cada venta al crédito.
 - Con pedidos, no se borra (`422` en `cliente`): se desactiva.
 
 Se registran solos:
@@ -959,12 +1214,13 @@ Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cob
 }
 ```
 
-- `metodo`: `efectivo`, `tarjeta`, `yape`, `plin` o `transferencia`.
+- `metodo`: `efectivo`, `tarjeta`, `yape`, `plin`, `transferencia` o `credito`.
+- `credito`: esa parte la queda debiendo el cliente y no entra a la caja ni a un banco; se registra como [cuenta por cobrar](#cuentas-por-cobrar) (con el comprobante, si hay). Pide el cliente (`cliente_id`, el del pedido o el del comprobante): sin él, `422` en `cliente_id`; si no tiene crédito (sin `limite_credito` o inactivo), `422` en `cliente_id`; si pasa lo que le queda (`limite_credito` − lo que ya debe), `422` en `pagos` ("Pasa el crédito de … : le quedan S/ …"). En cualquiera de esos casos no se cobra nada. Se combina con otros pagos.
 - La suma de los `monto` debe ser exactamente lo que queda por pagar; si no, `422` en `pagos` (el mensaje dice cuánto es). En un delivery, el comprobante lleva el envío como la línea "Servicio de delivery".
 - Opcionales: `"cupon": "BIENVENIDA"`, `"cliente_id": 4` y `"puntos": 40` (ver [Marketing](#marketing)).
 - El descuento total del pedido se arma así, cada parte sobre lo que deja la anterior: promociones (solas) → cupón → `descuento` (a mano) → puntos canjeados. Lo que queda por pagar es `total - descuento total + envio + propina`.
 - El pedido guarda `descuento` (el total), `promocion_descuento`, `cupon_id`, `cupon_descuento`, `puntos_canjeados` y `puntos_ganados`.
-- Antes de cobrar, `GET /pedidos/{id}/descuentos?cupon=BIENVENIDA&cliente_id=4` (`pedido.cobrar`) devuelve `{ data: { promociones: [{ nombre, monto }], promocion, cupon_descuento | cupon_error, cliente: { id, nombre, puntos } | null, programa } }` para mostrar el cálculo.
+- Antes de cobrar, `GET /pedidos/{id}/descuentos?cupon=BIENVENIDA&cliente_id=4` (`pedido.cobrar`) devuelve `{ data: { promociones: [{ nombre, monto }], promocion, cupon_descuento | cupon_error, cliente: { id, nombre, puntos } | null, programa } }` para mostrar el cálculo; si el cliente tiene crédito, también `credito: { limite, disponible, dias }`.
 - `recibido` (opcional, solo en efectivo) es lo que entrega el cliente; el `vuelto` se calcula. Si no alcanza: `422` en `pagos.N.recibido`.
 - `operacion` (opcional, sin efectivo): el N° de operación de Yape, Plin, la tarjeta o la transferencia. Si el método tiene [medio de cobro](#bancos-y-medios-de-cobro), el pago entra a su cuenta como movimiento `venta` con ese número; si el número ya está en esa cuenta, `422` en `pagos.N.operacion`.
 - `medio_cobro_id` (sin efectivo): a cuál medio entró. Si el método tiene un solo medio activo en la sucursal se usa ese; si tiene varios y falta, `422` en `pagos.N.medio_cobro_id` ("Elige a cuál Yape entró."); un medio de otra sucursal, de otro método o inactivo, también `422`. El pago guarda `medio_cobro_id`. El turno de caja (`GET /sucursales/{id}/caja` en la web) trae los `medios` activos de la sucursal.
@@ -974,7 +1230,7 @@ Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cob
 El turno (`GET /sucursales/{id}/caja`) trae:
 
 - `caja`: la caja abierta.
-- `resumen`: `inicial`, `por_metodo` (`{ "efectivo": "30.00", "yape": "25.00" }`), `ventas`, `cuentas`, `descuentos`, `propinas`, `ingresos`, `egresos` y `efectivo_esperado`.
+- `resumen`: `inicial`, `por_metodo` (`{ "efectivo": "30.00", "yape": "25.00" }`, con `credito` si se fió algo), `ventas`, `cuentas`, `descuentos`, `propinas`, `ingresos`, `egresos` y `efectivo_esperado`.
 - `movimientos`: los ingresos y egresos, del más reciente al más antiguo.
 - `cobrados`: los pedidos cobrados, con su `mesa` y sus `pagos`.
 
@@ -1041,6 +1297,7 @@ Corrigen una boleta o factura **aceptada** por SUNAT. Salen en la serie de su ti
 - `caja` (opcional): registra en la caja abierta un egreso (crédito) o un ingreso (débito) por el total. Sin caja abierta: `422` en `caja`.
 - O `cuenta_id` y `operacion` (opcionales): la devolución sale de esa cuenta (o el cobro entra), como movimiento `nota`. Pide `operacion`. No va junto con `caja` (`422` en `cuenta_id`).
 - Las notas de crédito no pueden pasar del total del comprobante; una que lo anula entero solo se emite si no hay otras.
+- Una venta al crédito que el cliente aún debe (cuenta por cobrar `pendiente`) no acepta notas de crédito: `422` en `tipo`. Primero se cobra o se anula su [cuenta por cobrar](#cuentas-por-cobrar).
 - La nota trae `afectado_id`, `motivo_codigo` y `motivo_descripcion`, y se imprime como cualquier comprobante.
 
 ### Configuración (administrador)

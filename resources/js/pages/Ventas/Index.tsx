@@ -60,6 +60,7 @@ const METODOS: Record<string, { nombre: string; color: string }> = {
     yape: { nombre: 'Yape', color: '#7c3aed' },
     plin: { nombre: 'Plin', color: '#0ea5e9' },
     transferencia: { nombre: 'Transferencia', color: '#eda100' },
+    credito: { nombre: 'Crédito', color: '#eb6834' },
 };
 
 const soles = (v: string | number) => `S/ ${Number(v || 0).toFixed(2)}`;

@@ -10,12 +10,22 @@ import (
 	"app/models"
 )
 
-// ErrSinCaja: se quiso sacar efectivo de la caja y la sucursal no tiene una abierta.
+// ErrSinCaja: se quiso mover efectivo de la caja y la sucursal no tiene una abierta.
 var ErrSinCaja = errors.New("no hay caja abierta")
 
 // Egreso saca efectivo de la caja abierta de la sucursal para un pago (compra, gasto) y devuelve
 // el movimiento registrado.
 func Egreso(ctx context.Context, sucursalID, userID int64, monto numeric.Decimal, concepto string) (int64, error) {
+	return mover(ctx, sucursalID, userID, models.MovimientoEgreso, monto, concepto)
+}
+
+// Ingreso mete a la caja abierta de la sucursal el efectivo que se cobra fuera de una venta (un
+// abono de un cliente) y devuelve el movimiento registrado.
+func Ingreso(ctx context.Context, sucursalID, userID int64, monto numeric.Decimal, concepto string) (int64, error) {
+	return mover(ctx, sucursalID, userID, models.MovimientoIngreso, monto, concepto)
+}
+
+func mover(ctx context.Context, sucursalID, userID int64, tipo string, monto numeric.Decimal, concepto string) (int64, error) {
 	caja, err := Abierta(ctx, sucursalID)
 	if err != nil {
 		return 0, err
@@ -26,30 +36,32 @@ func Egreso(ctx context.Context, sucursalID, userID int64, monto numeric.Decimal
 	if len(concepto) > 120 {
 		concepto = concepto[:120]
 	}
-	egreso := models.CajaMovimiento{
-		CajaID: caja.ID, UserID: userID, Tipo: models.MovimientoEgreso, Monto: monto.Round(2), Concepto: concepto,
-	}
-
-	if err := model.Create(ctx, &egreso); err != nil {
+	mov := models.CajaMovimiento{CajaID: caja.ID, UserID: userID, Tipo: tipo, Monto: monto.Round(2), Concepto: concepto}
+	if err := model.Create(ctx, &mov); err != nil {
 		return 0, err
 	}
 
-	return egreso.ID, nil
+	return mov.ID, nil
 }
 
-// Devolver reingresa un egreso anulado a su caja si esa caja sigue abierta; si ya se cerró, el
-// arqueo de ese turno queda como fue.
-func Devolver(ctx context.Context, egresoID, userID int64, concepto string) error {
-	egreso, err := model.Query[models.CajaMovimiento]().WhereEq("id", egresoID).First(ctx)
+// Devolver deshace un movimiento anulado en su caja (un egreso vuelve a entrar, un ingreso vuelve
+// a salir) si esa caja sigue abierta; si ya se cerró, el arqueo de ese turno queda como fue.
+func Devolver(ctx context.Context, movimientoID, userID int64, concepto string) error {
+	mov, err := model.Query[models.CajaMovimiento]().WhereEq("id", movimientoID).First(ctx)
 	if err != nil {
 		return err
 	}
-	abierta, err := model.Query[models.Caja]().WhereEq("id", egreso.CajaID).WhereEq("estado", models.CajaAbierta).Exists(ctx)
+	abierta, err := model.Query[models.Caja]().WhereEq("id", mov.CajaID).WhereEq("estado", models.CajaAbierta).Exists(ctx)
 	if err != nil || !abierta {
 		return err
 	}
 
+	contrario := models.MovimientoIngreso
+	if mov.Tipo == models.MovimientoIngreso {
+		contrario = models.MovimientoEgreso
+	}
+
 	return model.Create(ctx, &models.CajaMovimiento{
-		CajaID: egreso.CajaID, UserID: userID, Tipo: models.MovimientoIngreso, Monto: egreso.Monto, Concepto: concepto,
+		CajaID: mov.CajaID, UserID: userID, Tipo: contrario, Monto: mov.Monto, Concepto: concepto,
 	})
 }

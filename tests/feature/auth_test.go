@@ -26,6 +26,16 @@ func TestUsersCanLogInAndOut(t *testing.T) {
 	client.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
 }
 
+func TestCerrarSesionDesdeUnaPestanaViejaFuncionaSinTokenCSRF(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertAuthenticatedAs(&user)
+
+	vieja := client.WithHeader("Sec-Fetch-Site", "cross-site")
+	vieja.Put("/sucursal-activa", nil).AssertStatus(419)
+	vieja.Post("/logout", nil).AssertRedirect("/login").AssertGuest()
+}
+
 func TestWrongPasswordIsRejected(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

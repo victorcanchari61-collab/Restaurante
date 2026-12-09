@@ -22,7 +22,7 @@ type Estado = 'bueno' | 'regular' | 'malogrado' | 'baja';
 
 interface Movimiento {
     id: number;
-    tipo: 'alta' | 'cambio' | 'traslado' | 'baja';
+    tipo: 'alta' | 'cambio' | 'traslado' | 'baja' | 'mantenimiento';
     detalle: string;
     created_at: string;
     user?: { name: string } | null;
@@ -48,6 +48,16 @@ interface Activo {
     area?: { nombre: string } | null;
     responsable?: { name: string } | null;
     movimientos?: Movimiento[] | null;
+    planes?: Plan[] | null;
+}
+
+interface Plan {
+    id: number;
+    tarea: string;
+    cada: number;
+    unidad: 'dias' | 'semanas' | 'meses';
+    proxima_en: string;
+    activo: boolean;
 }
 
 interface Area {
@@ -86,7 +96,16 @@ const MOVIMIENTOS: Record<Movimiento['tipo'], string> = {
     cambio: 'Cambio',
     traslado: 'Traslado',
     baja: 'Baja',
+    mantenimiento: 'Mantenimiento',
 };
+
+const UNIDADES: Record<Plan['unidad'], [string, string]> = {
+    dias: ['día', 'días'],
+    semanas: ['semana', 'semanas'],
+    meses: ['mes', 'meses'],
+};
+const frecuencia = (p: Plan) => `cada ${p.cada === 1 ? UNIDADES[p.unidad][0] : `${p.cada} ${UNIDADES[p.unidad][1]}`}`;
+const fechaCorta = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 
 const vacio = {
     codigo: '',
@@ -584,11 +603,43 @@ export default function ActivosIndex({ sucursal, sucursales, activos, areas, usu
                 title={`${historial?.codigo ?? ''} · ${historial?.nombre ?? ''}`}
                 size="md"
                 footer={
-                    <Button variant="secondary" onClick={() => setHistorial(null)}>
-                        Cerrar
-                    </Button>
+                    <>
+                        {historial && puede('mantenimiento.list') && (
+                            <Button
+                                variant="secondary"
+                                onClick={() =>
+                                    router.get(`/sucursales/${sucursal.id}/mantenimiento`, { activo_id: historial.id })
+                                }
+                            >
+                                <Wrench className="h-4 w-4" />
+                                Ver mantenimiento
+                            </Button>
+                        )}
+                        <Button variant="secondary" onClick={() => setHistorial(null)}>
+                            Cerrar
+                        </Button>
+                    </>
                 }
             >
+                {puede('mantenimiento.list') && (historial?.planes ?? []).some((p) => p.activo) && (
+                    <div className="mb-4 rounded-lg border border-slate-200 p-3">
+                        <p className="mb-2 text-xs font-semibold text-warm-500 uppercase">Mantenimiento programado</p>
+                        <ul className="space-y-1 text-sm">
+                            {(historial?.planes ?? [])
+                                .filter((p) => p.activo)
+                                .map((p) => (
+                                    <li key={p.id} className="flex justify-between gap-3">
+                                        <span className="text-warm-900">
+                                            {p.tarea} <span className="text-warm-500">· {frecuencia(p)}</span>
+                                        </span>
+                                        <span className="whitespace-nowrap text-warm-600">
+                                            Próxima {fechaCorta(p.proxima_en)}
+                                        </span>
+                                    </li>
+                                ))}
+                        </ul>
+                    </div>
+                )}
                 <ol className="space-y-3">
                     {[...(historial?.movimientos ?? [])].reverse().map((m) => (
                         <li key={m.id} className="relative border-l-2 border-slate-200 pl-4">

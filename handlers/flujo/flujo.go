@@ -1,5 +1,5 @@
 // Package flujo dice cuánta plata entró y salió de verdad en un periodo, en una sucursal o en
-// todas: lo cobrado en ventas contra lo pagado a proveedores y los gastos.
+// todas: lo cobrado en ventas y a los clientes al crédito contra lo pagado a proveedores y los gastos.
 package flujo
 
 import (
@@ -87,6 +87,7 @@ func Calcular(ctx context.Context, sucursales []models.Sucursal, p reportes.Peri
 	var (
 		cajas   []models.Caja
 		ventas  []models.Pago
+		abonos  []models.Abono
 		compras []models.Compra
 		pagos   []models.CompraPago
 		gastos  []models.Gasto
@@ -100,7 +101,16 @@ func Calcular(ctx context.Context, sucursales []models.Sucursal, p reportes.Peri
 		func(ctx context.Context) (err error) {
 			ventas, err = model.Query[models.Pago]().
 				WhereRaw("caja_id in (select id from cajas where "+filtro+")", args...).
+				WhereNe("metodo", models.PagoCredito).
 				WhereGe("created_at", desde).WhereLt("created_at", fin).Get(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			abonos, err = model.Query[models.Abono]().
+				WhereRaw("cuenta_por_cobrar_id in (select id from cuentas_por_cobrar where "+filtro+")", args...).
+				WhereEq("estado", models.AbonoVigente).
+				WhereGe("created_at", desde).WhereLt("created_at", fin).
+				With("cuenta_por_cobrar").Get(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -172,6 +182,10 @@ func Calcular(ctx context.Context, sucursales []models.Sucursal, p reportes.Peri
 	for _, v := range ventas {
 		entra(v.CreatedAt, sucursalDeCaja[v.CajaID], v.Monto)
 		entradas[v.Metodo] = entradas[v.Metodo].Add(v.Monto)
+	}
+	for _, a := range abonos {
+		entra(a.CreatedAt, a.CuentaPorCobrar.SucursalID, a.Monto)
+		entradas["cobranzas"] = entradas["cobranzas"].Add(a.Monto)
 	}
 	for _, p := range pagos {
 		sale(p.CreatedAt.In(models.Lima).Format(dia), sucursalDeCompra[p.CompraID], p.Monto)

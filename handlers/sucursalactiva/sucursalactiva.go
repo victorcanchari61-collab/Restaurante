@@ -91,6 +91,16 @@ func Update(r *web.Request) *web.Response {
 	return web.Back()
 }
 
+// Recordada es la sucursal elegida guardada en la sesión; 0 si no hay sesión (la API) o no eligió.
+func Recordada(r *web.Request) int64 {
+	if !r.HasSession() {
+		return 0
+	}
+	id, _ := r.Session().Value[int64](clave)
+
+	return id
+}
+
 // Recordar deja como elegida la sucursal que el usuario abrió (solo en rutas web, que tienen sesión).
 func Recordar(r *web.Request, sucursalID int64) {
 	r.Session().Put(clave, sucursalID)

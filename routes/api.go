@@ -7,16 +7,22 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	registro "app/bitacora"
+	"app/handlers/api/abonoanulaciones"
+	"app/handlers/api/abonos"
 	"app/handlers/api/accesos"
 	"app/handlers/api/activobajas"
 	"app/handlers/api/activos"
 	"app/handlers/api/activotraslados"
+	"app/handlers/api/alertas"
 	"app/handlers/api/areas"
 	"app/handlers/api/asistencias"
 	"app/handlers/api/bancos"
+	"app/handlers/api/bitacora"
 	"app/handlers/api/cajacierres"
 	"app/handlers/api/cajamovimientos"
 	"app/handlers/api/cajas"
+	"app/handlers/api/cartaqr"
 	"app/handlers/api/categorias"
 	"app/handlers/api/certificados"
 	"app/handlers/api/clientes"
@@ -36,6 +42,8 @@ import (
 	"app/handlers/api/estaciones"
 	"app/handlers/api/facturacion"
 	"app/handlers/api/flujo"
+	"app/handlers/api/foodcost"
+	"app/handlers/api/foodcostobjetivos"
 	"app/handlers/api/gastoanulaciones"
 	"app/handlers/api/gastos"
 	"app/handlers/api/horarios"
@@ -45,22 +53,30 @@ import (
 	"app/handlers/api/llevar"
 	"app/handlers/api/lotebajas"
 	"app/handlers/api/lotes"
+	"app/handlers/api/mantenimientoplanes"
+	"app/handlers/api/mantenimientos"
 	"app/handlers/api/me"
 	"app/handlers/api/medioscobro"
 	"app/handlers/api/mesaestados"
 	"app/handlers/api/mesajuntas"
 	"app/handlers/api/mesaposiciones"
+	"app/handlers/api/mesaqr"
 	"app/handlers/api/mesas"
 	"app/handlers/api/pedidos"
+	"app/handlers/api/pedidosqr"
 	"app/handlers/api/permisosusuario"
 	"app/handlers/api/pintokens"
 	"app/handlers/api/planilla"
 	"app/handlers/api/planillaanulaciones"
+	"app/handlers/api/porcobrar"
+	"app/handlers/api/porcobraranulaciones"
 	"app/handlers/api/porpagar"
 	"app/handlers/api/productos"
 	"app/handlers/api/promociones"
 	"app/handlers/api/proveedores"
 	"app/handlers/api/puntos"
+	"app/handlers/api/qrconfirmaciones"
+	"app/handlers/api/qrrechazos"
 	"app/handlers/api/recetas"
 	"app/handlers/api/repartos"
 	"app/handlers/api/reportes"
@@ -76,6 +92,10 @@ import (
 	"app/handlers/api/stock"
 	"app/handlers/api/sucursales"
 	"app/handlers/api/tokens"
+	"app/handlers/api/tomaanulaciones"
+	"app/handlers/api/tomacierres"
+	"app/handlers/api/tomaconteos"
+	"app/handlers/api/tomas"
 	"app/handlers/api/usuarios"
 	"app/handlers/api/ventas"
 	"app/handlers/api/zonas"
@@ -90,9 +110,10 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Post("/login", tokens.Store).Name("api.login")
 	route.Post("/login/pin", pintokens.Store).Name("api.login.pin")
 
-	route.Middleware(auth.Via(apitokens.User)).Group(func(route *routing.Router) {
+	route.Middleware(auth.Via(apitokens.User), registro.Registrar{}).Group(func(route *routing.Router) {
 		route.Post("/logout", tokens.Destroy).Name("api.logout")
 		route.Get("/me", me.Show).Name("api.me")
+		route.Get("/alertas", alertas.Index).Name("api.alertas.index")
 
 		route.Get("/sucursales", sucursales.Index).Name("api.sucursales.index")
 		route.Post("/sucursales", sucursales.Store).Name("api.sucursales.store")
@@ -112,6 +133,7 @@ func API(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/accesos", accesos.Index).Name("api.accesos.index")
 		route.Put("/accesos/{role}", accesos.Update).Name("api.accesos.update")
+		route.Get("/bitacora", bitacora.Index).Name("api.bitacora.index")
 		route.Put("/roles/{role}/horarios", horarios.Update).Name("api.horarios.update")
 		route.Post("/usuarios/{usuario}/permisos", permisosusuario.Store).Name("api.permisos-usuario.store")
 		route.Delete("/permisos-usuario/{permiso}", permisosusuario.Destroy).Name("api.permisos-usuario.destroy")
@@ -146,6 +168,12 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/inventario-movimientos", inventariomovimientos.Store).Name("api.inventario-movimientos.store")
 		route.Get("/sucursales/{sucursal}/lotes", lotes.Index).Name("api.lotes.index")
 		route.Post("/lotes/{lote}/baja", lotebajas.Store).Name("api.lote-bajas.store")
+		route.Get("/sucursales/{sucursal}/tomas-inventario", tomas.Index).Name("api.tomas.index")
+		route.Post("/sucursales/{sucursal}/tomas-inventario", tomas.Store).Name("api.tomas.store")
+		route.Get("/tomas-inventario/{toma}", tomaconteos.Show).Name("api.toma-conteos.show")
+		route.Put("/tomas-inventario/{toma}/conteo", tomaconteos.Update).Name("api.toma-conteos.update")
+		route.Post("/tomas-inventario/{toma}/cierre", tomacierres.Store).Name("api.toma-cierres.store")
+		route.Post("/tomas-inventario/{toma}/anulacion", tomaanulaciones.Store).Name("api.toma-anulaciones.store")
 
 		route.Get("/sucursales/{sucursal}/activos", activos.Index).Name("api.activos.index")
 		route.Post("/sucursales/{sucursal}/activos", activos.Store).Name("api.activos.store")
@@ -154,8 +182,20 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Delete("/activos/{activo}", activos.Destroy).Name("api.activos.destroy")
 		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("api.activo-traslados.store")
 		route.Post("/activos/{activo}/baja", activobajas.Store).Name("api.activo-bajas.store")
+		route.Get("/sucursales/{sucursal}/planes-mantenimiento", mantenimientoplanes.Index).Name("api.mantenimiento-planes.index")
+		route.Post("/sucursales/{sucursal}/planes-mantenimiento", mantenimientoplanes.Store).Name("api.mantenimiento-planes.store")
+		route.Get("/planes-mantenimiento/{plan}", mantenimientoplanes.Show).Name("api.mantenimiento-planes.show")
+		route.Put("/planes-mantenimiento/{plan}", mantenimientoplanes.Update).Name("api.mantenimiento-planes.update")
+		route.Delete("/planes-mantenimiento/{plan}", mantenimientoplanes.Destroy).Name("api.mantenimiento-planes.destroy")
+		route.Get("/sucursales/{sucursal}/mantenimientos", mantenimientos.Index).Name("api.mantenimientos.index")
+		route.Post("/sucursales/{sucursal}/mantenimientos", mantenimientos.Store).Name("api.mantenimientos.store")
 
 		route.Get("/cuentas-por-pagar", porpagar.Index).Name("api.por-pagar")
+		route.Get("/cuentas-por-cobrar", porcobrar.Index).Name("api.por-cobrar.index")
+		route.Get("/cuentas-por-cobrar/{cuenta}", porcobrar.Show).Name("api.por-cobrar.show")
+		route.Post("/cuentas-por-cobrar/{cuenta}/abonos", abonos.Store).Name("api.abonos.store")
+		route.Post("/cuentas-por-cobrar/{cuenta}/anulacion", porcobraranulaciones.Store).Name("api.por-cobrar-anulaciones.store")
+		route.Post("/abonos/{abono}/anulacion", abonoanulaciones.Store).Name("api.abono-anulaciones.store")
 		route.Get("/bancos", bancos.Index).Name("api.bancos.index")
 		route.Post("/bancos", bancos.Store).Name("api.bancos.store")
 		route.Put("/bancos/{cuenta}", bancos.Update).Name("api.bancos.update")
@@ -241,11 +281,22 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Put("/productos/{producto}", productos.Update).Name("api.productos.update")
 		route.Delete("/productos/{producto}", productos.Destroy).Name("api.productos.destroy")
 
+		route.Get("/sucursales/{sucursal}/costo-por-plato", foodcost.Index).Name("api.foodcost.index")
+		route.Get("/sucursales/{sucursal}/costo-por-plato/{producto}", foodcost.Show).Name("api.foodcost.show")
+		route.Put("/sucursales/{sucursal}/food-cost-objetivo", foodcostobjetivos.Update).Name("api.foodcost-objetivo.update")
+
 		route.Get("/sucursales/{sucursal}/pedidos", pedidos.Index).Name("api.pedidos.index")
 		route.Post("/mesas/{mesa}/pedidos", pedidos.Store).Name("api.pedidos.store")
 		route.Get("/pedidos/{pedido}", pedidos.Show).Name("api.pedidos.show")
 		route.Delete("/pedidos/{pedido}", pedidos.Destroy).Name("api.pedidos.destroy")
 		route.Post("/pedidos/{pedido}/envios", envios.Store).Name("api.envios.store")
+		route.Get("/sucursales/{sucursal}/pedidos-qr", pedidosqr.Index).Name("api.pedidos-qr.index")
+		route.Post("/pedidos-qr/{pedidoqr}/confirmacion", qrconfirmaciones.Store).Name("api.qr-confirmaciones.store")
+		route.Post("/pedidos-qr/{pedidoqr}/rechazo", qrrechazos.Store).Name("api.qr-rechazos.store")
+		route.Get("/sucursales/{sucursal}/carta-qr", cartaqr.Show).Name("api.carta-qr.show")
+		route.Put("/sucursales/{sucursal}/carta-qr", cartaqr.Update).Name("api.carta-qr.update")
+		route.Post("/mesas/{mesa}/qr", mesaqr.Store).Name("api.mesa-qr.store")
+		route.Put("/mesas/{mesa}/qr", mesaqr.Update).Name("api.mesa-qr.update")
 		route.Post("/pedidos/{pedido}/cuenta", cuentas.Store).Name("api.cuentas.store")
 		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("api.comensales.update")
 		route.Post("/pedidos/{pedido}/cobro", cobros.Store).Name("api.cobros.store")

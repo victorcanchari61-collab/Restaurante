@@ -17,6 +17,8 @@ const (
 	ActivoMovCambio   = "cambio"
 	ActivoMovTraslado = "traslado"
 	ActivoMovBaja     = "baja"
+	// Un mantenimiento hecho (preventivo o correctivo).
+	ActivoMovMantenimiento = "mantenimiento"
 )
 
 var (
@@ -47,9 +49,10 @@ type Activo struct {
 	CreatedAt           time.Time        `json:"created_at"`
 	UpdatedAt           time.Time        `json:"updated_at"`
 
-	Area        *Area              `json:"area,omitzero" model:"belongs_to"`
-	Responsable *User              `json:"responsable,omitzero" model:"belongs_to,foreign_key=responsable_id"`
-	Movimientos []ActivoMovimiento `json:"movimientos,omitzero" model:"has_many"`
+	Area        *Area               `json:"area,omitzero" model:"belongs_to"`
+	Responsable *User               `json:"responsable,omitzero" model:"belongs_to,foreign_key=responsable_id"`
+	Movimientos []ActivoMovimiento  `json:"movimientos,omitzero" model:"has_many"`
+	Planes      []MantenimientoPlan `json:"planes,omitzero" model:"has_many"`
 }
 
 func (Activo) TableName() string {

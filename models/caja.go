@@ -20,9 +20,14 @@ const (
 	PagoTransferencia = "transferencia"
 	// PagoMixto marca un gasto o pago al personal que se pagó en partes con distintos métodos.
 	PagoMixto = "mixto"
+	// PagoCredito es la parte de una cuenta que el cliente queda debiendo: no entra a la caja.
+	PagoCredito = "credito"
 )
 
 var MetodosPago = []string{PagoEfectivo, PagoTarjeta, PagoYape, PagoPlin, PagoTransferencia}
+
+// MetodosCobro son con los que se cobra una cuenta: los de siempre y el crédito al cliente.
+var MetodosCobro = []string{PagoEfectivo, PagoTarjeta, PagoYape, PagoPlin, PagoTransferencia, PagoCredito}
 
 // Caja es un turno de cobro de una sucursal: una sola abierta a la vez.
 type Caja struct {

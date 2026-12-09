@@ -23,6 +23,7 @@ export const METODOS: Record<string, string> = {
     yape: 'Yape',
     plin: 'Plin',
     transferencia: 'Transferencia',
+    credito: 'Crédito',
     mixto: 'Mixto',
 };
 

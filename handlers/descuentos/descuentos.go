@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/pedidos"
+	"app/handlers/porcobrar"
 	"app/models"
 )
 
@@ -263,6 +264,13 @@ func Show(r *web.Request) *web.Response {
 		}
 		if err == nil {
 			datos["cliente"] = map[string]any{"id": cliente.ID, "nombre": cliente.Nombre, "puntos": cliente.Puntos}
+			if cliente.DaCredito() {
+				disponible, err := porcobrar.Disponible(r, cliente)
+				if err != nil {
+					return web.Fail(err)
+				}
+				datos["credito"] = map[string]any{"limite": cliente.LimiteCredito, "disponible": disponible, "dias": cliente.DiasCredito}
+			}
 		}
 	}
 

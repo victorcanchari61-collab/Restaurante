@@ -8,6 +8,7 @@ import {
     CreditCard,
     Gift,
     HandCoins,
+    Handshake,
     Hash,
     Landmark,
     Lock,
@@ -33,7 +34,7 @@ import { nombreComensal } from '@/lib/comensales';
 import { nombrePedido } from '@/lib/pedidos';
 import { usePermisos } from '@/lib/permisos';
 
-type Metodo = 'efectivo' | 'tarjeta' | 'yape' | 'plin' | 'transferencia';
+type Metodo = 'efectivo' | 'tarjeta' | 'yape' | 'plin' | 'transferencia' | 'credito';
 
 interface Item {
     id: number;
@@ -148,6 +149,7 @@ interface Descuentos {
     promocion: string;
     programa: { activo: boolean; valor_punto: string; minimo_canje: number; soles_por_punto: string };
     cliente: { id: number; nombre: string; puntos: number } | null;
+    credito?: { limite: string; disponible: string; dias: number };
     cupon_descuento?: string;
     cupon_error?: string;
 }
@@ -188,7 +190,11 @@ const METODOS: Record<Metodo, { label: string; icono: LucideIcon; tono: string }
     yape: { label: 'Yape', icono: Smartphone, tono: 'bg-violet-50 text-violet-700 ring-violet-200' },
     plin: { label: 'Plin', icono: Smartphone, tono: 'bg-cyan-50 text-cyan-700 ring-cyan-200' },
     transferencia: { label: 'Transf.', icono: Landmark, tono: 'bg-slate-100 text-slate-700 ring-slate-200' },
+    credito: { label: 'Crédito', icono: Handshake, tono: 'bg-orange-50 text-orange-700 ring-orange-200' },
 };
+
+/** Con estos métodos no hay N° de operación ni medio de cobro: el efectivo va a la caja y el crédito lo debe el cliente. */
+const sinOperacion = (m: Metodo) => m === 'efectivo' || m === 'credito';
 
 /** El dinero se calcula en céntimos: así 0.1 + 0.2 no da 0.30000000000000004. */
 const cent = (v: string | number | null | undefined) => Math.round(Number(v || 0) * 100);
@@ -373,7 +379,7 @@ function Cifra({
 function Resumen({ turno }: { turno: Turno }) {
     const r = turno.resumen;
     const digital = Object.entries(r.por_metodo)
-        .filter(([m]) => m !== 'efectivo')
+        .filter(([m]) => !sinOperacion(m as Metodo))
         .reduce((s, [, v]) => s + cent(v), 0);
 
     return (
@@ -740,6 +746,7 @@ function CobroModal({
 
     const programa = info?.programa;
     const clienteInfo = info?.cliente && info.cliente.id === clienteId ? info.cliente : null;
+    const credito = clienteInfo ? info?.credito : undefined;
     const puedeCanjear = Boolean(programa?.activo && clienteInfo && clienteInfo.puntos >= programa.minimo_canje);
     const nPuntos = puedeCanjear ? Math.min(Math.max(0, Math.floor(Number(puntos) || 0)), clienteInfo?.puntos ?? 0) : 0;
     const promo = cent(info?.promocion ?? '0');
@@ -799,6 +806,7 @@ function CobroModal({
     }, [modo, iguales, porPagar]);
 
     const pagado = partes.reduce((s, p) => s + cent(p.monto), 0);
+    const alCredito = partes.filter((p) => p.metodo === 'credito').reduce((s, p) => s + cent(p.monto), 0);
     const falta = porPagar - pagado;
     const vuelto = partes.reduce(
         (s, p) => s + (p.metodo === 'efectivo' && p.recibido ? Math.max(0, cent(p.recibido) - cent(p.monto)) : 0),
@@ -834,8 +842,8 @@ function CobroModal({
                     metodo: p.metodo,
                     monto: aTexto(cent(p.monto)),
                     recibido: p.metodo === 'efectivo' && p.recibido ? aTexto(cent(p.recibido)) : null,
-                    operacion: p.metodo !== 'efectivo' && p.operacion.trim() ? p.operacion.trim() : null,
-                    medio_cobro_id: p.metodo !== 'efectivo' && p.medio ? p.medio : null,
+                    operacion: !sinOperacion(p.metodo) && p.operacion.trim() ? p.operacion.trim() : null,
+                    medio_cobro_id: !sinOperacion(p.metodo) && p.medio ? p.medio : null,
                 })),
                 comprobante: { ...comprobante, cliente_direccion: comprobante.cliente_direccion || null },
             },
@@ -943,10 +951,10 @@ function CobroModal({
                             </Button>
                         </div>
                     )}
-                    {programa?.activo && (
+                    {(programa?.activo || alCredito > 0) && (
                         <div className="space-y-1.5">
                             <SearchSelect
-                                label="Cliente (puntos)"
+                                label="Cliente"
                                 value={clienteId ?? ''}
                                 placeholder="Busca por nombre o teléfono…"
                                 onChange={(id: number) => {
@@ -959,7 +967,23 @@ function CobroModal({
                                     detalle: [c.telefono, c.num_doc, `${c.puntos} pts`].filter(Boolean).join(' · '),
                                 }))}
                             />
-                            {clienteInfo && (
+                            {alCredito > 0 && (
+                                <p
+                                    className={cn(
+                                        'text-xs font-semibold',
+                                        credito && cent(credito.disponible) >= alCredito
+                                            ? 'text-emerald-700'
+                                            : 'text-red-600',
+                                    )}
+                                >
+                                    {!clienteId
+                                        ? 'Elige al cliente que queda debiendo.'
+                                        : credito
+                                          ? `Crédito disponible ${soles(cent(credito.disponible))} · ${credito.dias} días`
+                                          : 'Este cliente no tiene crédito.'}
+                                </p>
+                            )}
+                            {clienteInfo && programa?.activo && (
                                 <p className="text-xs text-slate-500">
                                     Tiene {clienteInfo.puntos} puntos
                                     {clienteInfo.puntos > 0 &&
@@ -1336,7 +1360,7 @@ function FilaPago({
                         ]}
                     />
                 )}
-                {parte.metodo !== 'efectivo' && (
+                {!sinOperacion(parte.metodo) && (
                     <Input
                         label="N° de operación"
                         icon={Hash}

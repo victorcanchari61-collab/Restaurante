@@ -258,7 +258,7 @@ func Show(r *web.Request) *web.Response {
 		"turno":       turno,
 		"ultima":      cerrada,
 		"pendientes":  pendientes,
-		"metodos":     models.MetodosPago,
+		"metodos":     models.MetodosCobro,
 		"facturacion": facturacion,
 		"clientes":    conDoc,
 		"medios":      medios,

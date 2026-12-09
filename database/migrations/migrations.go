@@ -55,4 +55,12 @@ var All = []db.Migration{
 	{Name: "2026_12_09_144625_create_medios_cobro_table", Run: createMediosCobroTable},
 	{Name: "2026_12_09_150106_allow_many_medios_per_metodo", Run: allowManyMediosPerMetodo},
 	{Name: "2026_12_09_152156_create_gasto_pagos_table", Run: createGastoPagosTable},
+	{Name: "2026_12_09_192920_add_credito_to_clientes_table", Run: addCreditoToClientesTable},
+	{Name: "2026_12_09_192927_create_cuentas_por_cobrar_tables", Run: createCuentasPorCobrarTables},
+	{Name: "2026_12_09_194719_add_food_cost_objetivo_to_sucursales_table", Run: addFoodCostObjetivoToSucursalesTable},
+	{Name: "2026_12_09_195915_create_tomas_inventario_tables", Run: createTomasInventarioTables},
+	{Name: "2026_12_09_201432_create_bitacora_table", Run: createBitacoraTable},
+	{Name: "2026_12_09_203814_create_mantenimiento_tables", Run: createMantenimientoTables},
+	{Name: "2026_12_09_205544_add_carta_qr_to_mesas_and_sucursales", Run: addCartaQrToMesasAndSucursales},
+	{Name: "2026_12_09_205550_create_pedidos_qr_tables", Run: createPedidosQrTables},
 }

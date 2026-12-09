@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -30,6 +31,9 @@ type ClienteForm struct {
 	Referencia *string `json:"referencia"`
 	Nota       *string `json:"nota"`
 	Activo     bool    `json:"activo"`
+	// Sin límite (o en 0) no se le vende al crédito.
+	LimiteCredito *numeric.Decimal `json:"limite_credito"`
+	DiasCredito   int              `json:"dias_credito"`
 
 	actual *models.Cliente
 }
@@ -52,6 +56,9 @@ func (f *ClienteForm) Rules() validation.Rules {
 		rule.Field(&f.Direccion, reglas.MaxTexto(255)).Label("dirección"),
 		rule.Field(&f.Referencia, reglas.MaxTexto(255)).Label("referencia"),
 		rule.Field(&f.Nota, reglas.MaxTexto(255)).Label("nota"),
+		rule.Field(&f.LimiteCredito, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
+			Label("límite de crédito").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.DiasCredito, reglas.MinNumero(0), reglas.MaxNumero(365)).Label("días de crédito").Invalid(reglas.NoEsNumero),
 	)
 }
 
@@ -69,6 +76,11 @@ func (f *ClienteForm) Fill(c *models.Cliente) {
 	c.Referencia = activos.Limpio(f.Referencia)
 	c.Nota = activos.Limpio(f.Nota)
 	c.Activo = f.Activo
+	c.LimiteCredito, c.DiasCredito = nil, f.DiasCredito
+	if f.LimiteCredito != nil && f.LimiteCredito.Sign() > 0 {
+		limite := f.LimiteCredito.Round(2)
+		c.LimiteCredito = &limite
+	}
 }
 
 var docDeSunat = map[string]string{sunat.DocDNI: "dni", sunat.DocRUC: "ruc", sunat.DocCE: "ce"}

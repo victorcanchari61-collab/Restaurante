@@ -15,6 +15,7 @@ import (
 
 	"app/handlers/areas"
 	"app/handlers/mesas"
+	"app/handlers/pedidosqr"
 	"app/handlers/sucursalactiva"
 	"app/models"
 	"app/reglas"
@@ -92,7 +93,18 @@ func Abrir(r *web.Request) (pedido models.Pedido, creado bool, fail *web.Respons
 		return pedido, false, web.Fail(err)
 	}
 
-	err = db.Transaction(r, func(ctx context.Context) error {
+	pedido, creado, err = AbrirMesa(r, mesa, models.CurrentUser(r).ID, form.Personas, form.Ninos)
+	if err != nil {
+		return pedido, false, web.Fail(err)
+	}
+
+	return pedido, creado, nil
+}
+
+// AbrirMesa crea el pedido de la mesa (con su área cargada) y la ocupa, o devuelve el que ya
+// tiene en curso.
+func AbrirMesa(ctx context.Context, mesa models.Mesa, userID int64, personas, ninos int) (pedido models.Pedido, creado bool, err error) {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := model.Query[models.Mesa]().WhereEq("id", mesa.ID).LockForUpdate().First(ctx); err != nil {
 			return err
 		}
@@ -109,11 +121,11 @@ func Abrir(r *web.Request) (pedido models.Pedido, creado bool, fail *web.Respons
 		pedido = models.Pedido{
 			SucursalID: mesa.Area.SucursalID,
 			MesaID:     &mesa.ID,
-			UserID:     models.CurrentUser(r).ID,
+			UserID:     userID,
 			Tipo:       models.PedidoEnMesa,
 			Estado:     models.PedidoAbierto,
-			Personas:   form.Personas,
-			Ninos:      form.Ninos,
+			Personas:   personas,
+			Ninos:      ninos,
 		}
 		if err := model.Create(ctx, &pedido); err != nil {
 			return err
@@ -122,11 +134,8 @@ func Abrir(r *web.Request) (pedido models.Pedido, creado bool, fail *web.Respons
 
 		return mesas.CambiarEstado(ctx, mesa.ID, models.MesaOcupada)
 	})
-	if err != nil {
-		return pedido, false, web.Fail(err)
-	}
 
-	return pedido, creado, nil
+	return pedido, creado, err
 }
 
 // Cancelar anula un pedido sin platos enviados y libera su mesa.
@@ -206,6 +215,7 @@ func Index(r *web.Request) *web.Response {
 	var (
 		plano      []models.Area
 		pedidos    []models.Pedido
+		porQR      []models.PedidoQr
 		sucursales []models.Sucursal
 	)
 	err := task.Run(r,
@@ -217,6 +227,10 @@ func Index(r *web.Request) *web.Response {
 		},
 		func(ctx context.Context) (err error) {
 			pedidos, err = Abiertos(ctx, sucursal.ID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			porQR, err = pedidosqr.Pendientes(ctx, sucursal.ID)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -235,6 +249,7 @@ func Index(r *web.Request) *web.Response {
 		"sucursales": sucursales,
 		"areas":      plano,
 		"pedidos":    pedidos,
+		"pedidos_qr": porQR,
 	})
 }
 

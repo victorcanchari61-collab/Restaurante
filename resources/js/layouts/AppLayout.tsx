@@ -19,16 +19,25 @@ export default function AppLayout({ children }: { title?: string; children: Reac
     useEffect(() => {
         const negado = flash.permiso_negado as PermisoNegado | undefined;
         if (negado?.permiso) setSolicitud({ negado });
-        if (typeof flash.toast !== 'string') return;
-        setToast(flash.toast);
-        const t = setTimeout(() => setToast(null), 3000);
-        return () => clearTimeout(t);
+        if (typeof flash.toast === 'string') setToast(flash.toast);
     }, [flash]);
 
     useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(null), 3000);
+        return () => clearTimeout(t);
+    }, [toast]);
+
+    // Otros componentes (la campana de alertas) también muestran su aviso aquí.
+    useEffect(() => {
         const abrir = () => setSolicitud({ negado: null });
+        const avisar = (e: Event) => setToast((e as CustomEvent<string>).detail);
         window.addEventListener('solicitar-permiso', abrir);
-        return () => window.removeEventListener('solicitar-permiso', abrir);
+        window.addEventListener('toast', avisar);
+        return () => {
+            window.removeEventListener('solicitar-permiso', abrir);
+            window.removeEventListener('toast', avisar);
+        };
     }, []);
 
     return (

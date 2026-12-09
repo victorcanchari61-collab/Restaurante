@@ -5,6 +5,7 @@ import { claveDeRuta, resolverRuta, sistemaDeRuta } from '../config/navigation';
 import { useAuth } from '../lib/auth';
 import { useAutoOcultar, useFormatoNavegacion, useLadoNavegacion, usePosicionPestanas } from '../lib/formatoNavegacion';
 import { VistaEnFondoContexto } from './accesos/contextos';
+import Alertas from './Alertas';
 import BuscadorVistas from './BuscadorVistas';
 import NavegacionMovil from './NavegacionMovil';
 import { CabeceraContexto } from './PageHeader';
@@ -188,6 +189,7 @@ function Estructura({ children }) {
     const cuenta = (
         <>
             <BuscadorVistas onIr={abrir} />
+            <Alertas onIr={abrir} />
             <UserMenu
                 formato={formato}
                 onFormato={setFormato}

@@ -197,7 +197,7 @@ export default function FlujoIndex({ flujo, sucursales, hoy }: Props) {
                 <Reparto
                     titulo="Entradas por método"
                     formato={soles}
-                    partes={partes(flujo.entradas, (m) => METODOS[m] ?? m)}
+                    partes={partes(flujo.entradas, (m) => (m === 'cobranzas' ? 'Cobranzas' : (METODOS[m] ?? m)))}
                 />
                 <Reparto
                     titulo="Salidas por concepto"
