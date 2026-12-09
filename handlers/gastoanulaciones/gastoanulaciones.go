@@ -4,9 +4,6 @@ package gastoanulaciones
 
 import (
 	"context"
-	"fmt"
-	"strings"
-	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -16,7 +13,6 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/handlers/cajas"
 	"app/handlers/gastos"
 	"app/models"
 	"app/reglas"
@@ -46,6 +42,15 @@ func Anular(r *web.Request) (models.Gasto, *web.Response) {
 		return gasto, web.Invalid("motivo", "Este gasto ya está anulado.")
 	}
 
+	dePlanilla, err := model.Query[models.EmpleadoPago]().
+		WhereEq("gasto_id", gasto.ID).WhereEq("estado", models.PagoRegistrado).Exists(r)
+	if err != nil {
+		return gasto, web.Fail(err)
+	}
+	if dePlanilla {
+		return gasto, web.Invalid("motivo", "Este gasto es un pago al personal: anúlalo desde Pagos al personal.")
+	}
+
 	form, err := r.Validate[AnulacionForm]()
 	if err != nil {
 		return gasto, web.Fail(err)
@@ -53,18 +58,7 @@ func Anular(r *web.Request) (models.Gasto, *web.Response) {
 
 	userID := models.CurrentUser(r).ID
 	err = db.Transaction(r, func(ctx context.Context) error {
-		if gasto.CajaMovimientoID != nil {
-			concepto := fmt.Sprintf("Gasto #%d anulado", gasto.ID)
-			if err := cajas.Devolver(ctx, *gasto.CajaMovimientoID, userID, concepto); err != nil {
-				return err
-			}
-		}
-
-		return model.Update(ctx, &gasto, db.Values{
-			"estado":           models.GastoAnulado,
-			"anulado_en":       time.Now(),
-			"motivo_anulacion": strings.TrimSpace(form.Motivo),
-		})
+		return gastos.Anular(ctx, &gasto, userID, form.Motivo)
 	})
 	if err != nil {
 		return gasto, web.Fail(err)

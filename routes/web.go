@@ -13,6 +13,7 @@ import (
 	"app/handlers/activos"
 	"app/handlers/activotraslados"
 	"app/handlers/areas"
+	"app/handlers/asistencias"
 	"app/handlers/cajacierres"
 	"app/handlers/cajamovimientos"
 	"app/handlers/cajas"
@@ -31,6 +32,7 @@ import (
 	"app/handlers/comprobantes"
 	"app/handlers/cuentas"
 	"app/handlers/dashboard"
+	"app/handlers/empleados"
 	"app/handlers/envios"
 	"app/handlers/estaciones"
 	"app/handlers/facturacion"
@@ -51,6 +53,8 @@ import (
 	"app/handlers/pedidos"
 	"app/handlers/permisosusuario"
 	"app/handlers/pinsessions"
+	"app/handlers/planilla"
+	"app/handlers/planillaanulaciones"
 	"app/handlers/pos"
 	"app/handlers/productos"
 	"app/handlers/proveedores"
@@ -151,6 +155,23 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/activos/{activo}", activos.Destroy).Name("activos.destroy")
 		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("activo-traslados.store")
 		route.Post("/activos/{activo}/baja", activobajas.Store).Name("activo-bajas.store")
+
+		route.Get("/empleados", empleados.Index).Name("empleados")
+		route.Get("/sucursales/{sucursal}/empleados", empleados.Show).Name("empleados.show")
+		route.Post("/sucursales/{sucursal}/empleados", empleados.Store).Name("empleados.store")
+		route.Put("/empleados/{empleado}", empleados.Update).Name("empleados.update")
+		route.Delete("/empleados/{empleado}", empleados.Destroy).Name("empleados.destroy")
+
+		route.Get("/asistencia", asistencias.Index).Name("asistencias")
+		route.Get("/sucursales/{sucursal}/asistencia", asistencias.Show).Name("asistencias.show")
+		route.Post("/sucursales/{sucursal}/asistencia", asistencias.Store).Name("asistencias.store")
+		route.Put("/asistencias/{asistencia}", asistencias.Update).Name("asistencias.update")
+		route.Post("/mi-asistencia", asistencias.Propia).Name("mi-asistencia.store")
+
+		route.Get("/planilla", planilla.Index).Name("planilla")
+		route.Get("/sucursales/{sucursal}/planilla", planilla.Show).Name("planilla.show")
+		route.Post("/sucursales/{sucursal}/planilla", planilla.Store).Name("planilla.store")
+		route.Post("/planilla/{pago}/anulacion", planillaanulaciones.Store).Name("planilla-anulaciones.store")
 
 		route.Get("/reportes", reportes.Index).Name("reportes")
 		route.Get("/sucursales/{sucursal}/reportes", reportes.Show).Name("reportes.show")

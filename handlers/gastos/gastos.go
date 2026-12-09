@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -117,15 +118,7 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 	}
 
 	err = db.Transaction(r, func(ctx context.Context) error {
-		if form.DesdeCaja {
-			egreso, err := cajas.Egreso(ctx, sucursal.ID, userID, gasto.Monto, "Gasto: "+gasto.Concepto)
-			if err != nil {
-				return err
-			}
-			gasto.CajaMovimientoID = &egreso
-		}
-
-		return model.Create(ctx, &gasto)
+		return Registrar(ctx, &gasto, form.DesdeCaja, userID)
 	})
 	if err == cajas.ErrSinCaja {
 		return gasto, web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
@@ -135,6 +128,36 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 	}
 
 	return gasto, nil
+}
+
+// Registrar guarda el gasto y, si sale de la caja, registra el egreso en la caja abierta (o
+// devuelve cajas.ErrSinCaja). Debe correr en una transacción.
+func Registrar(ctx context.Context, gasto *models.Gasto, desdeCaja bool, userID int64) error {
+	if desdeCaja {
+		egreso, err := cajas.Egreso(ctx, gasto.SucursalID, userID, gasto.Monto, "Gasto: "+gasto.Concepto)
+		if err != nil {
+			return err
+		}
+		gasto.CajaMovimientoID = &egreso
+	}
+
+	return model.Create(ctx, gasto)
+}
+
+// Anular marca el gasto como anulado; si salió de una caja que sigue abierta, el efectivo vuelve.
+func Anular(ctx context.Context, gasto *models.Gasto, userID int64, motivo string) error {
+	if gasto.CajaMovimientoID != nil {
+		concepto := fmt.Sprintf("Gasto #%d anulado", gasto.ID)
+		if err := cajas.Devolver(ctx, *gasto.CajaMovimientoID, userID, concepto); err != nil {
+			return err
+		}
+	}
+
+	return model.Update(ctx, gasto, db.Values{
+		"estado":           models.GastoAnulado,
+		"anulado_en":       time.Now(),
+		"motivo_anulacion": strings.TrimSpace(motivo),
+	})
 }
 
 func Listado(ctx context.Context, sucursalID int64) ([]models.Gasto, error) {

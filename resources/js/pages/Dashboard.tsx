@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { BarChart3, Check, ChevronRight, Clock, Lock, Truck, type LucideIcon } from 'lucide-react';
+import { BarChart3, Check, ChevronRight, Clock, Fingerprint, Lock, Truck, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Modal } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
@@ -20,6 +20,7 @@ interface Props {
     tiene: string[];
     pedidos: string[] | null;
     roles: string[];
+    marca: { entrada: string | null; salida: string | null } | null;
 }
 
 interface Vista {
@@ -43,7 +44,7 @@ const EXTRA: Record<string, { icon: LucideIcon; sys: string }> = {
 };
 const DENTRO_DE: Record<string, string> = { categoria: 'producto', area: 'mesa' };
 
-export default function Dashboard({ catalogo, acciones, tiene, pedidos, roles }: Props) {
+export default function Dashboard({ catalogo, acciones, tiene, pedidos, roles, marca }: Props) {
     const { auth } = usePage<SharedProps>().props;
     const [abierto, setAbierto] = useState<string | null>(null);
     const [enviando, setEnviando] = useState<string | null>(null);
@@ -95,7 +96,22 @@ export default function Dashboard({ catalogo, acciones, tiene, pedidos, roles }:
                     <p className="text-sm text-warm-500">Hola,</p>
                     <p className="font-display text-xl font-bold text-warm-900">{auth.user?.name}</p>
                 </div>
-                <div className="ml-auto flex flex-wrap gap-1.5">
+                <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                    {marca &&
+                        (marca.salida ? (
+                            <span className="mr-2 text-sm text-warm-500">
+                                Hoy: {marca.entrada} – {marca.salida}
+                            </span>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => router.post('/mi-asistencia', {}, { preserveScroll: true })}
+                                className="mr-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700"
+                            >
+                                <Fingerprint className="h-4 w-4" />
+                                {marca.entrada ? `Marcar salida · entraste ${marca.entrada}` : 'Marcar entrada'}
+                            </button>
+                        ))}
                     {roles.map((r) => (
                         <Badge key={r} variant="blue">
                             {r}

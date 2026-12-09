@@ -1,0 +1,255 @@
+import { Head, router, useForm } from '@inertiajs/react';
+import { ChevronLeft, ChevronRight, Clock, Fingerprint, LogIn, LogOut, Pencil, UserX, Users } from 'lucide-react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
+import PageHeader from '@/components/PageHeader';
+import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import { claseAccion } from '@/components/ui/acciones';
+import AppLayout from '@/layouts/AppLayout';
+import { CARGOS, horas } from '@/lib/personal';
+import { usePermisos } from '@/lib/permisos';
+
+interface Empleado {
+    id: number;
+    nombre: string;
+    cargo: string;
+    activo: boolean;
+}
+
+interface Marca {
+    id: number;
+    empleado_id: number;
+    entrada: string;
+    salida: string | null;
+}
+
+interface Fila extends Empleado {
+    marca?: Marca;
+}
+
+interface Props {
+    sucursal: { id: number; nombre: string };
+    sucursales: { id: number; nombre: string }[];
+    asistencias: Marca[];
+    empleados: Empleado[];
+    fecha: string;
+    hoy: string;
+}
+
+function mover(fecha: string, dias: number) {
+    const d = new Date(`${fecha}T12:00:00`);
+    d.setDate(d.getDate() + dias);
+    return d.toISOString().slice(0, 10);
+}
+
+export default function AsistenciaIndex({ sucursal, sucursales, asistencias, empleados, fecha, hoy }: Props) {
+    const puede = usePermisos();
+    const [corrigiendo, setCorrigiendo] = useState<Fila | null>(null);
+    const correccion = useForm({ entrada: '', salida: '' });
+    const dia = fecha.slice(0, 10);
+    const esHoy = dia === hoy;
+    const base = `/sucursales/${sucursal.id}/asistencia`;
+
+    const filas: Fila[] = empleados
+        .map((e) => ({ ...e, marca: asistencias.find((a) => a.empleado_id === e.id) }))
+        .filter((f) => f.activo || f.marca);
+
+    function marcar(f: Fila) {
+        router.post(base, { empleado_id: f.id }, { preserveScroll: true });
+    }
+
+    function corregir(ev: FormEvent) {
+        ev.preventDefault();
+        if (!corrigiendo?.marca) return;
+        correccion.transform((d) => ({ ...d, salida: d.salida || null }));
+        correccion.put(`/asistencias/${corrigiendo.marca.id}`, {
+            preserveScroll: true,
+            onSuccess: () => setCorrigiendo(null),
+        });
+    }
+
+    const total = filas.length;
+    const tarjeta = (label: string, icono: unknown, tono: string, filtro: (f: Fila) => boolean) => {
+        const n = filas.filter(filtro).length;
+        return { label, valor: n, icono, tono, filtro, parte: total ? n / total : 0 };
+    };
+    const cifras = {
+        tarjetas: [
+            { label: 'Personal', valor: total, icono: Users, tono: 'modulo', todas: true },
+            tarjeta('Marcaron entrada', LogIn, 'verde', (f) => Boolean(f.marca)),
+            tarjeta(esHoy ? 'Trabajando ahora' : 'Sin salida', Clock, 'ambar', (f) =>
+                Boolean(f.marca && !f.marca.salida),
+            ),
+            tarjeta('Ya salieron', LogOut, 'neutro', (f) => Boolean(f.marca?.salida)),
+            tarjeta('Sin marcar', UserX, 'rojo', (f) => !f.marca),
+        ],
+    };
+
+    const columnas = [
+        {
+            key: 'nombre',
+            label: 'Empleado',
+            render: (f: Fila) => <span className="font-medium text-warm-900">{f.nombre}</span>,
+        },
+        {
+            key: 'cargo',
+            label: 'Cargo',
+            getSearchValue: (f: Fila) => CARGOS[f.cargo] ?? f.cargo,
+            render: (f: Fila) => CARGOS[f.cargo] ?? f.cargo,
+        },
+        { key: 'entrada', label: 'Entrada', render: (f: Fila) => f.marca?.entrada ?? '—' },
+        { key: 'salida', label: 'Salida', render: (f: Fila) => f.marca?.salida ?? '—' },
+        {
+            key: 'horas',
+            label: 'Horas',
+            render: (f: Fila) => (f.marca && horas(f.marca.entrada, f.marca.salida)) ?? '—',
+        },
+        {
+            key: 'estado',
+            label: 'Estado',
+            render: (f: Fila) =>
+                !f.marca ? (
+                    <Badge variant="gray">Sin marcar</Badge>
+                ) : f.marca.salida ? (
+                    <Badge variant="blue">Salió</Badge>
+                ) : (
+                    <Badge variant="green">{esHoy ? 'Trabajando' : 'Sin salida'}</Badge>
+                ),
+        },
+        {
+            type: 'actions',
+            width: '96px',
+            key: 'actions',
+            label: 'Acciones',
+            actions: (f: Fila) =>
+                puede('asistencia.marcar') && (
+                    <>
+                        {esHoy && !f.marca?.salida && (
+                            <button
+                                title={f.marca ? 'Marcar salida' : 'Marcar entrada'}
+                                aria-label={f.marca ? 'Marcar salida' : 'Marcar entrada'}
+                                onClick={() => marcar(f)}
+                                className={claseAccion('confirmar')}
+                            >
+                                {f.marca ? <LogOut className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+                            </button>
+                        )}
+                        {f.marca && (
+                            <button
+                                title="Corregir horas"
+                                aria-label="Corregir horas"
+                                onClick={() => {
+                                    correccion.clearErrors();
+                                    correccion.setData({ entrada: f.marca!.entrada, salida: f.marca!.salida ?? '' });
+                                    setCorrigiendo(f);
+                                }}
+                                className={claseAccion('editar')}
+                            >
+                                <Pencil className="h-4 w-4" />
+                            </button>
+                        )}
+                    </>
+                ),
+        },
+    ];
+
+    return (
+        <AppLayout title="Asistencia">
+            <Head title="Asistencia" />
+            <PageHeader
+                title={`Asistencia · ${sucursal.nombre}`}
+                actions={
+                    sucursales.length > 1 && (
+                        <div className="w-48">
+                            <Select
+                                value={sucursal.id}
+                                icon={null}
+                                aria-label="Sucursal"
+                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                    router.get(`/sucursales/${e.target.value}/asistencia`, { fecha: dia })
+                                }
+                                options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
+                            />
+                        </div>
+                    )
+                }
+            />
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <Button
+                    variant="secondary"
+                    aria-label="Día anterior"
+                    onClick={() => router.get(base, { fecha: mover(dia, -1) })}
+                >
+                    <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <div className="w-44">
+                    <Input
+                        type="date"
+                        aria-label="Fecha"
+                        max={hoy}
+                        value={dia}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                            e.target.value && router.get(base, { fecha: e.target.value })
+                        }
+                    />
+                </div>
+                <Button
+                    variant="secondary"
+                    aria-label="Día siguiente"
+                    disabled={esHoy}
+                    onClick={() => router.get(base, { fecha: mover(dia, 1) })}
+                >
+                    <ChevronRight className="h-4 w-4" />
+                </Button>
+                {esHoy ? (
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-warm-800">
+                        <Fingerprint className="h-4 w-4" /> Hoy
+                    </span>
+                ) : (
+                    <Button variant="secondary" onClick={() => router.get(base)}>
+                        Ir a hoy
+                    </Button>
+                )}
+            </div>
+
+            <ConResumen cifras={cifras}>
+                <DataTable columns={columnas} rows={filas} searchPlaceholder="Buscar empleado..." />
+            </ConResumen>
+
+            <Modal
+                open={corrigiendo !== null}
+                onClose={() => setCorrigiendo(null)}
+                title={`Corregir horas · ${corrigiendo?.nombre ?? ''}`}
+                size="sm"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setCorrigiendo(null)}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="form-correccion" loading={correccion.processing}>
+                            Guardar
+                        </Button>
+                    </>
+                }
+            >
+                <form id="form-correccion" onSubmit={corregir} className="grid grid-cols-2 gap-3">
+                    <Input
+                        label="Entrada"
+                        type="time"
+                        value={correccion.data.entrada}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => correccion.setData('entrada', e.target.value)}
+                        error={correccion.errors.entrada}
+                    />
+                    <Input
+                        label="Salida"
+                        type="time"
+                        opcional
+                        value={correccion.data.salida}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => correccion.setData('salida', e.target.value)}
+                        error={correccion.errors.salida}
+                    />
+                </form>
+            </Modal>
+        </AppLayout>
+    );
+}

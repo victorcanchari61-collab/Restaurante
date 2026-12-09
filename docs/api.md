@@ -393,6 +393,80 @@ Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/lotes
 - En `/requerimientos` se cuentan los requerimientos que esperan el paso que el usuario puede resolver.
 - En `/lotes` se cuentan los lotes vencidos o que vencen en 3 días.
 
+## Personal
+
+### Empleados
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/empleados` | `empleado.list` | `200`, `{ data: [empleado] }` con `user` |
+| POST | `/sucursales/{id}/empleados` | `empleado.create` | `201`, `{ data: empleado }` |
+| PUT | `/empleados/{id}` | `empleado.edit` | `200`, `{ data: empleado }` |
+| DELETE | `/empleados/{id}` | `empleado.delete` | `204` |
+
+```json
+{
+  "tipo_doc": "dni",
+  "num_doc": "45678912",
+  "nombre": "Luis Rojas",
+  "cargo": "mozo",
+  "telefono": "987654321",
+  "ingreso": "2026-03-01",
+  "sueldo": "1200",
+  "periodo_pago": "quincenal",
+  "user_id": 7,
+  "nota": null,
+  "activo": true
+}
+```
+
+- `tipo_doc`: `dni`, `ce` u `otro`. `cargo`: `mozo`, `cocinero`, `ayudante`, `bartender`, `cajero`, `delivery`, `limpieza`, `administrador` u `otro`.
+- `periodo_pago`: `mensual`, `quincenal`, `semanal` o `diario`. `ingreso`: por defecto hoy.
+- `user_id` (opcional) une al empleado con su usuario, para que marque su asistencia. Un usuario, un empleado.
+- Con pagos registrados no se borra (`422` en `empleado`): se desactiva.
+
+### Asistencia
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/asistencia?fecha=2026-12-08` | `asistencia.list` | `200`, `{ data: [asistencia] }` del día (por defecto hoy) |
+| POST | `/sucursales/{id}/asistencia` | `asistencia.marcar` | `201`, `{ data: asistencia }` |
+| PUT | `/asistencias/{id}` | `asistencia.marcar` | `200`, `{ data: asistencia }` |
+| POST | `/mi-asistencia` | — | `201`, `{ data: asistencia }` |
+
+- Marcar: `{ "empleado_id": 3 }`, a la hora actual. La primera marca del día es la `entrada` y la segunda, la `salida`; una tercera da `422`.
+- `/mi-asistencia` (sin cuerpo) marca al empleado unido al usuario del token. Si no hay uno, `422` en `empleado_id`.
+- Corregir: `{ "entrada": "09:00", "salida": "18:00" }` (`salida` puede ser `null`).
+
+### Pagos al personal
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/planilla` | `planilla.list` | `200`, `{ data: [pago] }` con `empleado` (los últimos 1000) |
+| POST | `/sucursales/{id}/planilla` | `planilla.pagar` | `201`, `{ data: pago }` |
+| POST | `/planilla/{id}/anulacion` | `planilla.anular` | `200`, `{ data: pago }` |
+
+```json
+{
+  "empleado_id": 3,
+  "tipo": "sueldo",
+  "monto": "600",
+  "bonos": "50",
+  "descuentos": "20",
+  "desde": "2026-12-01",
+  "hasta": "2026-12-15",
+  "metodo": "transferencia",
+  "desde_caja": false,
+  "nota": null
+}
+```
+
+- `tipo`: `adelanto` (solo `monto`) o `sueldo` (`desde` y `hasta` obligatorios).
+- El sueldo descuenta los adelantos pendientes del empleado: `total = monto + bonos − descuentos − adelantos`. Si el total sale negativo, `422` en `monto`.
+- Cada pago con total mayor que 0 crea un gasto de categoría `sueldos`. `desde_caja: true` (solo `efectivo`) lo saca de la caja abierta.
+- Anular (`{ "motivo": "..." }`) anula su gasto. Si es un sueldo, sus adelantos vuelven a quedar pendientes. Un adelanto ya descontado no se anula: primero se anula el sueldo.
+- Los gastos de un pago al personal no se anulan desde Gastos (`422`).
+
 ## Reportes
 
 | Método | Ruta | Permiso | Respuesta |
