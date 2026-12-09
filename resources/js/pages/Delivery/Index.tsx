@@ -1,4 +1,5 @@
-import { Head, Link, router, usePoll } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { useRespaldo } from '@/hooks/useEnVivo';
 import { Bike, CheckCheck, ChefHat, Clock, HandCoins, MapPin, Phone, Undo2 } from 'lucide-react';
 import { type ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
@@ -53,7 +54,7 @@ const hora = (s: string) => new Date(s).toLocaleTimeString('es-PE', { hour: '2-d
 export default function DeliveryIndex({ sucursal, sucursales, pedidos, repartidores, zonas }: Props) {
     const puede = usePermisos();
     const mover = puede('reparto.estado');
-    usePoll(15000, { only: ['pedidos'] });
+    useRespaldo(15000, { only: ['pedidos'] });
 
     const estadoDe = (p: Pedido): Reparto => p.reparto ?? 'preparando';
     const cambiar = (p: Pedido, cambio: { estado?: Reparto; repartidor_id?: number | null; zona_id?: number | null }) =>

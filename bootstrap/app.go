@@ -17,6 +17,7 @@ import (
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/envivo"
 	"app/handlers/sucursalactiva"
 	"app/jobs"
 	"app/listeners"
@@ -45,6 +46,8 @@ func Options() laravel.Options {
 			})
 			m.Web.Append(models.GastarAlTerminar{})
 			m.API.Append(models.GastarAlTerminar{})
+			m.Web.Append(envivo.Avisar{})
+			m.API.Append(envivo.Avisar{})
 		},
 		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views: resources.Views,

@@ -1,4 +1,5 @@
-import { Head, router, usePoll } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
+import { useRespaldo } from '@/hooks/useEnVivo';
 import { BellRing, Check, ChefHat, Clock, Flame, RotateCcw, Undo2, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
@@ -108,7 +109,7 @@ export default function CocinaIndex({ sucursal, sucursales, estaciones, items }:
     const [ahora, setAhora] = useState(() => Date.now());
     const [ocupados, setOcupados] = useState<number[]>([]);
 
-    usePoll(8000, { only: ['items'] });
+    useRespaldo(8000, { only: ['items'] });
 
     useEffect(() => {
         const id = window.setInterval(() => setAhora(Date.now()), 30000);

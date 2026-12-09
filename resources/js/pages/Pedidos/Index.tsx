@@ -1,4 +1,5 @@
-import { Head, router, usePage, usePoll } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { useRespaldo } from '@/hooks/useEnVivo';
 import {
     Baby,
     BellRing,
@@ -134,7 +135,7 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
     const inspector = useRef<HTMLElement>(null);
 
     // Otros meseros abren y cierran mesas: el salón se actualiza solo.
-    usePoll(10000, { only: ['areas', 'pedidos'] });
+    useRespaldo(10000, { only: ['areas', 'pedidos'] });
 
     const area = areas.find((a) => a.id === areaId) ?? areas[0] ?? null;
     const mesas = [...(area?.mesas ?? [])].sort(ordenPlano);

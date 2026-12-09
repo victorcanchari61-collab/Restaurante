@@ -1,4 +1,5 @@
-import { Head, router, useForm, usePoll } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { useRespaldo } from '@/hooks/useEnVivo';
 import {
     Ban,
     CheckCheck,
@@ -121,7 +122,7 @@ export default function RequerimientosIndex({
     const [viendo, setViendo] = useState<number | null>(null);
     const abierto = requerimientos.find((r) => r.id === viendo) ?? null;
 
-    usePoll(30000, { only: ['requerimientos'] });
+    useRespaldo(30000, { only: ['requerimientos'] });
 
     // Lo que le toca al usuario, según su permiso, sale primero en las tarjetas.
     const meToca = (r: Requerimiento) =>

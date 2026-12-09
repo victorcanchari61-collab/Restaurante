@@ -2,17 +2,19 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import Layout from '@/components/Layout';
 import SolicitarPermiso, { type PermisoNegado } from '@/components/permisos/SolicitarPermiso';
+import { useEnVivo } from '@/hooks/useEnVivo';
 import type { SharedProps } from '@/types';
 
 /**
  * La estructura de brother (pestañas, menú lateral o barras, cuenta y tema) alrededor
- * de cada página, más el aviso flotante que dejan las acciones y el pedido de permiso
- * cuando el servidor niega algo.
+ * de cada página, más el aviso flotante que dejan las acciones, el pedido de permiso
+ * cuando el servidor niega algo y el refresco en vivo cuando otro cambia datos.
  */
 export default function AppLayout({ children }: { title?: string; children: ReactNode }) {
     const { flash } = usePage<SharedProps>();
     const [toast, setToast] = useState<string | null>(null);
     const [solicitud, setSolicitud] = useState<{ negado: PermisoNegado | null } | null>(null);
+    useEnVivo();
 
     useEffect(() => {
         const negado = flash.permiso_negado as PermisoNegado | undefined;

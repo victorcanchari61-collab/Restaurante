@@ -1,4 +1,5 @@
-import { Head, router, usePage, usePoll } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { useRespaldo } from '@/hooks/useEnVivo';
 import {
     ArrowDownCircle,
     ArrowUpCircle,
@@ -231,7 +232,7 @@ export default function CajaIndex({
         if (flash.comprobante) setEmitido(flash.comprobante as ComprobanteFlash);
     }, [flash]);
 
-    usePoll(10000, { only: ['pendientes', 'turno'] });
+    useRespaldo(10000, { only: ['pendientes', 'turno'] });
 
     // Desde el salón se llega con ?cobrar=ID: se abre directo el cobro de esa cuenta.
     useEffect(() => {

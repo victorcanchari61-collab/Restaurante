@@ -1,4 +1,5 @@
-import { Head, Link, router, usePoll } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { useRespaldo } from '@/hooks/useEnVivo';
 import {
     ArrowLeft,
     Baby,
@@ -165,7 +166,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
     const [entregando, setEntregando] = useState(false);
 
     // La cocina va marcando los platos: se refresca solo para ver cuáles ya están listos.
-    usePoll(10000, { only: ['pedido'] });
+    useRespaldo(10000, { only: ['pedido'] });
 
     const entregar = (ids: number[]) =>
         router.put(

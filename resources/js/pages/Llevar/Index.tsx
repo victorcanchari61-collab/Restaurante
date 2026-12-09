@@ -1,4 +1,5 @@
-import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useRespaldo } from '@/hooks/useEnVivo';
 import { Bike, Clock, MapPin, Phone, Plus, ShoppingBag, User as UserIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
@@ -73,7 +74,7 @@ export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes, z
     });
     const delivery = form.data.tipo === 'delivery';
 
-    usePoll(10000, { only: ['pedidos'] });
+    useRespaldo(10000, { only: ['pedidos'] });
 
     function crear(e: FormEvent) {
         e.preventDefault();

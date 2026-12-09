@@ -38,6 +38,16 @@ cada permiso de todas formas.
 Tras 5 intentos fallidos por minuto, el login responde `422` con
 "Demasiados intentos" en el campo `email` (o en `pin`).
 
+## Avisos en vivo
+
+Cada `POST`, `PUT`, `PATCH` o `DELETE` que sale bien (por la web o por esta API) publica un aviso por WebSocket (Reverb, protocolo Pusher). Así las pantallas abiertas se actualizan sin recargar, por ejemplo la cocina cuando entra un plato.
+
+- Canal privado `cambios` (en Pusher, `private-cambios`), evento `cambio`.
+- Cuerpo: `{ "modulo": "pedidos", "sucursal_id": 1 }`. `modulo` es la primera parte de la ruta (sin `/api` ni `/sucursales/{id}`); `sucursal_id` es `null` si la ruta no lleva sucursal.
+- El aviso no trae datos: al recibirlo, la app vuelve a pedir lo que muestra (con sus permisos). Si `sucursal_id` es de otra sucursal, lo ignora.
+- La pestaña que hizo el cambio no recibe su propio aviso (cabecera `X-Socket-ID`).
+- Sin conexión al WebSocket, la app puede seguir consultando cada cierto tiempo.
+
 ## Sucursales
 
 | Método | Ruta | Permiso | Respuesta |
