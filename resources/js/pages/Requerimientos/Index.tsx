@@ -19,6 +19,7 @@ import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
+import { DOCS_COMPRA, METODOS } from '@/lib/compras';
 import { CATEGORIAS_INSUMO, UNIDADES, cantidadTexto, estadoStock } from '@/lib/inventario';
 import { usePermisos } from '@/lib/permisos';
 
@@ -78,6 +79,8 @@ interface Props {
     insumos: Insumo[];
     umbral: string;
     unidades: string[];
+    proveedores: { id: number; razon_social: string; num_doc: string | null }[];
+    metodos: string[];
 }
 
 const ESTADOS: Record<Estado, { label: string; variant: 'gray' | 'amber' | 'blue' | 'green' | 'red' }> = {
@@ -110,6 +113,8 @@ export default function RequerimientosIndex({
     insumos,
     umbral,
     unidades,
+    proveedores,
+    metodos,
 }: Props) {
     const puede = usePermisos();
     const [nuevo, setNuevo] = useState(false);
@@ -259,7 +264,15 @@ export default function RequerimientosIndex({
                 insumos={insumos}
                 unidades={unidades}
             />
-            {abierto && <Detalle requerimiento={abierto} umbral={Number(umbral)} onClose={() => setViendo(null)} />}
+            {abierto && (
+                <Detalle
+                    requerimiento={abierto}
+                    umbral={Number(umbral)}
+                    proveedores={proveedores}
+                    metodos={metodos}
+                    onClose={() => setViendo(null)}
+                />
+            )}
         </AppLayout>
     );
 }
@@ -515,10 +528,14 @@ function Paso({
 function Detalle({
     requerimiento: r,
     umbral,
+    proveedores,
+    metodos,
     onClose,
 }: {
     requerimiento: Requerimiento;
     umbral: number;
+    proveedores: Props['proveedores'];
+    metodos: string[];
     onClose: () => void;
 }) {
     const puede = usePermisos();
@@ -534,6 +551,11 @@ function Detalle({
         items: items.map((i) => ({ id: i.id, cantidad: String(Number(pedida(i))) })),
     });
     const atencion = useForm({
+        proveedor_id: '' as number | '',
+        tipo_doc: 'ninguno',
+        numero: '',
+        condicion: 'contado',
+        metodo: 'efectivo',
         items: items.map((i) => ({
             id: i.id,
             cantidad: String(Number(pedida(i))),
@@ -562,6 +584,11 @@ function Detalle({
     function atender(e: FormEvent) {
         e.preventDefault();
         atencion.transform((d) => ({
+            proveedor_id: d.proveedor_id || null,
+            tipo_doc: d.tipo_doc,
+            numero: d.numero || null,
+            condicion: d.condicion,
+            metodo: d.condicion === 'contado' ? d.metodo : null,
             items: d.items.map((x) => ({
                 id: x.id,
                 cantidad: x.cantidad || '0',
@@ -641,6 +668,64 @@ function Detalle({
                 )}
 
                 <form id="form-atencion" onSubmit={atender}>
+                    {atiende && (
+                        <div className="mb-3 grid grid-cols-[1fr_9rem_8rem_8rem_8rem] gap-2 rounded-xl bg-slate-50 p-3">
+                            <SearchSelect
+                                label="Proveedor"
+                                value={atencion.data.proveedor_id}
+                                onChange={(id: number) => atencion.setData('proveedor_id', id ? Number(id) : '')}
+                                placeholder="Sin proveedor"
+                                error={erroresAtencion.proveedor_id}
+                                options={proveedores.map((p) => ({
+                                    value: p.id,
+                                    label: p.razon_social,
+                                    detalle: p.num_doc ?? undefined,
+                                }))}
+                            />
+                            <Select
+                                label="Comprobante"
+                                icon={null}
+                                value={atencion.data.tipo_doc}
+                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                    atencion.setData('tipo_doc', e.target.value)
+                                }
+                                options={Object.entries(DOCS_COMPRA).map(([value, label]) => ({ value, label }))}
+                            />
+                            <Input
+                                label="Número"
+                                opcional
+                                icon={null}
+                                value={atencion.data.numero}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                    atencion.setData('numero', e.target.value)
+                                }
+                                error={erroresAtencion.numero}
+                            />
+                            <Select
+                                label="Condición"
+                                icon={null}
+                                value={atencion.data.condicion}
+                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                    atencion.setData('condicion', e.target.value)
+                                }
+                                options={[
+                                    { value: 'contado', label: 'Contado' },
+                                    { value: 'credito', label: 'Crédito' },
+                                ]}
+                            />
+                            {atencion.data.condicion === 'contado' && (
+                                <Select
+                                    label="Pagado con"
+                                    icon={null}
+                                    value={atencion.data.metodo}
+                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                                        atencion.setData('metodo', e.target.value)
+                                    }
+                                    options={metodos.map((m) => ({ value: m, label: METODOS[m] ?? m }))}
+                                />
+                            )}
+                        </div>
+                    )}
                     <table className="w-full text-sm">
                         <thead>
                             <tr className="border-b border-slate-200 text-left text-xs text-warm-500">

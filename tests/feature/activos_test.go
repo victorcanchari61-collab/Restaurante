@@ -108,4 +108,7 @@ func TestBienCompradoPorRequerimientoEntraAActivos(t *testing.T) {
 		AssertJSONPath("data.0.cantidad", 2).
 		AssertJSONPath("data.0.costo", "320.00").
 		AssertJSONPath("data.0.requerimiento_item_id", requerimiento.Items[0].ID)
+	client.AssertDatabaseHas("compras", db.Values{
+		"requerimiento_id": requerimiento.ID, "sucursal_id": sucursal.ID, "total": "640.00", "pagado": "640.00", "tipo_doc": "ninguno",
+	})
 }

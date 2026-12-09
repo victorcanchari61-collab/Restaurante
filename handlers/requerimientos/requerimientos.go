@@ -218,6 +218,7 @@ func Show(r *web.Request) *web.Response {
 		requerimientos []models.Requerimiento
 		insumos        []stock.Fila
 		sucursales     []models.Sucursal
+		proveedores    []models.Proveedor
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -230,6 +231,10 @@ func Show(r *web.Request) *web.Response {
 		},
 		func(ctx context.Context) (err error) {
 			sucursales, err = sucursalactiva.Disponibles(r)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			proveedores, err = model.Query[models.Proveedor]().WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
 			return err
 		},
 	)
@@ -246,6 +251,8 @@ func Show(r *web.Request) *web.Response {
 		"insumos":        insumos,
 		"umbral":         models.UmbralGerencia,
 		"unidades":       models.Unidades,
+		"proveedores":    proveedores,
+		"metodos":        models.MetodosPago,
 	})
 }
 

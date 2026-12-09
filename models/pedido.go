@@ -34,6 +34,7 @@ type Pedido struct {
 	Propina    numeric.Decimal `json:"propina"`
 	CobradoEn  *time.Time      `json:"cobrado_en"`
 	// Solo para llevar y delivery.
+	ClienteID     *int64    `json:"cliente_id"`
 	ClienteNombre *string   `json:"cliente_nombre"`
 	Telefono      *string   `json:"telefono"`
 	Direccion     *string   `json:"direccion"`

@@ -18,18 +18,35 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/activos"
+	"app/handlers/compras"
 	"app/handlers/requerimientos"
-	"app/inventario"
 	"app/models"
 	"app/reglas"
 )
 
+// AtencionForm es lo que llegó y, si se sabe, a quién se le compró. Sin datos de la compra se
+// registra al contado, en efectivo y sin comprobante.
 type AtencionForm struct {
-	Items []RecibidoForm `json:"items"`
+	ProveedorID *int64         `json:"proveedor_id"`
+	TipoDoc     *string        `json:"tipo_doc"`
+	Numero      *string        `json:"numero"`
+	Condicion   *string        `json:"condicion"`
+	Metodo      *string        `json:"metodo"`
+	DesdeCaja   bool           `json:"desde_caja"`
+	Items       []RecibidoForm `json:"items"`
 }
 
 func (f *AtencionForm) Rules() validation.Rules {
+	credito := f.Condicion != nil && *f.Condicion == models.CompraCredito
 	return validation.For(f,
+		rule.Field(&f.ProveedorID,
+			rule.When(credito, reglas.Requerido),
+			model.Exists[models.Proveedor]().Message("Ese proveedor no existe."),
+		).Label("proveedor").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.TipoDoc, reglas.Opcion(models.DocsCompra...)).Label("comprobante"),
+		rule.Field(&f.Numero, reglas.MaxTexto(30)).Label("número"),
+		rule.Field(&f.Condicion, reglas.Opcion(models.CondicionesCompra...)).Label("condición"),
+		rule.Field(&f.Metodo, reglas.Opcion(models.MetodosPago...)).Label("método de pago"),
 		rule.Field(&f.Items, rule.Required.Message("Indica qué llegó.")).Label("items"),
 	)
 }
@@ -98,47 +115,67 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 		return requerimiento, web.InvalidErrors(invalidos)
 	}
 
+	tipoDoc, condicion, metodo := "ninguno", models.CompraContado, models.PagoEfectivo
+	if form.TipoDoc != nil {
+		tipoDoc = *form.TipoDoc
+	}
+	if form.Condicion != nil {
+		condicion = *form.Condicion
+	}
+	if form.Metodo != nil {
+		metodo = *form.Metodo
+	}
+	if form.DesdeCaja && (condicion != models.CompraContado || metodo != models.PagoEfectivo) {
+		return requerimiento, web.Invalid("desde_caja", "Solo el pago al contado en efectivo sale de la caja.")
+	}
+
+	var lineas []compras.Linea
+	for _, f := range form.Items {
+		item := items[f.ID]
+		recibido := f.Cantidad.Round(3)
+		if recibido.Sign() <= 0 {
+			continue
+		}
+		costo := item.Costo
+		if f.Costo != nil {
+			costo = *f.Costo
+		}
+		lineas = append(lineas, compras.Linea{
+			Item: models.CompraItem{
+				InsumoID:            item.InsumoID,
+				RequerimientoItemID: &item.ID,
+				Descripcion:         item.Descripcion,
+				Unidad:              item.Unidad,
+				Cantidad:            recibido,
+				Costo:               costo,
+			},
+			VenceEn: f.VenceEn,
+			Codigo:  activos.Limpio(f.Codigo),
+		})
+	}
+
 	user := models.CurrentUser(r)
-	motivo := fmt.Sprintf("Requerimiento #%d", requerimiento.ID)
 	ahora := time.Now()
 	err = db.Transaction(r, func(ctx context.Context) error {
-		var cambios []inventario.Cambio
 		for _, f := range form.Items {
-			item := items[f.ID]
-			recibido := f.Cantidad.Round(3)
-			_, err := db.Table("requerimiento_items").WhereEq("id", item.ID).
-				Update(ctx, db.Values{"cantidad_recibida": recibido, "updated_at": ahora})
+			_, err := db.Table("requerimiento_items").WhereEq("id", f.ID).
+				Update(ctx, db.Values{"cantidad_recibida": f.Cantidad.Round(3), "updated_at": ahora})
 			if err != nil {
 				return err
 			}
-			if recibido.Sign() <= 0 {
-				continue
-			}
-			if item.InsumoID == nil {
-				if err := altaDeBien(ctx, requerimiento, item, f, recibido, user.ID); err != nil {
-					return err
-				}
-				continue
-			}
-			cambios = append(cambios, inventario.Cambio{
-				InsumoID: *item.InsumoID,
-				Tipo:     models.MovEntrada,
-				Cantidad: recibido,
-				Motivo:   &motivo,
-				VenceEn:  f.VenceEn,
-				Codigo:   f.Codigo,
-				Costo:    f.Costo,
-			})
-			if f.Costo != nil && f.Costo.Sign() > 0 {
-				_, err := db.Table("insumos").WhereEq("id", *item.InsumoID).
-					Update(ctx, db.Values{"costo": f.Costo.Round(4), "updated_at": ahora})
-				if err != nil {
-					return err
-				}
-			}
 		}
-		if _, err := inventario.Mover(ctx, requerimiento.SucursalID, &user.ID, cambios); err != nil {
-			return err
+		if len(lineas) > 0 {
+			compra := models.CompraDe(requerimiento.SucursalID, form.ProveedorID, tipoDoc, activos.Limpio(form.Numero),
+				date.Of(models.Ahora()), condicion, nil)
+			compra.RequerimientoID = &requerimiento.ID
+			var contado *compras.Pago
+			if condicion == models.CompraContado {
+				contado = &compras.Pago{Metodo: metodo, DesdeCaja: form.DesdeCaja}
+			}
+			origen := fmt.Sprintf("Requerimiento #%d", requerimiento.ID)
+			if err := compras.Registrar(ctx, &compra, lineas, contado, user.ID, origen); err != nil {
+				return err
+			}
 		}
 
 		return model.Update(ctx, &requerimiento, db.Values{
@@ -147,6 +184,9 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 			"atendido_en":  ahora,
 		})
 	})
+	if err == compras.ErrSinCaja {
+		return requerimiento, web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
+	}
 	if err != nil {
 		return requerimiento, web.Fail(err)
 	}
@@ -154,42 +194,12 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 	return requerimiento, nil
 }
 
-// altaDeBien registra en Activos fijos el bien comprado, en la sucursal que lo pidió. Lo que se
-// recibió se redondea a unidades enteras; la categoría queda en "otro" hasta que alguien la ajuste.
-func altaDeBien(ctx context.Context, requerimiento models.Requerimiento, item models.RequerimientoItem,
-	f RecibidoForm, recibido numeric.Decimal, userID int64) error {
-	cantidad := int(recibido.Round(0).Float64())
-	if cantidad < 1 {
-		cantidad = 1
-	}
-	costo := item.Costo
-	if f.Costo != nil && f.Costo.Sign() > 0 {
-		costo = *f.Costo
-	}
-	hoy := date.Of(models.Ahora())
-	activo := models.Activo{
-		SucursalID:          requerimiento.SucursalID,
-		Nombre:              item.Descripcion,
-		Categoria:           "otro",
-		Cantidad:            cantidad,
-		Estado:              models.ActivoBueno,
-		CompradoEn:          &hoy,
-		RequerimientoItemID: &item.ID,
-	}
-	if costo.Sign() > 0 {
-		c := costo.Round(2)
-		activo.Costo = &c
-	}
-
-	return activos.Alta(ctx, &activo, &userID, fmt.Sprintf("Comprado por el requerimiento #%d", requerimiento.ID))
-}
-
 func Store(r *web.Request) *web.Response {
 	if _, fail := Atender(r); fail != nil {
 		return fail
 	}
 
-	inertia.Flash(r, "toast", "Compra registrada: los insumos entraron al stock")
+	inertia.Flash(r, "toast", "Requerimiento atendido: la compra quedó registrada")
 
 	return web.Back()
 }

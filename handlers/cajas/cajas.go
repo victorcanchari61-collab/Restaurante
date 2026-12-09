@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/areas"
+	"app/handlers/clientes"
 	"app/handlers/comprobantes"
 	"app/handlers/pedidos"
 	"app/handlers/sucursalactiva"
@@ -203,6 +204,7 @@ func Show(r *web.Request) *web.Response {
 		pendientes  []models.Pedido
 		sucursales  []models.Sucursal
 		facturacion comprobantes.Facturacion
+		conDoc      []models.Cliente
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -227,6 +229,10 @@ func Show(r *web.Request) *web.Response {
 			facturacion, err = comprobantes.FacturacionDe(ctx, sucursal.ID)
 			return err
 		},
+		func(ctx context.Context) (err error) {
+			conDoc, err = clientes.ConDocumento(ctx)
+			return err
+		},
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -247,6 +253,7 @@ func Show(r *web.Request) *web.Response {
 		"pendientes":  pendientes,
 		"metodos":     models.MetodosPago,
 		"facturacion": facturacion,
+		"clientes":    conDoc,
 	})
 }
 

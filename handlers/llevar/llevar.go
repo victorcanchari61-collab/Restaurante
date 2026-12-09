@@ -14,12 +14,14 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/areas"
+	"app/handlers/clientes"
 	"app/handlers/sucursalactiva"
 	"app/models"
 	"app/reglas"
 )
 
 type LlevarForm struct {
+	ClienteID     *int64  `json:"cliente_id"`
 	Tipo          string  `json:"tipo"`
 	ClienteNombre string  `json:"cliente_nombre"`
 	Telefono      *string `json:"telefono"`
@@ -30,6 +32,8 @@ func (f *LlevarForm) Rules() validation.Rules {
 	delivery := f.Tipo == models.PedidoDelivery
 
 	return validation.For(f,
+		rule.Field(&f.ClienteID, model.Exists[models.Cliente]().Message("Ese cliente no existe.")).
+			Label("cliente").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Tipo, reglas.Requerido, reglas.Opcion(models.PedidoParaLlevar, models.PedidoDelivery)).Label("tipo"),
 		rule.Field(&f.ClienteNombre, reglas.Requerido, reglas.MaxTexto(150)).Label("cliente"),
 		rule.Field(&f.Telefono, rule.When(delivery, reglas.Requerido), reglas.MaxTexto(30)).Label("teléfono"),
@@ -77,6 +81,12 @@ func Abrir(r *web.Request) (models.Pedido, *web.Response) {
 	if form.Tipo == models.PedidoDelivery {
 		pedido.Direccion = limpio(form.Direccion)
 	}
+	pedido.ClienteID = form.ClienteID
+	if pedido.ClienteID == nil {
+		if pedido.ClienteID, err = clientes.PorTelefono(r, nombre, pedido.Telefono, pedido.Direccion); err != nil {
+			return pedido, web.Fail(err)
+		}
+	}
 	if err := model.Create(r, &pedido); err != nil {
 		return pedido, web.Fail(err)
 	}
@@ -115,6 +125,7 @@ func Show(r *web.Request) *web.Response {
 	var (
 		pedidos    []models.Pedido
 		sucursales []models.Sucursal
+		frecuentes []models.Cliente
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
@@ -123,6 +134,10 @@ func Show(r *web.Request) *web.Response {
 		},
 		func(ctx context.Context) (err error) {
 			sucursales, err = sucursalactiva.Disponibles(r)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			frecuentes, err = clientes.Frecuentes(ctx)
 			return err
 		},
 	)
@@ -136,6 +151,7 @@ func Show(r *web.Request) *web.Response {
 		"sucursal":   sucursal,
 		"sucursales": sucursales,
 		"pedidos":    pedidos,
+		"clientes":   frecuentes,
 	})
 }
 

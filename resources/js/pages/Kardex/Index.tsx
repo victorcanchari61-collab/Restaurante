@@ -1,7 +1,8 @@
 import { Head, router } from '@inertiajs/react';
+import { ArrowDownToLine, ArrowUpFromLine, History, PackageX, Scale, UtensilsCrossed } from 'lucide-react';
 import { type ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Badge, DataTable, SearchSelect, Select } from '@/components/ui';
+import { Badge, ConResumen, DataTable, SearchSelect, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { cantidadTexto } from '@/lib/inventario';
@@ -27,12 +28,43 @@ interface Props {
     filtro: { insumo: number };
 }
 
-const TIPOS: Record<Movimiento['tipo'], { label: string; variant: 'green' | 'amber' | 'blue' | 'gray' | 'red' }> = {
-    entrada: { label: 'Entrada', variant: 'green' },
-    salida: { label: 'Salida', variant: 'amber' },
-    ajuste: { label: 'Ajuste', variant: 'blue' },
-    venta: { label: 'Venta', variant: 'gray' },
-    merma: { label: 'Merma', variant: 'red' },
+const TIPOS: Record<
+    Movimiento['tipo'],
+    {
+        label: string;
+        plural: string;
+        variant: 'green' | 'amber' | 'blue' | 'gray' | 'red';
+        icono: unknown;
+        tono: string;
+        color: string;
+    }
+> = {
+    entrada: {
+        label: 'Entrada',
+        plural: 'Entradas',
+        variant: 'green',
+        icono: ArrowDownToLine,
+        tono: 'verde',
+        color: '#0ca30c',
+    },
+    salida: {
+        label: 'Salida',
+        plural: 'Salidas',
+        variant: 'amber',
+        icono: ArrowUpFromLine,
+        tono: 'ambar',
+        color: '#eda100',
+    },
+    venta: {
+        label: 'Venta',
+        plural: 'Ventas',
+        variant: 'gray',
+        icono: UtensilsCrossed,
+        tono: 'neutro',
+        color: '#2a78d6',
+    },
+    ajuste: { label: 'Ajuste', plural: 'Ajustes', variant: 'blue', icono: Scale, tono: 'neutro', color: '#7c3aed' },
+    merma: { label: 'Merma', plural: 'Mermas', variant: 'red', icono: PackageX, tono: 'rojo', color: '#d03b3b' },
 };
 
 const fecha = (s: string) =>
@@ -41,6 +73,28 @@ const fecha = (s: string) =>
 export default function KardexIndex({ sucursal, sucursales, movimientos, insumos, filtro }: Props) {
     const ir = (sucursalId: number, insumo: number) =>
         router.get(`/sucursales/${sucursalId}/kardex`, insumo ? { insumo } : {}, { preserveScroll: true });
+
+    const total = movimientos.length;
+    const tipos = Object.keys(TIPOS) as Movimiento['tipo'][];
+    const contar = (t: Movimiento['tipo']) => movimientos.filter((m) => m.tipo === t).length;
+    const cifras = {
+        tarjetas: [
+            { label: 'Movimientos', valor: total, icono: History, tono: 'modulo', todas: true },
+            ...tipos.map((t) => ({
+                label: TIPOS[t].plural,
+                valor: contar(t),
+                icono: TIPOS[t].icono,
+                tono: TIPOS[t].tono,
+                filtro: (m: Movimiento) => m.tipo === t,
+                parte: total ? contar(t) / total : 0,
+            })),
+        ],
+        reparto: {
+            titulo: 'Por tipo',
+            formato: String,
+            partes: tipos.map((t) => ({ nombre: TIPOS[t].plural, valor: contar(t), color: TIPOS[t].color })),
+        },
+    };
 
     const columnas = [
         {
@@ -141,7 +195,9 @@ export default function KardexIndex({ sucursal, sucursales, movimientos, insumos
                     </div>
                 }
             />
-            <DataTable columns={columnas} rows={movimientos} searchPlaceholder="Buscar en el kardex..." />
+            <ConResumen cifras={cifras}>
+                <DataTable columns={columnas} rows={movimientos} searchPlaceholder="Buscar en el kardex..." />
+            </ConResumen>
         </AppLayout>
     );
 }

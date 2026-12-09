@@ -2,7 +2,7 @@ import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
 import { Bike, Clock, MapPin, Phone, Plus, ShoppingBag, User as UserIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Button, Input, Modal, Select } from '@/components/ui';
+import { Button, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -31,6 +31,13 @@ interface Props {
     sucursal: { id: number; nombre: string };
     sucursales: { id: number; nombre: string }[];
     pedidos: Pedido[];
+    clientes: {
+        id: number;
+        nombre: string;
+        telefono: string | null;
+        direccion: string | null;
+        num_doc: string | null;
+    }[];
 }
 
 const ESTILO_TIPO = {
@@ -50,10 +57,16 @@ function avance(items: Item[]) {
     return { total, listos };
 }
 
-export default function LlevarIndex({ sucursal, sucursales, pedidos }: Props) {
+export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes }: Props) {
     const puede = usePermisos();
     const [abierto, setAbierto] = useState(false);
-    const form = useForm({ tipo: 'llevar' as Pedido['tipo'], cliente_nombre: '', telefono: '', direccion: '' });
+    const form = useForm({
+        tipo: 'llevar' as Pedido['tipo'],
+        cliente_id: null as number | null,
+        cliente_nombre: '',
+        telefono: '',
+        direccion: '',
+    });
     const delivery = form.data.tipo === 'delivery';
 
     usePoll(10000, { only: ['pedidos'] });
@@ -221,6 +234,28 @@ export default function LlevarIndex({ sucursal, sucursales, pedidos }: Props) {
                             );
                         })}
                     </div>
+                    {clientes.length > 0 && (
+                        <SearchSelect
+                            label="Cliente que vuelve"
+                            value={form.data.cliente_id ?? ''}
+                            placeholder="Busca por nombre o teléfono…"
+                            onChange={(id: number) => {
+                                const c = clientes.find((x) => x.id === Number(id));
+                                form.setData((d) => ({
+                                    ...d,
+                                    cliente_id: c?.id ?? null,
+                                    cliente_nombre: c?.nombre ?? d.cliente_nombre,
+                                    telefono: c?.telefono ?? d.telefono,
+                                    direccion: c?.direccion ?? d.direccion,
+                                }));
+                            }}
+                            options={clientes.map((c) => ({
+                                value: c.id,
+                                label: c.nombre,
+                                detalle: [c.telefono, c.direccion].filter(Boolean).join(' · ') || undefined,
+                            }))}
+                        />
+                    )}
                     <Input
                         label="Cliente"
                         icon={UserIcon}

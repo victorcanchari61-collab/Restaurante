@@ -1,0 +1,29 @@
+export const RUBROS: Record<string, string> = {
+    abarrotes: 'Abarrotes',
+    carnes: 'Carnes y pescados',
+    verduras: 'Frutas y verduras',
+    bebidas: 'Bebidas y licores',
+    limpieza: 'Limpieza y descartables',
+    equipos: 'Equipos y menaje',
+    servicios: 'Servicios',
+    otro: 'Otro',
+};
+
+export const DOCS_COMPRA: Record<string, string> = {
+    factura: 'Factura',
+    boleta: 'Boleta',
+    ticket: 'Ticket',
+    guia: 'Guía / nota',
+    ninguno: 'Sin comprobante',
+};
+
+export const METODOS: Record<string, string> = {
+    efectivo: 'Efectivo',
+    tarjeta: 'Tarjeta',
+    yape: 'Yape',
+    plin: 'Plin',
+    transferencia: 'Transferencia',
+};
+
+export const soles = (v: number | string) =>
+    `S/ ${Number(v).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

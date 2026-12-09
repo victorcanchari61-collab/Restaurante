@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/cajas"
+	"app/handlers/clientes"
 	"app/handlers/comprobantes"
 	"app/handlers/pedidos"
 	"app/models"
@@ -184,6 +185,18 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 					err = errSinComprobante
 				}
 				return err
+			}
+		}
+
+		if form.Comprobante.Tipo != "" {
+			clienteID, err := clientes.PorComprobante(ctx, cliente)
+			if err != nil {
+				return err
+			}
+			if clienteID != nil {
+				if err := model.Update(ctx, &pedido, db.Values{"cliente_id": *clienteID}); err != nil {
+					return err
+				}
 			}
 		}
 

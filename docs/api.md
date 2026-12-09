@@ -382,15 +382,135 @@ Lo que una sucursal pide comprar. Estados, en orden:
 ```
 
 - Solo se atiende un requerimiento `aprobado`.
-- Los insumos recibidos entran al stock como lotes. Los perecibles exigen `vence_en`.
-- Si viene `costo`, se actualiza el costo del insumo.
+- Lo recibido se registra como una compra con `requerimiento_id` (ver [Compras](#compras)): los insumos entran al stock como lotes, los bienes a Activos fijos. Los perecibles exigen `vence_en`.
+- Datos opcionales de la compra: `proveedor_id`, `tipo_doc`, `numero`, `condicion`, `metodo` y `desde_caja`. Sin ellos se registra al contado, en efectivo y sin comprobante. A crédito, `proveedor_id` es obligatorio.
+- `costo` es el costo unitario; sin él, se usa el estimado del ítem.
 
 ### Avisos
 
-Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/stock": m }`.
+Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/lotes": m }`.
 
 - En `/requerimientos` se cuentan los requerimientos que esperan el paso que el usuario puede resolver.
-- En `/stock` se cuentan los lotes vencidos o que vencen en 3 días.
+- En `/lotes` se cuentan los lotes vencidos o que vencen en 3 días.
+
+## Clientes
+
+Comunes a todas las sucursales.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/clientes` | `cliente.list` | `200`, `{ data: [cliente] }` con `pedidos_count` |
+| POST | `/clientes` | `cliente.create` | `201`, `{ data: cliente }` |
+| PUT | `/clientes/{id}` | `cliente.edit` | `200`, `{ data: cliente }` |
+| DELETE | `/clientes/{id}` | `cliente.delete` | `204` |
+
+```json
+{
+  "tipo_doc": "dni",
+  "num_doc": "45678912",
+  "nombre": "Ana Torres",
+  "telefono": "987654321",
+  "email": "ana@correo.pe",
+  "direccion": "Av. Larco 345",
+  "referencia": "Frente al parque",
+  "nota": "Alérgica al maní",
+  "activo": true
+}
+```
+
+- `tipo_doc`: `dni` (8 dígitos), `ruc` (11 dígitos), `ce` (6 a 12 caracteres) u `otro` (número opcional). El número no se repite.
+- Con pedidos, no se borra (`422` en `cliente`): se desactiva.
+
+Se registran solos:
+
+- Al cobrar con boleta o factura a un cliente con documento: se crea o se pone al día su nombre y dirección, y el pedido queda con su `cliente_id`.
+- Al crear un pedido para llevar o delivery con teléfono: se busca el cliente por teléfono (y se actualiza su dirección) o se crea uno.
+
+## Proveedores
+
+Comunes a todas las sucursales.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/proveedores` | `proveedor.list` | `200`, `{ data: [proveedor] }` con `compras_count` |
+| POST | `/proveedores` | `proveedor.create` | `201`, `{ data: proveedor }` |
+| PUT | `/proveedores/{id}` | `proveedor.edit` | `200`, `{ data: proveedor }` |
+| DELETE | `/proveedores/{id}` | `proveedor.delete` | `204` |
+
+```json
+{
+  "tipo_doc": "ruc",
+  "num_doc": "20123456789",
+  "razon_social": "Carnes del Sur SAC",
+  "nombre_comercial": "Carnes del Sur",
+  "rubro": "carnes",
+  "telefono": "987654321",
+  "email": "ventas@carnesdelsur.pe",
+  "direccion": "Av. Industrial 123",
+  "contacto": "Luis",
+  "dias_credito": 15,
+  "activo": true
+}
+```
+
+- `tipo_doc`: `ruc` (11 dígitos, empieza con 10, 15, 17 o 20), `dni` (8 dígitos) u `otro` (número opcional). El número no se repite.
+- `rubro`: `abarrotes`, `carnes`, `verduras`, `bebidas`, `limpieza`, `equipos`, `servicios` u `otro`.
+- `dias_credito` calcula el vencimiento de sus compras a crédito.
+- Con compras, no se borra (`422` en `proveedor`): se desactiva.
+
+## Compras
+
+Lo que una sucursal compra. Los insumos entran al stock como lotes (con motivo `Compra #id` en el kardex) y su costo pasa a ser el último pagado. Los bienes (ítems sin `insumo_id`) se dan de alta en Activos fijos con categoría `otro`.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/compras` | `compra.list` | `200`, `{ data: [compra] }` con `proveedor`, `user`, `items` y `pagos` (las últimas 500) |
+| GET | `/compras/{id}` | `compra.list` | `200`, `{ data: compra }` |
+| POST | `/sucursales/{id}/compras` | `compra.create` | `201`, `{ data: compra }` |
+| POST | `/compras/{id}/pagos` | `compra.pagar` | `201`, `{ data: pago }` |
+| POST | `/compras/{id}/anulacion` | `compra.anular` | `200`, `{ data: compra }` |
+
+**Registrar**
+
+```json
+{
+  "proveedor_id": 2,
+  "tipo_doc": "factura",
+  "numero": "F001-77",
+  "fecha": "2026-12-08",
+  "condicion": "contado",
+  "metodo": "efectivo",
+  "desde_caja": true,
+  "nota": "",
+  "items": [
+    { "insumo_id": 3, "cantidad": "10", "costo": "9.50", "vence_en": "2026-12-15", "codigo": "L-1" },
+    { "descripcion": "Licuadora", "unidad": "und", "cantidad": "1", "costo": "250" }
+  ]
+}
+```
+
+- `tipo_doc`: `factura` (exige `numero`), `boleta`, `ticket`, `guia` o `ninguno`. El número se guarda en mayúsculas y no se repite para el mismo proveedor.
+- `fecha`: por defecto hoy; no puede ser futura.
+- `condicion: "contado"` exige `metodo` (`efectivo`, `tarjeta`, `yape`, `plin` o `transferencia`) y se registra pagada.
+- `desde_caja: true` (solo contado en efectivo) registra el egreso en la caja abierta de la sucursal. Sin caja abierta, `422` en `desde_caja`.
+- `condicion: "credito"` exige `proveedor_id`. `vence_en` es opcional: por defecto, la fecha más los `dias_credito` del proveedor.
+- `costo` es por unidad; `subtotal` y `total` los calcula el servidor. Los perecibles exigen `vence_en` futuro.
+
+La compra trae `total`, `pagado`, `estado` (`registrada` o `anulada`) y `requerimiento_id` si viene de uno. Lo que se debe es `total - pagado`.
+
+**Pagar**
+
+`{ "metodo": "yape", "monto": "50", "desde_caja": false, "nota": "" }`
+
+- El monto no puede pasar de lo que se debe.
+- `desde_caja` solo con `efectivo` y caja abierta.
+
+**Anular**
+
+`{ "motivo": "Registrada por error" }`
+
+- Los insumos salen del lote que abrieron; los bienes se dan de baja.
+- El efectivo pagado desde una caja que sigue abierta vuelve a ella como ingreso.
 
 ## Para llevar y delivery
 
@@ -402,7 +522,9 @@ Pedidos sin mesa. Después de crearlos siguen el mismo camino que uno de mesa:
 | GET | `/sucursales/{id}/llevar` | `pedido.list` | `200`, `{ data: [pedido] }`: los `abierto` o `por_cobrar`, con `user` e `items` |
 | POST | `/sucursales/{id}/llevar` | `pedido.create` | `201`, `{ data: pedido }` |
 
-Crear: `{ "tipo": "llevar" | "delivery", "cliente_nombre": "Ana", "telefono": "987654321", "direccion": "Av. Larco 345" }`.
+Crear: `{ "tipo": "llevar" | "delivery", "cliente_id": 4, "cliente_nombre": "Ana", "telefono": "987654321", "direccion": "Av. Larco 345" }`.
+
+- `cliente_id` es opcional. Sin él, si hay teléfono, el pedido se une al cliente de ese teléfono o se crea uno (ver [Clientes](#clientes)).
 
 - `cliente_nombre` es obligatorio (hasta 150 caracteres).
 - En `delivery`, `telefono` y `direccion` también son obligatorios. En `llevar`, el teléfono es opcional y la dirección no se guarda.

@@ -39,7 +39,8 @@ type Proveedor struct {
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 
-	ComprasCount *int `json:"compras_count,omitzero" model:"count"`
+	ComprasCount *int     `json:"compras_count,omitzero" model:"count"`
+	Compras      []Compra `json:"compras,omitzero" model:"has_many"`
 }
 
 func (Proveedor) TableName() string {

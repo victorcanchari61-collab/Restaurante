@@ -18,6 +18,7 @@ import (
 	"app/handlers/cajas"
 	"app/handlers/categorias"
 	"app/handlers/certificados"
+	"app/handlers/clientes"
 	"app/handlers/cobros"
 	"app/handlers/cocina"
 	"app/handlers/comensales"
@@ -145,6 +146,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/activos/{activo}", activos.Destroy).Name("activos.destroy")
 		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("activo-traslados.store")
 		route.Post("/activos/{activo}/baja", activobajas.Store).Name("activo-bajas.store")
+
+		route.Get("/clientes", clientes.Index).Name("clientes.index")
+		route.Post("/clientes", clientes.Store).Name("clientes.store")
+		route.Put("/clientes/{cliente}", clientes.Update).Name("clientes.update")
+		route.Delete("/clientes/{cliente}", clientes.Destroy).Name("clientes.destroy")
 
 		route.Get("/proveedores", proveedores.Index).Name("proveedores.index")
 		route.Post("/proveedores", proveedores.Store).Name("proveedores.store")

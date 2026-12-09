@@ -30,6 +30,19 @@ func TestPedidoParaLlevarYDeliveryHastaCobrarlo(t *testing.T) {
 	salon.PostJSON("/api"+llevar, map[string]any{
 		"tipo": "delivery", "cliente_nombre": " Ana Torres ", "telefono": "987654321", "direccion": "Av. Larco 345",
 	}).AssertCreated().AssertJSONPath("data.cliente_nombre", "Ana Torres").AssertJSONPath("data.mesa_id", nil)
+	// Quien pide delivery queda como cliente; si vuelve a pedir, se reconoce por su teléfono.
+	client.AssertDatabaseHas("clientes", db.Values{"nombre": "Ana Torres", "telefono": "987654321", "direccion": "Av. Larco 345"})
+	ana, err := model.Query[models.Cliente]().WhereEq("telefono", "987654321").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	salon.PostJSON("/api"+llevar, map[string]any{
+		"tipo": "delivery", "cliente_nombre": "Ana", "telefono": "987654321", "direccion": "Jr. Cusco 12",
+	}).AssertCreated().AssertJSONPath("data.cliente_id", ana.ID)
+	client.AssertDatabaseHas("clientes", db.Values{"id": ana.ID, "direccion": "Jr. Cusco 12"})
+	if n, _ := model.Query[models.Cliente]().WhereEq("telefono", "987654321").Count(client.Context()); n != 1 {
+		t.Fatalf("clientes con ese teléfono: %d", n)
+	}
 
 	salon.PostJSON(llevar, map[string]any{"tipo": "llevar", "cliente_nombre": "Luis"}).AssertRedirectContains("/pedidos/")
 	pedido, err := model.Query[models.Pedido]().WhereEq("cliente_nombre", "Luis").First(client.Context())
@@ -37,7 +50,7 @@ func TestPedidoParaLlevarYDeliveryHastaCobrarlo(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.AssertDatabaseHas("pedidos", db.Values{"id": pedido.ID, "tipo": "llevar", "direccion": nil, "mesa_id": nil})
-	salon.GetJSON("/api"+llevar).AssertOK().AssertJSONCount("data", 2)
+	salon.GetJSON("/api"+llevar).AssertOK().AssertJSONCount("data", 3)
 
 	ruta := "/pedidos/" + itoa(pedido.ID)
 	salon.Get(ruta).AssertOK().AssertInertia("Pedidos/Show")
@@ -52,7 +65,7 @@ func TestPedidoParaLlevarYDeliveryHastaCobrarlo(t *testing.T) {
 	client.AssertDatabaseHas("pedidos", db.Values{"id": pedido.ID, "estado": models.PedidoPagado})
 
 	// Ya cobrado, sale de la lista de en curso y entra al historial.
-	salon.GetJSON("/api"+llevar).AssertOK().AssertJSONCount("data", 1)
+	salon.GetJSON("/api"+llevar).AssertOK().AssertJSONCount("data", 2)
 	caja.GetJSON("/api/sucursales/"+itoa(sucursal.ID)+"/ventas?tipo=llevar").AssertOK().
 		AssertJSONCount("data", 1).
 		AssertJSONPath("data.0.cliente_nombre", "Luis").

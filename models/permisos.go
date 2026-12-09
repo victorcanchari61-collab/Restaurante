@@ -29,7 +29,7 @@ var Catalogo = []Pantalla{
 	{"estacion", "Estaciones", "Carta", []string{"list", "create", "edit", "delete"}},
 
 	{"insumo", "Insumos", "Inventario", []string{"list", "create", "edit", "delete"}},
-	{"stock", "Stock y kardex", "Inventario", []string{"list", "movimiento"}},
+	{"stock", "Stock, lotes y kardex", "Inventario", []string{"list", "movimiento"}},
 	{"activo", "Activos fijos", "Inventario", []string{"list", "create", "edit", "delete", "trasladar", "baja"}},
 	{"requerimiento", "Requerimientos", "Inventario", []string{"list", "create", "revisar", "aprobar", "atender"}},
 

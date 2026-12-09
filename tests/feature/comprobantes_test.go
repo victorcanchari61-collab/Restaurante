@@ -157,6 +157,12 @@ func TestCobroEmiteBoletasYFacturasEnSunat(t *testing.T) {
 		t.Fatalf("factura: %+v", f)
 	}
 	client.AssertDatabaseHas("pedidos", db.Values{"id": *f.PedidoID, "estado": models.PedidoPagado})
+	// A quien se le factura queda en Clientes, para la próxima.
+	clienteSAC, err := model.Query[models.Cliente]().WhereEq("num_doc", "20100066603").First(client.Context())
+	if err != nil || clienteSAC.TipoDoc != "ruc" || clienteSAC.Nombre != "CLIENTE SAC" {
+		t.Fatalf("cliente: %+v %v", clienteSAC, err)
+	}
+	client.AssertDatabaseHas("pedidos", db.Values{"id": *f.PedidoID, "cliente_id": clienteSAC.ID})
 
 	sunatCaido = false
 	caja.PostJSON("/comprobantes/"+itoa(f.ID)+"/envio", nil).AssertRedirect("/caja")

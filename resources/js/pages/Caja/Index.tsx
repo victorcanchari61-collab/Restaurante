@@ -21,7 +21,7 @@ import {
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import BotonesImprimir, { ImprimirModal, type ComprobanteFlash } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
-import { Alert, Button, Input, Modal, Select } from '@/components/ui';
+import { Alert, Button, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { nombreComensal } from '@/lib/comensales';
@@ -115,6 +115,15 @@ interface Props {
     pendientes: Pedido[];
     metodos: Metodo[];
     facturacion: Facturacion;
+    clientes: ClienteConDoc[];
+}
+
+interface ClienteConDoc {
+    id: number;
+    tipo_doc: string;
+    num_doc: string;
+    nombre: string;
+    direccion: string | null;
 }
 
 type TipoComprobante = 'NV' | '03' | '01';
@@ -161,7 +170,16 @@ function repartir(pesos: number[], total: number) {
     return base;
 }
 
-export default function CajaIndex({ sucursal, sucursales, turno, ultima, pendientes, metodos, facturacion }: Props) {
+export default function CajaIndex({
+    sucursal,
+    sucursales,
+    turno,
+    ultima,
+    pendientes,
+    metodos,
+    facturacion,
+    clientes,
+}: Props) {
     const puede = usePermisos();
     const [cobrando, setCobrando] = useState<Pedido | null>(null);
     const [movimiento, setMovimiento] = useState(false);
@@ -263,6 +281,7 @@ export default function CajaIndex({ sucursal, sucursales, turno, ultima, pendien
                     pedido={cobrando}
                     metodos={metodos}
                     facturacion={facturacion}
+                    clientes={clientes}
                     onClose={() => setCobrando(null)}
                 />
             )}
@@ -636,11 +655,13 @@ function CobroModal({
     pedido,
     metodos,
     facturacion,
+    clientes,
     onClose,
 }: {
     pedido: Pedido;
     metodos: Metodo[];
     facturacion: Facturacion;
+    clientes: ClienteConDoc[];
     onClose: () => void;
 }) {
     const platos = platosDe(pedido);
@@ -904,6 +925,7 @@ function CobroModal({
                         <CamposComprobante
                             datos={comprobante}
                             facturacion={facturacion}
+                            clientes={clientes}
                             monto={total - cent(descuento)}
                             onCambiar={(c) => setComprobante((d) => ({ ...d, ...c }))}
                         />
@@ -920,11 +942,13 @@ const BOLETA_SIN_DNI = 70000;
 function CamposComprobante({
     datos,
     facturacion,
+    clientes,
     monto,
     onCambiar,
 }: {
     datos: DatosComprobante;
     facturacion: Facturacion;
+    clientes: ClienteConDoc[];
     monto: number;
     onCambiar: (c: Partial<DatosComprobante>) => void;
 }) {
@@ -983,6 +1007,30 @@ function CamposComprobante({
                         </span>
                     )}
                 </div>
+            )}
+            {datos.tipo !== '' && datos.tipo !== 'NV' && clientes.length > 0 && (
+                <SearchSelect
+                    label="Cliente registrado"
+                    value=""
+                    placeholder="Busca por nombre, DNI o RUC…"
+                    onChange={(id: number) => {
+                        const c = clientes.find((x) => x.id === Number(id));
+                        if (c) {
+                            onCambiar({
+                                cliente_num_doc: c.num_doc,
+                                cliente_nombre: c.nombre,
+                                cliente_direccion: c.direccion ?? '',
+                            });
+                        }
+                    }}
+                    options={clientes
+                        .filter((c) => !factura || c.tipo_doc === 'ruc')
+                        .map((c) => ({
+                            value: c.id,
+                            label: c.nombre,
+                            detalle: `${c.tipo_doc.toUpperCase()} ${c.num_doc}`,
+                        }))}
+                />
             )}
             {datos.tipo !== '' && (
                 <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
