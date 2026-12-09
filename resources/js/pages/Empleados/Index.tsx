@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Edit, KeyRound, Trash2, UserCheck, UserX, Users } from 'lucide-react';
+import { Edit, KeyRound, Trash2, UserCheck, UserRound, UserX, Users } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
@@ -137,13 +137,16 @@ export default function EmpleadosIndex({ sucursal, sucursales, empleados, usuari
             key: 'nombre',
             label: 'Empleado',
             render: (e: Empleado) => (
-                <div className="whitespace-nowrap">
-                    <p className="font-medium text-warm-900">{e.nombre}</p>
-                    {e.num_doc && (
-                        <p className="font-mono text-xs text-warm-500">
-                            {DOCS[e.tipo_doc]} {e.num_doc}
-                        </p>
-                    )}
+                <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <UserRound className="h-4 w-4 shrink-0 text-primary-600" />
+                    <div>
+                        <p className="font-medium text-warm-900">{e.nombre}</p>
+                        {e.num_doc && (
+                            <p className="font-mono text-xs text-warm-500">
+                                {DOCS[e.tipo_doc]} {e.num_doc}
+                            </p>
+                        )}
+                    </div>
                 </div>
             ),
         },

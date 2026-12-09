@@ -165,11 +165,19 @@ export default function GastosIndex({
             key: 'concepto',
             label: 'Concepto',
             render: (g: Gasto) => (
-                <div className="whitespace-nowrap">
-                    <p className={cn('font-medium text-warm-900', g.estado === 'anulado' && 'line-through opacity-60')}>
-                        {g.concepto}
-                    </p>
-                    {g.proveedor && <p className="text-xs text-warm-500">{g.proveedor.razon_social}</p>}
+                <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <Receipt className="h-4 w-4 shrink-0 text-primary-600" />
+                    <div>
+                        <p
+                            className={cn(
+                                'font-medium text-warm-900',
+                                g.estado === 'anulado' && 'line-through opacity-60',
+                            )}
+                        >
+                            {g.concepto}
+                        </p>
+                        {g.proveedor && <p className="text-xs text-warm-500">{g.proveedor.razon_social}</p>}
+                    </div>
                 </div>
             ),
         },

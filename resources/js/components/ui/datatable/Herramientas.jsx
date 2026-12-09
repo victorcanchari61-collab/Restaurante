@@ -51,10 +51,18 @@ function BotonHerramienta({ etiqueta, activo = false, contador = 0, onClick, chi
 }
 
 /**
- * El panel de filtros: uno por columna (de lista o de texto), todos a la vista,
- * con Restablecer y Aplicar.
+ * El panel de filtros, a la derecha: uno por columna (de lista o de texto), todos
+ * a la vista, con Restablecer y Aplicar. `extra` son filtros de la página (fechas,
+ * estado) que se aplican al cambiarlos; van arriba y Restablecer también los limpia.
  */
-export function BotonFiltros({ campos, aplicados, onAplicar }) {
+export function BotonFiltros({
+    campos,
+    aplicados,
+    onAplicar,
+    extra = null,
+    extraActivos = 0,
+    onRestablecerExtra = null,
+}) {
     const [abierto, setAbierto] = useState(false);
     const [borrador, setBorrador] = useState({});
 
@@ -74,7 +82,7 @@ export function BotonFiltros({ campos, aplicados, onAplicar }) {
             <BotonHerramienta
                 etiqueta="Filtros"
                 activo={abierto}
-                contador={Object.keys(aplicados).length}
+                contador={Object.keys(aplicados).length + extraActivos}
                 onClick={abrir}
             >
                 <Funnel />
@@ -84,9 +92,16 @@ export function BotonFiltros({ campos, aplicados, onAplicar }) {
                 onClose={() => setAbierto(false)}
                 title="Filtros"
                 size="sm"
+                lado="derecha"
                 footer={
                     <>
-                        <Button variant="secondary" onClick={() => aplicar({})}>
+                        <Button
+                            variant="secondary"
+                            onClick={() => {
+                                onRestablecerExtra?.();
+                                aplicar({});
+                            }}
+                        >
                             <RotateCcw size={13} />
                             Restablecer
                         </Button>
@@ -97,6 +112,7 @@ export function BotonFiltros({ campos, aplicados, onAplicar }) {
                 }
             >
                 <div className="flex flex-col gap-3.5">
+                    {extra && <div className="flex flex-col gap-3 border-b border-slate-200 pb-4">{extra}</div>}
                     {campos.map((campo) => {
                         const valor = borrador[campo.key] ?? '';
                         const cambiar = (e) => setBorrador((previo) => ({ ...previo, [campo.key]: e.target.value }));

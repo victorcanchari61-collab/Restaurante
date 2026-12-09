@@ -155,7 +155,11 @@ export default function RequerimientosIndex({
         {
             key: 'id',
             label: 'N.°',
-            render: (r: Requerimiento) => <span className="font-semibold text-warm-900">#{r.id}</span>,
+            render: (r: Requerimiento) => (
+                <span className="inline-flex items-center gap-2 font-semibold whitespace-nowrap text-warm-900">
+                    <ClipboardList className="h-4 w-4 shrink-0 text-primary-600" />#{r.id}
+                </span>
+            ),
         },
         {
             key: 'created_at',

@@ -172,9 +172,12 @@ export default function ReservasIndex({ sucursal, sucursales, reservas, mesas, f
             key: 'nombre',
             label: 'Cliente',
             render: (r: Reserva) => (
-                <div className="whitespace-nowrap">
-                    <p className="font-medium text-warm-900">{r.nombre}</p>
-                    {r.nota && <p className="max-w-xs truncate text-xs text-warm-500">{r.nota}</p>}
+                <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <CalendarDays className="h-4 w-4 shrink-0 text-primary-600" />
+                    <div>
+                        <p className="font-medium text-warm-900">{r.nombre}</p>
+                        {r.nota && <p className="max-w-xs truncate text-xs text-warm-500">{r.nota}</p>}
+                    </div>
                 </div>
             ),
         },

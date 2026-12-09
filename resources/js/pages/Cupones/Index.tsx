@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Ban, Edit, Ticket, TicketCheck, TicketX, Trash2 } from 'lucide-react';
+import { Ban, Edit, Ticket, TicketCheck, TicketPercent, TicketX, Trash2 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
@@ -117,9 +117,12 @@ export default function CuponesIndex({ cupones, hoy }: Props) {
             label: 'Código',
             getSearchValue: (c: Cupon) => `${c.codigo} ${c.descripcion ?? ''}`,
             render: (c: Cupon) => (
-                <div className="whitespace-nowrap">
-                    <p className="font-mono font-semibold text-warm-900">{c.codigo}</p>
-                    {c.descripcion && <p className="text-xs text-warm-500">{c.descripcion}</p>}
+                <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <TicketPercent className="h-4 w-4 shrink-0 text-primary-600" />
+                    <div>
+                        <p className="font-mono font-semibold text-warm-900">{c.codigo}</p>
+                        {c.descripcion && <p className="text-xs text-warm-500">{c.descripcion}</p>}
+                    </div>
                 </div>
             ),
         },

@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { AlarmClock, CalendarClock, HandCoins, Wallet } from 'lucide-react';
+import { AlarmClock, CalendarClock, FileClock, HandCoins, Wallet } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import FuentePago, { fuente, type CuentaPago } from '@/components/FuentePago';
 import PageHeader from '@/components/PageHeader';
@@ -124,11 +124,14 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
             label: 'Proveedor',
             getSearchValue: (c: Compra) => c.proveedor?.razon_social ?? '',
             render: (c: Compra) => (
-                <div className="whitespace-nowrap">
-                    <p className="font-medium text-warm-900">{c.proveedor?.razon_social ?? 'Sin proveedor'}</p>
-                    <p className="text-xs text-warm-500">
-                        Compra #{c.id} · {DOCS_COMPRA[c.tipo_doc] ?? c.tipo_doc} {c.numero ?? ''}
-                    </p>
+                <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <FileClock className="h-4 w-4 shrink-0 text-primary-600" />
+                    <div>
+                        <p className="font-medium text-warm-900">{c.proveedor?.razon_social ?? 'Sin proveedor'}</p>
+                        <p className="text-xs text-warm-500">
+                            Compra #{c.id} · {DOCS_COMPRA[c.tipo_doc] ?? c.tipo_doc} {c.numero ?? ''}
+                        </p>
+                    </div>
                 </div>
             ),
         },

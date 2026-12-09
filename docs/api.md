@@ -463,6 +463,23 @@ Los pagos de compras (`POST /sucursales/{id}/compras` al contado y `POST /compra
 - Si la cuenta no existe o está desactivada, `422` en `cuenta_id`.
 - Al anular la compra o el gasto, su salida de la cuenta se anula.
 
+**Pagar en partes (mixto)**
+
+La compra al contado, el gasto y el pago al personal pueden pagarse con varios métodos. En vez de `metodo`, `desde_caja`, `cuenta_id` y `operacion`, se manda `pagos` (de 2 a 5 partes):
+
+```json
+"pagos": [
+  { "metodo": "efectivo", "monto": "20.00", "desde_caja": true },
+  { "metodo": "transferencia", "monto": "30.00", "cuenta_id": 2, "operacion": "123456" }
+]
+```
+
+- Cada parte sigue las reglas de arriba; sus errores van en `pagos.N.campo` (por ejemplo `pagos.1.operacion`).
+- Las partes deben sumar el total: la compra, el gasto o lo que se paga al personal (después de adelantos). Si no, `422` en `pagos`.
+- Con métodos distintos, el gasto y el pago al personal quedan con `metodo: "mixto"`. La compra guarda un pago por parte.
+- Solo la compra al contado se divide; a crédito, `422` en `pagos`.
+- El gasto devuelve `pagos` (`metodo`, `monto`, `caja_movimiento_id`, `cuenta_movimiento_id`). Al anularlo, cada parte vuelve a su caja o cuenta.
+
 ### Flujo de caja
 
 | Método | Ruta | Permiso | Respuesta |
@@ -728,7 +745,7 @@ Lo que la sucursal paga y no es mercadería.
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/sucursales/{id}/gastos` | `gasto.list` | `200`, `{ data: [gasto] }` con `proveedor` y `user` (los últimos 1000) |
+| GET | `/sucursales/{id}/gastos` | `gasto.list` | `200`, `{ data: [gasto] }` con `proveedor`, `user` y `pagos` (los últimos 1000) |
 | POST | `/sucursales/{id}/gastos` | `gasto.create` | `201`, `{ data: gasto }` |
 | POST | `/gastos/{id}/anulacion` | `gasto.anular` | `200`, `{ data: gasto }` |
 

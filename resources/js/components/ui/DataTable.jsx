@@ -41,6 +41,12 @@ export default function DataTable({
      * Las demás columnas se filtran por texto.
      */
     filtros = [],
+    /** Filtros de la página (fechas, estado) que van arriba en el panel de filtros. */
+    filtrosExtra = null,
+    /** Cuántos de esos filtros están puestos, para el contador del botón. */
+    filtrosExtraActivos = 0,
+    /** Los vuelve a su valor de siempre al tocar Restablecer. */
+    onRestablecerFiltrosExtra = null,
     /** Avisa de los filtros aplicados ({ key: valor }), para resúmenes fuera de la tabla. */
     onFiltrosChange = null,
     toggleableColumns = true,
@@ -75,7 +81,7 @@ export default function DataTable({
     const [page, setPage] = useState(1);
 
     const paginado = paginated ?? !height;
-    const conFiltros = filterable && (searchable || filtros.length > 0);
+    const conFiltros = filterable && (searchable || filtros.length > 0 || filtrosExtra !== null);
     const conBarra = searchable || conFiltros || toggleableColumns;
     const numerar = numbered ?? (columns.some(esColumnaId) || (paginado && searchable));
     const columnaAcciones = columns.find((c) => c.type === 'actions');
@@ -428,7 +434,14 @@ export default function DataTable({
                     {(conFiltros || toggleableColumns) && (
                         <div className="flex items-center gap-2">
                             {conFiltros && (
-                                <BotonFiltros campos={campos} aplicados={aplicados} onAplicar={aplicarFiltros} />
+                                <BotonFiltros
+                                    campos={campos}
+                                    aplicados={aplicados}
+                                    onAplicar={aplicarFiltros}
+                                    extra={filtrosExtra}
+                                    extraActivos={filtrosExtraActivos}
+                                    onRestablecerExtra={onRestablecerFiltrosExtra}
+                                />
                             )}
                             {toggleableColumns && (
                                 <BotonColumnas

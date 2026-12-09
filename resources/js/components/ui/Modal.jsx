@@ -22,8 +22,11 @@ const sizes = {
  * La franja lleva solo el título. `mensaje` es para lo que la persona necesita
  * leer antes de decidir (qué se va a eliminar, qué pasa con el stock): va al
  * inicio del contenido.
+ *
+ * `lado="derecha"` lo vuelve un panel pegado al borde derecho, de todo el alto (los filtros).
  */
-export default function Modal({ open, onClose, title, mensaje, footer, size = 'md', children }) {
+export default function Modal({ open, onClose, title, mensaje, footer, size = 'md', lado = 'centro', children }) {
+    const panel = lado === 'derecha';
     const sys = useContext(VistaEnFondoContexto)?.sys;
 
     useEffect(() => {
@@ -44,7 +47,13 @@ export default function Modal({ open, onClose, title, mensaje, footer, size = 'm
     if (!open) return null;
 
     return createPortal(
-        <div data-sys={sys} className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4">
+        <div
+            data-sys={sys}
+            className={cn(
+                'fixed inset-0 z-[100] flex',
+                panel ? 'justify-end' : 'items-end justify-center sm:items-center sm:p-4',
+            )}
+        >
             <div
                 className="fixed inset-0 animate-[fade-in_0.2s_ease-out] bg-black/45 backdrop-blur-[2px] motion-reduce:animate-none"
                 onClick={onClose}
@@ -55,10 +64,13 @@ export default function Modal({ open, onClose, title, mensaje, footer, size = 'm
                 aria-modal="true"
                 aria-label={title}
                 className={cn(
-                    'relative z-10 flex max-h-[92dvh] w-full animate-[sheet-in_0.28s_cubic-bezier(0.22,1,0.36,1)] flex-col overflow-hidden',
-                    'rounded-t-[20px] bg-white shadow-2xl',
-                    'sm:max-h-[90vh] sm:animate-none sm:rounded-[20px]',
-                    'motion-reduce:animate-none',
+                    'relative z-10 flex w-full flex-col overflow-hidden bg-white shadow-2xl motion-reduce:animate-none',
+                    panel
+                        ? 'h-dvh animate-[panel-in_0.28s_cubic-bezier(0.22,1,0.36,1)] sm:rounded-l-[20px]'
+                        : cn(
+                              'max-h-[92dvh] animate-[sheet-in_0.28s_cubic-bezier(0.22,1,0.36,1)] rounded-t-[20px]',
+                              'sm:max-h-[90vh] sm:animate-none sm:rounded-[20px]',
+                          ),
                     sizes[size],
                 )}
             >

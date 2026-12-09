@@ -2,7 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Ban, Eye, Gift, Receipt, TrendingUp, Wallet } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Badge, Button, ConResumen, DataTable, Input, Reparto, Select, TarjetaResumen } from '@/components/ui';
+import { Badge, ConResumen, DataTable, Input, Reparto, Select, TarjetaResumen } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { TIPOS_PEDIDO, type TipoPedido } from '@/lib/pedidos';
@@ -70,6 +70,10 @@ const hora = (s: string) =>
 export default function VentasIndex({ sucursal, sucursales, filtros, pedidos, resumen }: Props) {
     const [f, setF] = useState(filtros);
 
+    const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
+    const filtrosPuestos =
+        (f.desde !== hoy() || f.hasta !== hoy() ? 1 : 0) + (f.tipo !== '' ? 1 : 0) + (f.estado !== '' ? 1 : 0);
+
     function buscar(cambios: Partial<Filtros>) {
         const siguientes = { ...f, ...cambios };
         setF(siguientes);
@@ -81,7 +85,11 @@ export default function VentasIndex({ sucursal, sucursales, filtros, pedidos, re
         {
             key: 'id',
             label: 'Pedido',
-            render: (p: Pedido) => <span className="font-semibold text-warm-900">#{p.id}</span>,
+            render: (p: Pedido) => (
+                <span className="inline-flex items-center gap-2 font-semibold whitespace-nowrap text-warm-900">
+                    <Receipt className="h-4 w-4 shrink-0 text-primary-600" />#{p.id}
+                </span>
+            ),
         },
         {
             key: 'created_at',
@@ -189,53 +197,6 @@ export default function VentasIndex({ sucursal, sucursales, filtros, pedidos, re
                 }
             />
 
-            <div className="mb-4 grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-4 lg:grid-cols-[repeat(4,minmax(0,12rem))_auto]">
-                <Input
-                    label="Desde"
-                    type="date"
-                    value={f.desde}
-                    max={f.hasta}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => buscar({ desde: e.target.value })}
-                />
-                <Input
-                    label="Hasta"
-                    type="date"
-                    value={f.hasta}
-                    min={f.desde}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => buscar({ hasta: e.target.value })}
-                />
-                <Select
-                    label="Tipo"
-                    value={f.tipo}
-                    onChange={(e: ChangeEvent<HTMLSelectElement>) => buscar({ tipo: e.target.value })}
-                    options={[
-                        { value: '', label: 'Todos' },
-                        ...Object.entries(TIPOS_PEDIDO).map(([value, label]) => ({ value, label })),
-                    ]}
-                />
-                <Select
-                    label="Estado"
-                    value={f.estado}
-                    onChange={(e: ChangeEvent<HTMLSelectElement>) => buscar({ estado: e.target.value })}
-                    options={[
-                        { value: '', label: 'Cobrados y cancelados' },
-                        { value: 'pagado', label: 'Solo cobrados' },
-                        { value: 'anulado', label: 'Solo cancelados' },
-                    ]}
-                />
-                <div className="col-span-full flex items-end lg:col-span-1">
-                    <Button
-                        variant="secondary"
-                        onClick={() => {
-                            const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
-                            buscar({ desde: hoy, hasta: hoy, tipo: '', estado: '' });
-                        }}
-                    >
-                        Hoy
-                    </Button>
-                </div>
-            </div>
-
             <ConResumen
                 tarjetas={
                     <>
@@ -265,6 +226,47 @@ export default function VentasIndex({ sucursal, sucursales, filtros, pedidos, re
                     columns={columnas}
                     rows={pedidos}
                     searchPlaceholder="Buscar por pedido, mesa, cliente o mozo..."
+                    filtrosExtraActivos={filtrosPuestos}
+                    onRestablecerFiltrosExtra={() => buscar({ desde: hoy(), hasta: hoy(), tipo: '', estado: '' })}
+                    filtrosExtra={
+                        <>
+                            <div className="grid grid-cols-2 gap-2">
+                                <Input
+                                    label="Desde"
+                                    type="date"
+                                    value={f.desde}
+                                    max={f.hasta}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) => buscar({ desde: e.target.value })}
+                                />
+                                <Input
+                                    label="Hasta"
+                                    type="date"
+                                    value={f.hasta}
+                                    min={f.desde}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) => buscar({ hasta: e.target.value })}
+                                />
+                            </div>
+                            <Select
+                                label="Tipo de pedido"
+                                value={f.tipo}
+                                onChange={(e: ChangeEvent<HTMLSelectElement>) => buscar({ tipo: e.target.value })}
+                                options={[
+                                    { value: '', label: 'Todos' },
+                                    ...Object.entries(TIPOS_PEDIDO).map(([value, label]) => ({ value, label })),
+                                ]}
+                            />
+                            <Select
+                                label="Estado del pedido"
+                                value={f.estado}
+                                onChange={(e: ChangeEvent<HTMLSelectElement>) => buscar({ estado: e.target.value })}
+                                options={[
+                                    { value: '', label: 'Cobrados y cancelados' },
+                                    { value: 'pagado', label: 'Solo cobrados' },
+                                    { value: 'anulado', label: 'Solo cancelados' },
+                                ]}
+                            />
+                        </>
+                    }
                 />
             </ConResumen>
         </AppLayout>

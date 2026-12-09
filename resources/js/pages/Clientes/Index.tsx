@@ -122,7 +122,12 @@ export default function ClientesIndex({ clientes }: { clientes: Cliente[] }) {
         {
             key: 'nombre',
             label: 'Cliente',
-            render: (c: Cliente) => <span className="font-medium whitespace-nowrap text-warm-900">{c.nombre}</span>,
+            render: (c: Cliente) => (
+                <span className="inline-flex items-center gap-2 font-medium whitespace-nowrap text-warm-900">
+                    <UserRound className="h-4 w-4 shrink-0 text-primary-600" />
+                    {c.nombre}
+                </span>
+            ),
         },
         {
             key: 'num_doc',

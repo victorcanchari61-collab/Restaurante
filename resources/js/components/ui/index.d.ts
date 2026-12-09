@@ -48,6 +48,7 @@ export const Modal: ComponentType<{
     mensaje?: ReactNode;
     footer?: ReactNode;
     size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
+    lado?: 'centro' | 'derecha';
     children?: ReactNode;
 }>;
 export const LineCards: ComponentType<Record<string, unknown>>;

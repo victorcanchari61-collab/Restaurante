@@ -4,6 +4,7 @@ import {
     CalendarClock,
     CircleDollarSign,
     Eye,
+    FileText,
     Plus,
     ReceiptText,
     ShoppingCart,
@@ -162,7 +163,15 @@ export default function ComprasIndex(props: Props) {
     };
 
     const columnas = [
-        { key: 'id', label: 'N.°', render: (c: Compra) => <span className="font-mono text-xs">#{c.id}</span> },
+        {
+            key: 'id',
+            label: 'N.°',
+            render: (c: Compra) => (
+                <span className="inline-flex items-center gap-2 font-mono text-xs whitespace-nowrap">
+                    <FileText className="h-4 w-4 shrink-0 text-primary-600" />#{c.id}
+                </span>
+            ),
+        },
         {
             key: 'fecha',
             label: 'Fecha',

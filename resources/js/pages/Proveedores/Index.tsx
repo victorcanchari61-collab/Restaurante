@@ -144,9 +144,12 @@ export default function ProveedoresIndex({ proveedores, rubros }: Props) {
             label: 'Proveedor',
             getSearchValue: (p: Proveedor) => [p.razon_social, p.nombre_comercial, p.num_doc].filter(Boolean).join(' '),
             render: (p: Proveedor) => (
-                <div className="whitespace-nowrap">
-                    <p className="font-medium text-warm-900">{p.razon_social}</p>
-                    {p.nombre_comercial && <p className="text-xs text-warm-500">{p.nombre_comercial}</p>}
+                <div className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <Truck className="h-4 w-4 shrink-0 text-primary-600" />
+                    <div>
+                        <p className="font-medium text-warm-900">{p.razon_social}</p>
+                        {p.nombre_comercial && <p className="text-xs text-warm-500">{p.nombre_comercial}</p>}
+                    </div>
                 </div>
             ),
         },
