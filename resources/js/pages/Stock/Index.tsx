@@ -1,7 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { ArrowDownToLine, ArrowUpFromLine, History, MessageSquare, Scale, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, History, MessageSquare, Scale } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import Lotes, { diasParaVencer, type Lote } from '@/components/inventario/Lotes';
 import PageHeader from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
@@ -24,39 +23,14 @@ interface Fila {
     valor: string;
 }
 
-interface Movimiento {
-    id: number;
-    insumo_id: number;
-    pedido_id: number | null;
-    tipo: 'entrada' | 'salida' | 'ajuste' | 'venta' | 'merma';
-    cantidad: string;
-    saldo: string;
-    motivo: string | null;
-    created_at: string;
-    insumo?: { nombre: string; unidad: string } | null;
-    user?: { name: string } | null;
-}
-
 interface Props {
     sucursal: { id: number; nombre: string };
     sucursales: { id: number; nombre: string }[];
     insumos: Fila[];
-    movimientos: Movimiento[];
-    filtro: { insumo: number };
-    lotes: Lote[];
     hoy: string;
-    por_vencer: number;
 }
 
 type TipoManual = 'entrada' | 'salida' | 'ajuste';
-
-const TIPOS: Record<Movimiento['tipo'], { label: string; variant: 'green' | 'amber' | 'blue' | 'gray' | 'red' }> = {
-    entrada: { label: 'Entrada', variant: 'green' },
-    salida: { label: 'Salida', variant: 'amber' },
-    ajuste: { label: 'Ajuste', variant: 'blue' },
-    venta: { label: 'Venta', variant: 'gray' },
-    merma: { label: 'Merma', variant: 'red' },
-};
 
 const MANUALES: { tipo: TipoManual; label: string; icono: typeof Scale; ayuda: string }[] = [
     { tipo: 'entrada', label: 'Entrada', icono: ArrowDownToLine, ayuda: 'Compra o llegada de mercadería.' },
@@ -69,19 +43,7 @@ const MANUALES: { tipo: TipoManual; label: string; icono: typeof Scale; ayuda: s
     },
 ];
 
-const fecha = (s: string) =>
-    new Date(s).toLocaleString('es-PE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-
-export default function StockIndex({
-    sucursal,
-    sucursales,
-    insumos,
-    movimientos,
-    filtro,
-    lotes,
-    hoy,
-    por_vencer,
-}: Props) {
+export default function StockIndex({ sucursal, sucursales, insumos, hoy }: Props) {
     const puede = usePermisos();
     const [categoria, setCategoria] = useState('');
     const [moviendo, setMoviendo] = useState<Fila | null>(null);
@@ -94,13 +56,6 @@ export default function StockIndex({
         codigo: '',
         costo: '',
     });
-    const vencidos = lotes.filter((l) => (diasParaVencer(l, hoy) ?? 1) < 0).length;
-    const porVencer = lotes.filter((l) => {
-        const d = diasParaVencer(l, hoy);
-        return d !== null && d >= 0 && d <= por_vencer;
-    }).length;
-    const base = `/sucursales/${sucursal.id}/stock`;
-    const filtrado = insumos.find((i) => i.id === filtro.insumo);
     const visibles = categoria ? insumos.filter((i) => i.categoria === categoria) : insumos;
 
     function abrir(fila: Fila, tipo: TipoManual) {
@@ -131,12 +86,7 @@ export default function StockIndex({
         });
     }
 
-    const verKardex = (id: number | null) =>
-        router.get(base, id ? { insumo: id } : {}, {
-            preserveState: true,
-            preserveScroll: true,
-            only: ['movimientos', 'filtro'],
-        });
+    const verKardex = (id: number) => router.get(`/sucursales/${sucursal.id}/kardex`, { insumo: id });
 
     const columnas = [
         {
@@ -240,76 +190,11 @@ export default function StockIndex({
         },
     ];
 
-    const columnasKardex = [
-        {
-            key: 'created_at',
-            label: 'Fecha',
-            render: (m: Movimiento) => <span className="whitespace-nowrap">{fecha(m.created_at)}</span>,
-        },
-        {
-            key: 'insumo',
-            label: 'Insumo',
-            getSearchValue: (m: Movimiento) => m.insumo?.nombre ?? '',
-            render: (m: Movimiento) => <span className="whitespace-nowrap">{m.insumo?.nombre}</span>,
-        },
-        {
-            key: 'tipo',
-            label: 'Tipo',
-            getSearchValue: (m: Movimiento) => TIPOS[m.tipo].label,
-            render: (m: Movimiento) => <Badge variant={TIPOS[m.tipo].variant}>{TIPOS[m.tipo].label}</Badge>,
-        },
-        {
-            key: 'cantidad',
-            label: 'Cantidad',
-            align: 'right',
-            render: (m: Movimiento) => (
-                <span
-                    className={cn(
-                        'whitespace-nowrap font-semibold',
-                        Number(m.cantidad) < 0 ? 'text-red-600' : 'text-emerald-600',
-                    )}
-                >
-                    {Number(m.cantidad) > 0 ? '+' : ''}
-                    {cantidadTexto(m.cantidad)} {m.insumo?.unidad}
-                </span>
-            ),
-        },
-        {
-            key: 'saldo',
-            label: 'Saldo',
-            align: 'right',
-            render: (m: Movimiento) => (
-                <span className="whitespace-nowrap">
-                    {cantidadTexto(m.saldo)} {m.insumo?.unidad}
-                </span>
-            ),
-        },
-        {
-            key: 'motivo',
-            label: 'Motivo',
-            getSearchValue: (m: Movimiento) => m.motivo ?? '',
-            render: (m: Movimiento) =>
-                m.pedido_id ? (
-                    <a href={`/pedidos/${m.pedido_id}`} className="text-primary-700 hover:underline">
-                        {m.motivo}
-                    </a>
-                ) : (
-                    (m.motivo ?? '—')
-                ),
-        },
-        {
-            key: 'user',
-            label: 'Usuario',
-            getSearchValue: (m: Movimiento) => m.user?.name ?? '',
-            render: (m: Movimiento) => <span className="whitespace-nowrap">{m.user?.name ?? '—'}</span>,
-        },
-    ];
-
     const tipo = MANUALES.find((t) => t.tipo === form.data.tipo)!;
 
     return (
-        <AppLayout title="Stock y kardex">
-            <Head title="Stock y kardex" />
+        <AppLayout title="Stock">
+            <Head title="Stock" />
             <PageHeader
                 title={`Stock · ${sucursal.nombre}`}
                 actions={
@@ -346,35 +231,6 @@ export default function StockIndex({
             <ConResumen cifras={cifrasDe.stock(visibles)}>
                 <DataTable columns={columnas} rows={visibles} searchPlaceholder="Buscar insumos..." />
             </ConResumen>
-
-            <section className="mt-6">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-lg font-bold text-warm-900">Lotes y vencimientos</h2>
-                    {vencidos > 0 && <Badge variant="red">{vencidos} vencidos</Badge>}
-                    {porVencer > 0 && <Badge variant="amber">{porVencer} por vencer</Badge>}
-                    <span className="text-sm text-warm-500">Se gasta primero el que vence antes.</span>
-                </div>
-                <Lotes lotes={lotes} hoy={hoy} porVencer={por_vencer} />
-            </section>
-
-            <section className="mt-6">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-lg font-bold text-warm-900">Kardex</h2>
-                    {filtrado ? (
-                        <button
-                            type="button"
-                            onClick={() => verKardex(null)}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700 hover:bg-primary-100"
-                        >
-                            {filtrado.nombre}
-                            <X className="h-3.5 w-3.5" />
-                        </button>
-                    ) : (
-                        <span className="text-sm text-warm-500">Últimos movimientos de la sucursal</span>
-                    )}
-                </div>
-                <DataTable columns={columnasKardex} rows={movimientos} searchPlaceholder="Buscar en el kardex..." />
-            </section>
 
             <Modal
                 open={moviendo !== null}

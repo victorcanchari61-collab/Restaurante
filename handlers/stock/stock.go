@@ -106,28 +106,13 @@ func Show(r *web.Request) *web.Response {
 		return fail
 	}
 
-	var filtro Filtro
-	if err := r.QueryInto(&filtro); err != nil {
-		return web.Fail(err)
-	}
-
 	var (
-		filas       []Fila
-		movimientos []models.InventarioMovimiento
-		lotes       []models.InsumoLote
-		sucursales  []models.Sucursal
+		filas      []Fila
+		sucursales []models.Sucursal
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
 			filas, err = DeSucursal(ctx, sucursal.ID)
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			movimientos, err = Kardex(ctx, sucursal.ID, filtro.Insumo)
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			lotes, err = Lotes(ctx, sucursal.ID)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -142,13 +127,9 @@ func Show(r *web.Request) *web.Response {
 	sucursalactiva.Recordar(r, sucursal.ID)
 
 	return inertia.Render("Stock/Index", inertia.Props{
-		"sucursal":    sucursal,
-		"sucursales":  sucursales,
-		"insumos":     filas,
-		"movimientos": movimientos,
-		"lotes":       lotes,
-		"hoy":         models.Ahora().Format("2006-01-02"),
-		"por_vencer":  models.DiasPorVencer,
-		"filtro":      filtro,
+		"sucursal":   sucursal,
+		"sucursales": sucursales,
+		"insumos":    filas,
+		"hoy":        models.Ahora().Format("2006-01-02"),
 	})
 }

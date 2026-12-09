@@ -79,6 +79,11 @@ func TestInventarioRecetaDescuentaAlEnviarACocina(t *testing.T) {
 	api.DeleteJSON("/api/insumos/" + itoa(limpieza.ID)).AssertNoContent()
 
 	client.ActingAs(&admin).Get("/stock").AssertRedirect("/sucursales/" + itoa(sucursal.ID) + "/stock")
+	en := "/sucursales/" + itoa(sucursal.ID)
+	client.ActingAs(&admin).Get(en + "/stock").AssertOK().AssertInertia("Stock/Index")
+	client.ActingAs(&admin).Get(en + "/lotes").AssertOK().AssertInertia("Lotes/Index")
+	client.ActingAs(&admin).Get(en+"/kardex?insumo="+itoa(carne.ID)).AssertOK().
+		AssertInertia("Kardex/Index").AssertProp("filtro.insumo", carne.ID)
 	client.ActingAs(&admin).Get("/insumos").AssertOK().AssertInertia("Insumos/Index")
 }
 

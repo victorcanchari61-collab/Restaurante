@@ -141,7 +141,7 @@ func avisosDe(r *web.Request, user *models.User, permisos []string) (map[string]
 		if err != nil {
 			return nil, err
 		}
-		avisos["/stock"] = int(n)
+		avisos["/lotes"] = int(n)
 	}
 
 	return avisos, nil

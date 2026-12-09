@@ -53,3 +53,16 @@ func TestTheDashboardSharesThePermissions(t *testing.T) {
 		AssertInertia("Dashboard").
 		AssertProp("auth.permissions", []string{"sucursal.list"})
 }
+
+func TestEnInicioSePideUnPermisoQueFalta(t *testing.T) {
+	client := tests.New(t)
+	user := userWithRole(t, client, "Cajero", "caja.list")
+	web := client.ActingAs(&user).From("/dashboard")
+
+	web.Post("/solicitudes-permiso", url.Values{"permiso": {"stock.list"}}).AssertRedirect("/dashboard")
+	web.Get("/dashboard").AssertOK().
+		AssertInertia("Dashboard").
+		AssertProp("tiene", []string{"caja.list"}).
+		AssertProp("pedidos", []string{"stock.list"}).
+		AssertProp("roles", []string{"Cajero"})
+}

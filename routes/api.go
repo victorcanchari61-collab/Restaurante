@@ -20,6 +20,9 @@ import (
 	"app/handlers/api/cobros"
 	"app/handlers/api/cocina"
 	"app/handlers/api/comensales"
+	"app/handlers/api/compraanulaciones"
+	"app/handlers/api/comprapagos"
+	"app/handlers/api/compras"
 	"app/handlers/api/comprobanteenvios"
 	"app/handlers/api/comprobantenotas"
 	"app/handlers/api/comprobantes"
@@ -43,6 +46,7 @@ import (
 	"app/handlers/api/permisosusuario"
 	"app/handlers/api/pintokens"
 	"app/handlers/api/productos"
+	"app/handlers/api/proveedores"
 	"app/handlers/api/recetas"
 	"app/handlers/api/requerimientoatenciones"
 	"app/handlers/api/requerimientodecisiones"
@@ -130,6 +134,17 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Delete("/activos/{activo}", activos.Destroy).Name("api.activos.destroy")
 		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("api.activo-traslados.store")
 		route.Post("/activos/{activo}/baja", activobajas.Store).Name("api.activo-bajas.store")
+
+		route.Get("/proveedores", proveedores.Index).Name("api.proveedores.index")
+		route.Post("/proveedores", proveedores.Store).Name("api.proveedores.store")
+		route.Put("/proveedores/{proveedor}", proveedores.Update).Name("api.proveedores.update")
+		route.Delete("/proveedores/{proveedor}", proveedores.Destroy).Name("api.proveedores.destroy")
+
+		route.Get("/sucursales/{sucursal}/compras", compras.Index).Name("api.compras.index")
+		route.Post("/sucursales/{sucursal}/compras", compras.Store).Name("api.compras.store")
+		route.Get("/compras/{compra}", compras.Show).Name("api.compras.show")
+		route.Post("/compras/{compra}/pagos", comprapagos.Store).Name("api.compra-pagos.store")
+		route.Post("/compras/{compra}/anulacion", compraanulaciones.Store).Name("api.compra-anulaciones.store")
 
 		route.Get("/sucursales/{sucursal}/requerimientos", requerimientos.Index).Name("api.requerimientos.index")
 		route.Post("/sucursales/{sucursal}/requerimientos", requerimientos.Store).Name("api.requerimientos.store")

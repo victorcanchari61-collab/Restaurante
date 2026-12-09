@@ -21,6 +21,8 @@ var Catalogo = []Pantalla{
 	{"venta", "Historial de ventas", "Ventas", []string{"list"}},
 	{"comprobante", "Comprobantes", "Ventas", []string{"list", "enviar", "nota"}},
 	{"cocina", "Cocina (KDS)", "Ventas", []string{"list", "preparar"}},
+	{"cliente", "Clientes", "Ventas", []string{"list", "create", "edit", "delete"}},
+	{"reserva", "Reservas", "Ventas", []string{"list", "create", "edit", "delete", "estado"}},
 
 	{"producto", "Productos", "Carta", []string{"list", "create", "edit", "delete"}},
 	{"categoria", "Categorías", "Carta", []string{"create", "edit", "delete"}},
@@ -30,6 +32,12 @@ var Catalogo = []Pantalla{
 	{"stock", "Stock y kardex", "Inventario", []string{"list", "movimiento"}},
 	{"activo", "Activos fijos", "Inventario", []string{"list", "create", "edit", "delete", "trasladar", "baja"}},
 	{"requerimiento", "Requerimientos", "Inventario", []string{"list", "create", "revisar", "aprobar", "atender"}},
+
+	{"proveedor", "Proveedores", "Compras", []string{"list", "create", "edit", "delete"}},
+	{"compra", "Compras", "Compras", []string{"list", "create", "pagar", "anular"}},
+	{"gasto", "Gastos", "Compras", []string{"list", "create", "anular"}},
+
+	{"reporte", "Reportes", "Reportes", []string{"list"}},
 
 	{"sucursal", "Sucursales", "Configuración", []string{"list", "create", "edit", "delete"}},
 	{"mesa", "Mesas", "Configuración", []string{"list", "create", "edit", "delete", "estado"}},
@@ -64,6 +72,8 @@ var Acciones = []struct {
 	{"atender", "Atender"},
 	{"trasladar", "Trasladar"},
 	{"baja", "Dar de baja"},
+	{"pagar", "Pagar"},
+	{"anular", "Anular"},
 }
 
 func Permisos() []string {

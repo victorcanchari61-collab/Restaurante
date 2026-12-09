@@ -1,0 +1,505 @@
+// Package compras registra lo que una sucursal compra a sus proveedores: los insumos entran al
+// stock como lotes, los bienes a Activos fijos y lo que no se paga al contado queda como deuda.
+package compras
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/numeric"
+	"go.laravel.com/task"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/handlers/activos"
+	"app/handlers/areas"
+	"app/handlers/cajas"
+	"app/handlers/sucursalactiva"
+	"app/inventario"
+	"app/models"
+	"app/reglas"
+)
+
+type CompraForm struct {
+	ProveedorID *int64     `json:"proveedor_id"`
+	TipoDoc     string     `json:"tipo_doc"`
+	Numero      *string    `json:"numero"`
+	Fecha       *date.Date `json:"fecha"`
+	Condicion   string     `json:"condicion"`
+	VenceEn     *date.Date `json:"vence_en"`
+	Metodo      *string    `json:"metodo"`
+	DesdeCaja   bool       `json:"desde_caja"`
+	Nota        *string    `json:"nota"`
+	Items       []ItemForm `json:"items"`
+}
+
+func (f *CompraForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ProveedorID,
+			rule.When(f.Condicion == models.CompraCredito, reglas.Requerido),
+			model.Exists[models.Proveedor]().Message("Ese proveedor no existe."),
+		).Label("proveedor").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.TipoDoc, reglas.Requerido, reglas.Opcion(models.DocsCompra...)).Label("comprobante"),
+		rule.Field(&f.Numero,
+			rule.When(f.TipoDoc == "factura", reglas.Requerido),
+			reglas.MaxTexto(30),
+		).Label("número"),
+		rule.Field(&f.Fecha).Label("fecha").Invalid("Escribe una fecha válida."),
+		rule.Field(&f.Condicion, reglas.Requerido, reglas.Opcion(models.CondicionesCompra...)).Label("condición"),
+		rule.Field(&f.VenceEn).Label("vencimiento").Invalid("Escribe una fecha válida."),
+		rule.Field(&f.Metodo,
+			rule.When(f.Condicion == models.CompraContado, reglas.Requerido),
+			reglas.Opcion(models.MetodosPago...),
+		).Label("método de pago"),
+		rule.Field(&f.Nota, reglas.MaxTexto(255)).Label("nota"),
+		rule.Field(&f.Items,
+			rule.Required.Message("Agrega al menos un ítem."),
+			rule.Max(80).Message("Registra como máximo :max ítems por compra."),
+		).Label("items"),
+	)
+}
+
+// ItemForm es un insumo del catálogo (InsumoID) o, sin él, un bien que entra a Activos fijos.
+type ItemForm struct {
+	InsumoID    *int64          `json:"insumo_id"`
+	Descripcion *string         `json:"descripcion"`
+	Unidad      *string         `json:"unidad"`
+	Cantidad    numeric.Decimal `json:"cantidad"`
+	Costo       numeric.Decimal `json:"costo"`
+	VenceEn     *date.Date      `json:"vence_en"`
+	Codigo      *string         `json:"codigo"`
+}
+
+func (i *ItemForm) Rules() validation.Rules {
+	return validation.For(i,
+		rule.Field(&i.InsumoID, model.Exists[models.Insumo]().Message("Este insumo no existe.")).
+			Label("insumo").Invalid(reglas.NoEsNumero),
+		rule.Field(&i.Descripcion, rule.When(i.InsumoID == nil, reglas.Requerido), reglas.MaxTexto(150)).Label("descripción"),
+		rule.Field(&i.Unidad, reglas.Opcion(models.Unidades...)).Label("unidad"),
+		rule.Field(&i.Cantidad, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(99999)).
+			Label("cantidad").Invalid(reglas.NoEsNumero),
+		rule.Field(&i.Costo, reglas.MinNumero(0), reglas.MaxNumero(99999999)).Label("costo").Invalid(reglas.NoEsNumero),
+		rule.Field(&i.VenceEn).Label("vencimiento").Invalid("Escribe una fecha válida."),
+		rule.Field(&i.Codigo, reglas.MaxTexto(40)).Label("lote"),
+	)
+}
+
+// Linea es un ítem por registrar, con el lote que abre si es un insumo.
+type Linea struct {
+	Item    models.CompraItem
+	VenceEn *date.Date
+	Codigo  *string
+}
+
+// Pago es lo que se paga al registrar una compra al contado.
+type Pago struct {
+	Metodo    string
+	DesdeCaja bool
+}
+
+// Registrar guarda la compra y sus ítems: los insumos entran al stock como lotes (y su costo pasa
+// a ser el último pagado) y los bienes se dan de alta en Activos fijos. Si es al contado, se paga
+// entera. Debe correr en una transacción. origen se agrega al motivo del kardex.
+func Registrar(ctx context.Context, compra *models.Compra, lineas []Linea, contado *Pago, userID int64, origen string) error {
+	total := numeric.Decimal{}
+	for n := range lineas {
+		item := &lineas[n].Item
+		item.Cantidad = item.Cantidad.Round(3)
+		item.Costo = item.Costo.Round(4)
+		item.Subtotal = item.Cantidad.Mul(item.Costo).Round(2)
+		total = total.Add(item.Subtotal)
+	}
+	compra.Total = total
+	compra.Pagado = numeric.Decimal{}
+	compra.Estado = models.CompraRegistrada
+	compra.UserID = &userID
+	if err := model.Create(ctx, compra); err != nil {
+		return err
+	}
+
+	motivo := fmt.Sprintf("Compra #%d", compra.ID)
+	if origen != "" {
+		motivo += " · " + origen
+	}
+	var cambios []inventario.Cambio
+	var conInsumo []int
+	for n := range lineas {
+		l := &lineas[n]
+		l.Item.CompraID = compra.ID
+		if l.Item.InsumoID == nil {
+			activo, err := altaDeBien(ctx, *compra, l.Item, userID, motivo)
+			if err != nil {
+				return err
+			}
+			l.Item.ActivoID = &activo.ID
+			continue
+		}
+		costo := l.Item.Costo
+		cambios = append(cambios, inventario.Cambio{
+			InsumoID: *l.Item.InsumoID,
+			Tipo:     models.MovEntrada,
+			Cantidad: l.Item.Cantidad,
+			Motivo:   &motivo,
+			VenceEn:  l.VenceEn,
+			Codigo:   l.Codigo,
+			Costo:    &costo,
+		})
+		conInsumo = append(conInsumo, n)
+		if costo.Sign() > 0 {
+			_, err := db.Table("insumos").WhereEq("id", *l.Item.InsumoID).Update(ctx, db.Values{"costo": costo})
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	movimientos, err := inventario.Mover(ctx, compra.SucursalID, &userID, cambios)
+	if err != nil {
+		return err
+	}
+	for k, n := range conInsumo {
+		lineas[n].Item.LoteID = movimientos[k].LoteID
+	}
+
+	items := make([]models.CompraItem, len(lineas))
+	for n, l := range lineas {
+		items[n] = l.Item
+	}
+	if err := model.CreateMany(ctx, items); err != nil {
+		return err
+	}
+	compra.Items = items
+
+	if contado == nil || total.Sign() <= 0 {
+		return nil
+	}
+	_, err = Pagar(ctx, compra, contado.Metodo, total, contado.DesdeCaja, userID, nil)
+
+	return err
+}
+
+// altaDeBien registra en Activos fijos el bien comprado; la cantidad se redondea a unidades.
+func altaDeBien(ctx context.Context, compra models.Compra, item models.CompraItem, userID int64, motivo string) (models.Activo, error) {
+	cantidad := int(item.Cantidad.Round(0).Float64())
+	if cantidad < 1 {
+		cantidad = 1
+	}
+	fecha := compra.Fecha
+	activo := models.Activo{
+		SucursalID:          compra.SucursalID,
+		Nombre:              item.Descripcion,
+		Categoria:           "otro",
+		Cantidad:            cantidad,
+		Estado:              models.ActivoBueno,
+		CompradoEn:          &fecha,
+		RequerimientoItemID: item.RequerimientoItemID,
+	}
+	if item.Costo.Sign() > 0 {
+		c := item.Costo.Round(2)
+		activo.Costo = &c
+	}
+	err := activos.Alta(ctx, &activo, &userID, "Comprado: "+motivo)
+
+	return activo, err
+}
+
+// ErrSinCaja se devuelve al pagar desde la caja cuando la sucursal no tiene una abierta.
+var ErrSinCaja = fmt.Errorf("no hay caja abierta")
+
+// Pagar abona a la compra. Si el efectivo sale de la caja, se registra el egreso en la caja abierta
+// de la sucursal. Debe correr en una transacción.
+func Pagar(ctx context.Context, compra *models.Compra, metodo string, monto numeric.Decimal, desdeCaja bool,
+	userID int64, nota *string) (models.CompraPago, error) {
+	pago := models.CompraPago{CompraID: compra.ID, UserID: &userID, Metodo: metodo, Monto: monto.Round(2), Nota: nota}
+	if desdeCaja {
+		caja, err := cajas.Abierta(ctx, compra.SucursalID)
+		if err != nil {
+			return pago, err
+		}
+		if caja == nil {
+			return pago, ErrSinCaja
+		}
+		concepto, err := conceptoDePago(ctx, *compra)
+		if err != nil {
+			return pago, err
+		}
+		egreso := models.CajaMovimiento{
+			CajaID: caja.ID, UserID: userID, Tipo: models.MovimientoEgreso, Monto: pago.Monto, Concepto: concepto,
+		}
+		if err := model.Create(ctx, &egreso); err != nil {
+			return pago, err
+		}
+		pago.CajaMovimientoID = &egreso.ID
+	}
+	if err := model.Create(ctx, &pago); err != nil {
+		return pago, err
+	}
+
+	return pago, model.Update(ctx, compra, db.Values{"pagado": compra.Pagado.Add(pago.Monto).Round(2)})
+}
+
+func conceptoDePago(ctx context.Context, compra models.Compra) (string, error) {
+	concepto := fmt.Sprintf("Pago compra #%d", compra.ID)
+	if compra.ProveedorID == nil {
+		return concepto, nil
+	}
+	proveedor, err := model.Query[models.Proveedor]().WhereEq("id", *compra.ProveedorID).First(ctx)
+	if err != nil {
+		return "", err
+	}
+	concepto += " · " + proveedor.RazonSocial
+	if len(concepto) > 120 {
+		concepto = concepto[:120]
+	}
+
+	return concepto, nil
+}
+
+// Lineas valida los ítems contra el catálogo (perecibles con vencimiento futuro) y los convierte.
+func Lineas(ctx context.Context, items []ItemForm, hoy date.Date) ([]Linea, validation.Errors, error) {
+	ids := []any{}
+	for _, i := range items {
+		if i.InsumoID != nil {
+			ids = append(ids, *i.InsumoID)
+		}
+	}
+	catalogo := map[int64]models.Insumo{}
+	if len(ids) > 0 {
+		insumos, err := model.Query[models.Insumo]().WhereIn("id", ids).Get(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, i := range insumos {
+			catalogo[i.ID] = i
+		}
+	}
+
+	var invalidos validation.Errors
+	lineas := make([]Linea, 0, len(items))
+	for n, i := range items {
+		if i.Cantidad.Sign() <= 0 {
+			invalidos.Add(fmt.Sprintf("items.%d.cantidad", n), "La cantidad debe ser mayor que 0.")
+		}
+		item := models.CompraItem{InsumoID: i.InsumoID, Cantidad: i.Cantidad, Costo: i.Costo, Unidad: "und"}
+		if i.Unidad != nil {
+			item.Unidad = *i.Unidad
+		}
+		if i.InsumoID != nil {
+			insumo := catalogo[*i.InsumoID]
+			item.Descripcion = insumo.Nombre
+			item.Unidad = insumo.Unidad
+			if insumo.Perecible && i.VenceEn == nil {
+				invalidos.Add(fmt.Sprintf("items.%d.vence_en", n), "Es perecible: indica su vencimiento.")
+			}
+		} else if i.Descripcion != nil {
+			item.Descripcion = strings.TrimSpace(*i.Descripcion)
+		}
+		if i.VenceEn != nil && i.VenceEn.Before(hoy) {
+			invalidos.Add(fmt.Sprintf("items.%d.vence_en", n), "Esa fecha ya pasó.")
+		}
+		lineas = append(lineas, Linea{Item: item, VenceEn: i.VenceEn, Codigo: activos.Limpio(i.Codigo)})
+	}
+
+	return lineas, invalidos, nil
+}
+
+// DelUsuario trae la compra de la ruta si es de una sucursal del usuario.
+func DelUsuario(r *web.Request) (models.Compra, *web.Response) {
+	compra, err := model.FromRoute[models.Compra](r, "compra")
+	if err != nil {
+		return compra, web.Fail(err)
+	}
+	if !models.CurrentUser(r).EnSucursal(compra.SucursalID) {
+		return compra, web.Abort(http.StatusNotFound)
+	}
+
+	return compra, nil
+}
+
+// Crear lo comparten la web y la API.
+func Crear(r *web.Request) (models.Compra, *web.Response) {
+	var compra models.Compra
+	if err := auth.Authorize(r, models.Can("compra.create")); err != nil {
+		return compra, web.Fail(err)
+	}
+
+	sucursal, fail := areas.SucursalDelUsuario(r)
+	if fail != nil {
+		return compra, fail
+	}
+
+	form, err := r.Validate[CompraForm]()
+	if err != nil {
+		return compra, web.Fail(err)
+	}
+
+	hoy := date.Of(models.Ahora())
+	fecha := hoy
+	if form.Fecha != nil {
+		fecha = *form.Fecha
+	}
+	if hoy.Before(fecha) {
+		return compra, web.Invalid("fecha", "La fecha no puede ser futura.")
+	}
+	if form.DesdeCaja && (form.Condicion != models.CompraContado || form.Metodo == nil || *form.Metodo != models.PagoEfectivo) {
+		return compra, web.Invalid("desde_caja", "Solo el pago al contado en efectivo sale de la caja.")
+	}
+
+	numero := activos.Limpio(form.Numero)
+	if numero != nil && form.ProveedorID != nil {
+		repetida, err := model.Query[models.Compra]().
+			WhereEq("proveedor_id", *form.ProveedorID).WhereEq("tipo_doc", form.TipoDoc).
+			WhereEq("numero", strings.ToUpper(*numero)).WhereEq("estado", models.CompraRegistrada).Exists(r)
+		if err != nil {
+			return compra, web.Fail(err)
+		}
+		if repetida {
+			return compra, web.Invalid("numero", "Ese comprobante de este proveedor ya está registrado.")
+		}
+	}
+
+	lineas, invalidos, err := Lineas(r, form.Items, hoy)
+	if err != nil {
+		return compra, web.Fail(err)
+	}
+	if len(invalidos) > 0 {
+		return compra, web.InvalidErrors(invalidos)
+	}
+
+	compra = models.CompraDe(sucursal.ID, form.ProveedorID, form.TipoDoc, numero, fecha, form.Condicion, activos.Limpio(form.Nota))
+	if form.Condicion == models.CompraCredito {
+		vence, err := venceCredito(r, form.VenceEn, form.ProveedorID, fecha)
+		if err != nil {
+			return compra, web.Fail(err)
+		}
+		compra.VenceEn = vence
+	}
+	var contado *Pago
+	if form.Condicion == models.CompraContado {
+		contado = &Pago{Metodo: *form.Metodo, DesdeCaja: form.DesdeCaja}
+	}
+
+	userID := models.CurrentUser(r).ID
+	err = db.Transaction(r, func(ctx context.Context) error {
+		return Registrar(ctx, &compra, lineas, contado, userID, "")
+	})
+	if err == ErrSinCaja {
+		return compra, web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
+	}
+	if err != nil {
+		return compra, web.Fail(err)
+	}
+
+	return compra, nil
+}
+
+// venceCredito es la fecha dada o, sin ella, la fecha de compra más los días de crédito del proveedor.
+func venceCredito(ctx context.Context, dada *date.Date, proveedorID *int64, fecha date.Date) (*date.Date, error) {
+	if dada != nil {
+		return dada, nil
+	}
+	if proveedorID == nil {
+		return nil, nil
+	}
+	proveedor, err := model.Query[models.Proveedor]().WhereEq("id", *proveedorID).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+	vence := fecha.AddDays(proveedor.DiasCredito)
+
+	return &vence, nil
+}
+
+func Listado(ctx context.Context, sucursalID int64) ([]models.Compra, error) {
+	return model.Query[models.Compra]().
+		WhereEq("sucursal_id", sucursalID).
+		With("proveedor", "user", "items", "pagos.user").
+		OrderByDesc("fecha").OrderByDesc("id").
+		Limit(500).
+		Get(ctx)
+}
+
+func Index(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, models.Can("compra.list")); err != nil {
+		return web.Fail(err)
+	}
+
+	return sucursalactiva.Ir(r, "compras.show")
+}
+
+func Show(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, models.Can("compra.list")); err != nil {
+		return web.Fail(err)
+	}
+
+	sucursal, fail := areas.SucursalDelUsuario(r)
+	if fail != nil {
+		return fail
+	}
+
+	var (
+		compras     []models.Compra
+		sucursales  []models.Sucursal
+		proveedores []models.Proveedor
+		insumos     []models.Insumo
+		caja        *models.Caja
+	)
+	err := task.Run(r,
+		func(ctx context.Context) (err error) {
+			compras, err = Listado(ctx, sucursal.ID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			sucursales, err = sucursalactiva.Disponibles(r)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			proveedores, err = model.Query[models.Proveedor]().WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			insumos, err = model.Query[models.Insumo]().WhereEq("activo", true).OrderBy("nombre").Get(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			caja, err = cajas.Abierta(ctx, sucursal.ID)
+			return err
+		},
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	sucursalactiva.Recordar(r, sucursal.ID)
+
+	return inertia.Render("Compras/Index", inertia.Props{
+		"sucursal":     sucursal,
+		"sucursales":   sucursales,
+		"compras":      compras,
+		"proveedores":  proveedores,
+		"insumos":      insumos,
+		"caja_abierta": caja != nil,
+		"unidades":     models.Unidades,
+		"metodos":      models.MetodosPago,
+		"hoy":          date.Of(models.Ahora()),
+	})
+}
+
+func Store(r *web.Request) *web.Response {
+	compra, fail := Crear(r)
+	if fail != nil {
+		return fail
+	}
+
+	inertia.Flash(r, "toast", fmt.Sprintf("Compra #%d registrada", compra.ID))
+
+	return web.Back()
+}
