@@ -16,6 +16,7 @@ import (
 	"app/handlers/categorias"
 	"app/handlers/certificados"
 	"app/handlers/cobros"
+	"app/handlers/cocina"
 	"app/handlers/comensales"
 	"app/handlers/comprobantearchivos"
 	"app/handlers/comprobanteenvios"
@@ -27,6 +28,7 @@ import (
 	"app/handlers/estaciones"
 	"app/handlers/facturacion"
 	"app/handlers/horarios"
+	"app/handlers/itemestados"
 	"app/handlers/mesaestados"
 	"app/handlers/mesajuntas"
 	"app/handlers/mesaposiciones"
@@ -120,6 +122,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/pedidos/{pedido}/cuenta", cuentas.Store).Name("cuentas.store")
 		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("comensales.update")
 		route.Post("/pedidos/{pedido}/cobro", cobros.Store).Name("cobros.store")
+
+		route.Get("/cocina", cocina.Index).Name("cocina")
+		route.Get("/sucursales/{sucursal}/cocina", cocina.Show).Name("cocina.show")
+		route.Put("/pedido-items/estado", itemestados.Update).Name("itemestados.update")
 
 		route.Get("/caja", cajas.Index).Name("caja")
 		route.Get("/sucursales/{sucursal}/caja", cajas.Show).Name("cajas.show")

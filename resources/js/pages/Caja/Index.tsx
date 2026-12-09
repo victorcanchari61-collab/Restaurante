@@ -35,7 +35,7 @@ interface Item {
     precio: string;
     cantidad: number;
     comensal: number | null;
-    estado: 'enviado' | 'listo' | 'entregado' | 'anulado';
+    estado: 'enviado' | 'preparando' | 'listo' | 'entregado' | 'anulado';
 }
 
 interface Pago {

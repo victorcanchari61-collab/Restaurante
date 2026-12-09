@@ -1,7 +1,9 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePoll } from '@inertiajs/react';
 import {
     ArrowLeft,
     Baby,
+    BellRing,
+    Check,
     Minus,
     NotebookPen,
     Plus,
@@ -43,7 +45,7 @@ interface Item {
     nota: string | null;
     comensal: number | null;
     ronda: number;
-    estado: 'enviado' | 'listo' | 'entregado' | 'anulado';
+    estado: 'enviado' | 'preparando' | 'listo' | 'entregado' | 'anulado';
 }
 
 interface Pedido {
@@ -72,7 +74,8 @@ interface Linea {
 const soles = (n: number) => `S/ ${n.toFixed(2)}`;
 
 const estadoItem: Record<Item['estado'], { label: string; variant: 'amber' | 'green' | 'gray' | 'red' }> = {
-    enviado: { label: 'En cocina', variant: 'amber' },
+    enviado: { label: 'En cocina', variant: 'gray' },
+    preparando: { label: 'Preparando', variant: 'amber' },
     listo: { label: 'Listo', variant: 'green' },
     entregado: { label: 'Entregado', variant: 'gray' },
     anulado: { label: 'Anulado', variant: 'red' },
@@ -150,6 +153,23 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
 
     const abierto = pedido.estado === 'abierto';
     const items = pedido.items ?? [];
+    const listos = items.filter((i) => i.estado === 'listo');
+    const [entregando, setEntregando] = useState(false);
+
+    // La cocina va marcando los platos: se refresca solo para ver cuáles ya están listos.
+    usePoll(10000, { only: ['pedido'] });
+
+    const entregar = (ids: number[]) =>
+        router.put(
+            '/pedido-items/estado',
+            { items: ids, estado: 'entregado' },
+            {
+                preserveScroll: true,
+                only: ['pedido', 'flash', 'errors'],
+                onStart: () => setEntregando(true),
+                onFinish: () => setEntregando(false),
+            },
+        );
     const rondas = [...new Set(items.map((i) => i.ronda))];
     const totalRonda = ronda.reduce((t, l) => t + l.precio * l.cantidad, 0);
     const salon = `/sucursales/${pedido.sucursal_id}/pedidos`;
@@ -443,6 +463,23 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                             </p>
                         )}
 
+                        {listos.length > 0 && puede('pedido.create') && (
+                            <div className="my-2 flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                                <span className="flex items-center gap-2 font-semibold">
+                                    <BellRing className="h-4 w-4" />
+                                    {listos.reduce((s, i) => s + i.cantidad, 0)} listos en cocina
+                                </span>
+                                <button
+                                    type="button"
+                                    disabled={entregando}
+                                    onClick={() => entregar(listos.map((i) => i.id))}
+                                    className="cursor-pointer rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                                >
+                                    Entregar todo
+                                </button>
+                            </div>
+                        )}
+
                         {rondas.map((n) => (
                             <div key={n} className="py-2">
                                 <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-warm-500">
@@ -460,9 +497,22 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                                 {i.nota && <p className="text-xs text-warm-500">“{i.nota}”</p>}
                                             </div>
                                             <div className="flex shrink-0 items-center gap-2">
-                                                <Badge variant={estadoItem[i.estado].variant}>
-                                                    {estadoItem[i.estado].label}
-                                                </Badge>
+                                                {i.estado === 'listo' && puede('pedido.create') ? (
+                                                    <button
+                                                        type="button"
+                                                        disabled={entregando}
+                                                        onClick={() => entregar([i.id])}
+                                                        title="Marcar como llevado a la mesa"
+                                                        className="flex cursor-pointer items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                                                    >
+                                                        <Check className="h-3 w-3" />
+                                                        Entregar
+                                                    </button>
+                                                ) : (
+                                                    <Badge variant={estadoItem[i.estado].variant}>
+                                                        {estadoItem[i.estado].label}
+                                                    </Badge>
+                                                )}
                                                 <span className="w-16 text-right tabular-nums">
                                                     {soles(Number(i.precio) * i.cantidad)}
                                                 </span>

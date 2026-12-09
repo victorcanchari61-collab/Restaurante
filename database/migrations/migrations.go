@@ -36,4 +36,5 @@ var All = []db.Migration{
 	{Name: "2026_12_08_211500_add_horario_to_permission_role_table", Run: addHorarioToPermissionRoleTable},
 	{Name: "2026_12_08_211506_create_permisos_usuario_table", Run: createPermisosUsuarioTable},
 	{Name: "2026_12_08_211511_create_solicitudes_permiso_table", Run: createSolicitudesPermisoTable},
+	{Name: "2026_12_08_221631_add_preparacion_to_pedido_items_table", Run: addPreparacionToPedidoItemsTable},
 }

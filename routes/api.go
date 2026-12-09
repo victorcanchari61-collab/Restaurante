@@ -15,6 +15,7 @@ import (
 	"app/handlers/api/categorias"
 	"app/handlers/api/certificados"
 	"app/handlers/api/cobros"
+	"app/handlers/api/cocina"
 	"app/handlers/api/comensales"
 	"app/handlers/api/comprobanteenvios"
 	"app/handlers/api/comprobantenotas"
@@ -24,6 +25,7 @@ import (
 	"app/handlers/api/estaciones"
 	"app/handlers/api/facturacion"
 	"app/handlers/api/horarios"
+	"app/handlers/api/itemestados"
 	"app/handlers/api/me"
 	"app/handlers/api/mesaestados"
 	"app/handlers/api/mesajuntas"
@@ -115,6 +117,8 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/pedidos/{pedido}/cuenta", cuentas.Store).Name("api.cuentas.store")
 		route.Put("/pedidos/{pedido}/comensales", comensales.Update).Name("api.comensales.update")
 		route.Post("/pedidos/{pedido}/cobro", cobros.Store).Name("api.cobros.store")
+		route.Get("/sucursales/{sucursal}/cocina", cocina.Index).Name("api.cocina.index")
+		route.Put("/pedido-items/estado", itemestados.Update).Name("api.itemestados.update")
 
 		route.Get("/sucursales/{sucursal}/caja", cajas.Show).Name("api.cajas.show")
 		route.Post("/sucursales/{sucursal}/caja", cajas.Store).Name("api.cajas.store")

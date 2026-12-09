@@ -19,6 +19,7 @@ var Catalogo = []Pantalla{
 	{"pedido", "Salón (POS)", "Ventas", []string{"list", "create", "cuenta", "cobrar"}},
 	{"caja", "Caja", "Ventas", []string{"list", "abrir", "cerrar", "movimiento"}},
 	{"comprobante", "Comprobantes", "Ventas", []string{"list", "enviar", "nota"}},
+	{"cocina", "Cocina (KDS)", "Ventas", []string{"list", "preparar"}},
 
 	{"producto", "Productos", "Carta", []string{"list", "create", "edit", "delete"}},
 	{"categoria", "Categorías", "Carta", []string{"create", "edit", "delete"}},
@@ -51,6 +52,7 @@ var Acciones = []struct {
 	{"enviar", "Enviar a SUNAT"},
 	{"nota", "Notas"},
 	{"config", "Configurar"},
+	{"preparar", "Preparar"},
 }
 
 func Permisos() []string {

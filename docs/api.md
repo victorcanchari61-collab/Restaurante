@@ -201,7 +201,25 @@ Enviar a cocina:
 - Un producto inactivo responde `422` en `items.N.producto_id`.
 
 Estados del pedido: `abierto`, `por_cobrar`, `pagado`, `anulado`.
-Estados de cada plato: `enviado` (en cocina), `listo`, `entregado`, `anulado`.
+Estados de cada plato: `enviado` (en cocina), `preparando`, `listo`, `entregado`, `anulado`.
+
+Cuando la cocina marca un plato `listo`, el mesero lo lleva y lo marca `entregado` con
+`PUT /pedido-items/estado` (ver Cocina).
+
+## Cocina (KDS)
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/cocina` | `cocina.list` | `200`, `{ data: [plato] }`: lo `enviado`, `preparando` o `listo` de las últimas 24 h, del más antiguo al más nuevo, cada uno con `pedido` (y su `mesa` y `user`) |
+| PUT | `/pedido-items/estado` | ver abajo | `200`, `{ data: [plato] }` con los platos que cambiaron |
+
+Cambiar estado: `{ "items": [12, 13], "estado": "listo" }`.
+
+- `preparando`, `listo` y volver a `enviado` piden `cocina.preparar`; `entregado` pide `pedido.create` (el mesero).
+- Pasos válidos: `enviado` ⇄ `preparando` ⇄ `listo` → `entregado` (de `listo` también se vuelve a `enviado`; se puede entregar desde cualquier estado de cocina).
+- Los platos que ya no están en un estado del que se pueda pasar (otro cocinero los movió) se saltan. Si no queda ninguno: `422` en `items`.
+- Cada plato guarda `preparando_en`, `listo_en` y `entregado_en`.
+- Agrupa los platos por `pedido_id` + `ronda` para mostrar cada comanda; filtra por `estacion_id` para una estación.
 
 ## Caja y cobro (cajero)
 

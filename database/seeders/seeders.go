@@ -19,7 +19,8 @@ var All = []laravel.Seeder{
 
 // Permisos de partida de cada rol operativo; el Admin recibe todos.
 var permisosPorRol = map[string][]string{
-	models.RoleMesero: {"mesa.list", "mesa.estado", "producto.list", "pedido.list", "pedido.create", "pedido.cuenta"},
+	models.RoleMesero:   {"mesa.list", "mesa.estado", "producto.list", "pedido.list", "pedido.create", "pedido.cuenta"},
+	models.RoleCocinero: {"cocina.list", "cocina.preparar"},
 	models.RoleCajero: {
 		"mesa.list", "producto.list", "pedido.list", "pedido.cuenta", "pedido.cobrar",
 		"caja.list", "caja.abrir", "caja.cerrar", "caja.movimiento",

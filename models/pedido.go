@@ -51,27 +51,35 @@ func (Pedido) TableName() string {
 	return "pedidos"
 }
 
+// Un plato pasa de enviado a preparando y a listo en la cocina; el mozo lo marca entregado.
 const (
-	ItemEnviado   = "enviado"
-	ItemListo     = "listo"
-	ItemEntregado = "entregado"
-	ItemAnulado   = "anulado"
+	ItemEnviado    = "enviado"
+	ItemPreparando = "preparando"
+	ItemListo      = "listo"
+	ItemEntregado  = "entregado"
+	ItemAnulado    = "anulado"
 )
 
+// EnCocina son los estados de un plato que todavía no llegó a la mesa.
+var EnCocina = []string{ItemEnviado, ItemPreparando, ItemListo}
+
 type PedidoItem struct {
-	ID         int64           `json:"id"`
-	PedidoID   int64           `json:"pedido_id"`
-	ProductoID int64           `json:"producto_id"`
-	EstacionID *int64          `json:"estacion_id"`
-	Nombre     string          `json:"nombre"`
-	Precio     numeric.Decimal `json:"precio"`
-	Cantidad   int             `json:"cantidad"`
-	Nota       *string         `json:"nota"`
-	Comensal   *int            `json:"comensal"`
-	Ronda      int             `json:"ronda"`
-	Estado     string          `json:"estado"`
-	CreatedAt  time.Time       `json:"created_at"`
-	UpdatedAt  time.Time       `json:"updated_at"`
+	ID           int64           `json:"id"`
+	PedidoID     int64           `json:"pedido_id"`
+	ProductoID   int64           `json:"producto_id"`
+	EstacionID   *int64          `json:"estacion_id"`
+	Nombre       string          `json:"nombre"`
+	Precio       numeric.Decimal `json:"precio"`
+	Cantidad     int             `json:"cantidad"`
+	Nota         *string         `json:"nota"`
+	Comensal     *int            `json:"comensal"`
+	Ronda        int             `json:"ronda"`
+	Estado       string          `json:"estado"`
+	PreparandoEn *time.Time      `json:"preparando_en"`
+	ListoEn      *time.Time      `json:"listo_en"`
+	EntregadoEn  *time.Time      `json:"entregado_en"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
 
 	Pedido   *Pedido   `json:"pedido,omitzero" model:"belongs_to"`
 	Estacion *Estacion `json:"estacion,omitzero" model:"belongs_to"`

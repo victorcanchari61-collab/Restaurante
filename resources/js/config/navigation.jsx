@@ -4,6 +4,7 @@ import {
     Building2,
     ChefHat,
     ConciergeBell,
+    CookingPot,
     FileMinus,
     FileText,
     Flame,
@@ -42,6 +43,13 @@ export const navigation = [
                 to: '/caja',
                 permiso: 'caja.list',
                 coincide: /^\/caja$|^\/sucursales\/\d+\/caja$/,
+            },
+            {
+                label: 'Cocina (KDS)',
+                icon: CookingPot,
+                to: '/cocina',
+                permiso: 'cocina.list',
+                coincide: /^\/cocina$|^\/sucursales\/\d+\/cocina$/,
             },
             {
                 label: 'Comprobantes',

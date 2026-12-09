@@ -1,6 +1,7 @@
 import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import {
     Baby,
+    BellRing,
     Check,
     Clock,
     LayoutGrid,
@@ -30,7 +31,7 @@ interface Item {
     nombre: string;
     precio: string;
     cantidad: number;
-    estado: 'enviado' | 'listo' | 'entregado' | 'anulado';
+    estado: 'enviado' | 'preparando' | 'listo' | 'entregado' | 'anulado';
 }
 
 interface Pedido {
@@ -86,7 +87,8 @@ const ESTILOS: Record<EstadoMesa, { label: string; tarjeta: string; silla: strin
 };
 
 const ESTADOS_ITEM: Record<Item['estado'], { label: string; clase: string }> = {
-    enviado: { label: 'En cocina', clase: 'bg-amber-50 text-amber-700' },
+    enviado: { label: 'En cocina', clase: 'bg-slate-100 text-slate-600' },
+    preparando: { label: 'Preparando', clase: 'bg-amber-50 text-amber-700' },
     listo: { label: 'Listo', clase: 'bg-sky-50 text-sky-700' },
     entregado: { label: 'Entregado', clase: 'bg-emerald-50 text-emerald-700' },
     anulado: { label: 'Anulado', clase: 'bg-slate-100 text-slate-500 line-through' },
@@ -132,7 +134,7 @@ export default function Index({ sucursal, areas, pedidos }: Props) {
     const inspector = useRef<HTMLElement>(null);
 
     // Otros meseros abren y cierran mesas: el salón se actualiza solo.
-    usePoll(15000, { only: ['areas', 'pedidos'] });
+    usePoll(10000, { only: ['areas', 'pedidos'] });
 
     const area = areas.find((a) => a.id === areaId) ?? areas[0] ?? null;
     const mesas = [...(area?.mesas ?? [])].sort(ordenPlano);
@@ -468,6 +470,7 @@ function MesaSalon({
     onClick: () => void;
 }) {
     const estilo = ESTILOS[mesa.estado] ?? ESTILOS.libre;
+    const listos = (pedido?.items ?? []).filter((i) => i.estado === 'listo').reduce((s, i) => s + i.cantidad, 0);
     const { arriba, abajo, costado } = sillas(mesa.capacidad, mesa.forma);
     // Más personas que sillas: van sillas extra (en punteado) bajo la mesa.
     const extras =
@@ -518,6 +521,15 @@ function MesaSalon({
                         juntando === 'elegida' && 'ring-4 ring-primary-600',
                     )}
                 >
+                    {listos > 0 && (
+                        <span
+                            title={`${listos} ${listos === 1 ? 'plato listo' : 'platos listos'} en cocina`}
+                            className="absolute -top-2.5 -left-2.5 flex animate-bounce items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white shadow"
+                        >
+                            <BellRing className="h-3 w-3" />
+                            {listos}
+                        </span>
+                    )}
                     {juntando === 'elegida' && (
                         <span className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary-600 text-white shadow">
                             <Check className="h-3.5 w-3.5" />
