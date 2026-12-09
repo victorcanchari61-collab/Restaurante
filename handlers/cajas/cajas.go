@@ -230,7 +230,7 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			conDoc, err = clientes.ConDocumento(ctx)
+			conDoc, err = clientes.Frecuentes(ctx)
 			return err
 		},
 	)

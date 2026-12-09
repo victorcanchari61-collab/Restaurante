@@ -30,6 +30,7 @@ import (
 	"app/handlers/api/comprobantenotas"
 	"app/handlers/api/comprobantes"
 	"app/handlers/api/cuentas"
+	"app/handlers/api/cupones"
 	"app/handlers/api/empleados"
 	"app/handlers/api/envios"
 	"app/handlers/api/estaciones"
@@ -56,7 +57,9 @@ import (
 	"app/handlers/api/planillaanulaciones"
 	"app/handlers/api/porpagar"
 	"app/handlers/api/productos"
+	"app/handlers/api/promociones"
 	"app/handlers/api/proveedores"
+	"app/handlers/api/puntos"
 	"app/handlers/api/recetas"
 	"app/handlers/api/repartos"
 	"app/handlers/api/reportes"
@@ -77,6 +80,7 @@ import (
 	"app/handlers/api/zonas"
 	"app/handlers/apitokens"
 	"app/handlers/comprobantearchivos"
+	"app/handlers/descuentos"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
@@ -189,6 +193,18 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Put("/clientes/{cliente}", clientes.Update).Name("api.clientes.update")
 		route.Delete("/clientes/{cliente}", clientes.Destroy).Name("api.clientes.destroy")
 
+		route.Get("/pedidos/{pedido}/descuentos", descuentos.Show).Name("api.descuentos.show")
+		route.Get("/promociones", promociones.Index).Name("api.promociones.index")
+		route.Post("/promociones", promociones.Store).Name("api.promociones.store")
+		route.Put("/promociones/{promocion}", promociones.Update).Name("api.promociones.update")
+		route.Delete("/promociones/{promocion}", promociones.Destroy).Name("api.promociones.destroy")
+		route.Get("/cupones", cupones.Index).Name("api.cupones.index")
+		route.Post("/cupones", cupones.Store).Name("api.cupones.store")
+		route.Put("/cupones/{cupon}", cupones.Update).Name("api.cupones.update")
+		route.Delete("/cupones/{cupon}", cupones.Destroy).Name("api.cupones.destroy")
+		route.Get("/puntos", puntos.Index).Name("api.puntos.index")
+		route.Put("/puntos/programa", puntos.Programa).Name("api.programa-puntos.update")
+		route.Post("/clientes/{cliente}/puntos", puntos.Ajuste).Name("api.punto-ajustes.store")
 		route.Get("/proveedores", proveedores.Index).Name("api.proveedores.index")
 		route.Post("/proveedores", proveedores.Store).Name("api.proveedores.store")
 		route.Put("/proveedores/{proveedor}", proveedores.Update).Name("api.proveedores.update")

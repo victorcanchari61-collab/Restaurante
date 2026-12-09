@@ -5,6 +5,7 @@ import {
     Banknote,
     CheckCircle2,
     CreditCard,
+    Gift,
     HandCoins,
     Landmark,
     Lock,
@@ -13,6 +14,8 @@ import {
     Plus,
     Receipt,
     Smartphone,
+    Tag,
+    Ticket,
     Trash2,
     Users,
     Wallet,
@@ -56,6 +59,7 @@ interface Pedido {
     descuento: string;
     propina: string;
     envio?: string;
+    cliente_id?: number | null;
     cobrado_en: string | null;
     mesa?: { numero: string } | null;
     user?: { name: string };
@@ -122,9 +126,33 @@ interface Props {
 interface ClienteConDoc {
     id: number;
     tipo_doc: string;
-    num_doc: string;
+    num_doc: string | null;
     nombre: string;
+    telefono: string | null;
     direccion: string | null;
+    puntos: number;
+}
+
+interface Descuentos {
+    promociones: { nombre: string; monto: string }[];
+    promocion: string;
+    programa: { activo: boolean; valor_punto: string; minimo_canje: number; soles_por_punto: string };
+    cliente: { id: number; nombre: string; puntos: number } | null;
+    cupon_descuento?: string;
+    cupon_error?: string;
+}
+
+/** Pregunta al servidor qué promociones tocan a la cuenta, cuánto da un cupón y los puntos del cliente. */
+async function consultarDescuentos(
+    pedidoId: number,
+    cupon: string,
+    clienteId: number | null,
+): Promise<Descuentos | null> {
+    const q = new URLSearchParams();
+    if (cupon) q.set('cupon', cupon);
+    if (clienteId) q.set('cliente_id', String(clienteId));
+    const r = await fetch(`/pedidos/${pedidoId}/descuentos?${q}`, { headers: { Accept: 'application/json' } });
+    return r.ok ? ((await r.json()) as { data: Descuentos }).data : null;
 }
 
 type TipoComprobante = 'NV' | '03' | '01';
@@ -672,6 +700,35 @@ function CobroModal({
     const envio = cent(pedido.envio ?? '0');
     const [descuento, setDescuento] = useState('');
     const [propina, setPropina] = useState('');
+    const [info, setInfo] = useState<Descuentos | null>(null);
+    const [clienteId, setClienteId] = useState<number | null>(pedido.cliente_id ?? null);
+    const [codigo, setCodigo] = useState('');
+    const [cupon, setCupon] = useState<{ codigo: string; monto: number } | null>(null);
+    const [cuponError, setCuponError] = useState<string>();
+    const [puntos, setPuntos] = useState('');
+
+    useEffect(() => {
+        void consultarDescuentos(pedido.id, '', clienteId).then(setInfo);
+    }, [pedido.id, clienteId]);
+
+    const aplicarCupon = async () => {
+        const d = await consultarDescuentos(pedido.id, codigo.trim(), clienteId);
+        if (d?.cupon_descuento) {
+            setCupon({ codigo: codigo.trim().toUpperCase(), monto: cent(d.cupon_descuento) });
+            setCuponError(undefined);
+        } else {
+            setCupon(null);
+            setCuponError(d?.cupon_error ?? 'No se pudo revisar el cupón.');
+        }
+    };
+
+    const programa = info?.programa;
+    const clienteInfo = info?.cliente && info.cliente.id === clienteId ? info.cliente : null;
+    const puedeCanjear = Boolean(programa?.activo && clienteInfo && clienteInfo.puntos >= programa.minimo_canje);
+    const nPuntos = puedeCanjear ? Math.min(Math.max(0, Math.floor(Number(puntos) || 0)), clienteInfo?.puntos ?? 0) : 0;
+    const promo = cent(info?.promocion ?? '0');
+    const valorPuntos = programa ? Math.round(nPuntos * Number(programa.valor_punto) * 100) : 0;
+    const descTotal = promo + (cupon?.monto ?? 0) + cent(descuento) + valorPuntos;
     const [modo, setModo] = useState<Modo>('uno');
     const [iguales, setIguales] = useState(Math.max(2, Math.min(pedido.personas, 10)));
     const [partes, setPartes] = useState<Parte[]>([]);
@@ -685,7 +742,7 @@ function CobroModal({
         cliente_direccion: '',
     });
 
-    const porPagar = Math.max(0, total - cent(descuento) + envio + cent(propina));
+    const porPagar = Math.max(0, total - descTotal + envio + cent(propina));
 
     // Cada vez que cambia la forma de dividir o el monto, se vuelven a calcular las partes (los métodos se conservan).
     useEffect(() => {
@@ -745,6 +802,9 @@ function CobroModal({
             {
                 descuento: aTexto(cent(descuento)),
                 propina: aTexto(cent(propina)),
+                cupon: cupon?.codigo ?? null,
+                cliente_id: clienteId,
+                puntos: nPuntos,
                 pagos: partes.map((p) => ({
                     metodo: p.metodo,
                     monto: aTexto(cent(p.monto)),
@@ -813,6 +873,88 @@ function CobroModal({
                             ))}
                         </ul>
                     </div>
+                    {(info?.promociones ?? []).map((p) => (
+                        <p
+                            key={p.nombre}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800"
+                        >
+                            <span className="flex items-center gap-1">
+                                <Tag className="h-3.5 w-3.5" /> {p.nombre}
+                            </span>
+                            <span>− {soles(cent(p.monto))}</span>
+                        </p>
+                    ))}
+                    {cupon ? (
+                        <p className="flex items-center justify-between gap-2 rounded-lg bg-violet-50 px-2.5 py-1.5 text-xs font-semibold text-violet-800">
+                            <span className="flex items-center gap-1">
+                                <Ticket className="h-3.5 w-3.5" /> {cupon.codigo} · − {soles(cupon.monto)}
+                            </span>
+                            <button type="button" className="cursor-pointer underline" onClick={() => setCupon(null)}>
+                                Quitar
+                            </button>
+                        </p>
+                    ) : (
+                        <div className="flex items-end gap-1.5">
+                            <div className="min-w-0 flex-1">
+                                <Input
+                                    label="Cupón"
+                                    icon={Ticket}
+                                    opcional
+                                    placeholder="CÓDIGO"
+                                    value={codigo}
+                                    error={cuponError}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) => setCodigo(e.target.value)}
+                                />
+                            </div>
+                            <Button
+                                variant="secondary"
+                                disabled={!codigo.trim()}
+                                onClick={() => void aplicarCupon()}
+                                className={cn(cuponError && 'mb-5')}
+                            >
+                                Aplicar
+                            </Button>
+                        </div>
+                    )}
+                    {programa?.activo && (
+                        <div className="space-y-1.5">
+                            <SearchSelect
+                                label="Cliente (puntos)"
+                                value={clienteId ?? ''}
+                                placeholder="Busca por nombre o teléfono…"
+                                onChange={(id: number) => {
+                                    setClienteId(id ? Number(id) : null);
+                                    setPuntos('');
+                                }}
+                                options={clientes.map((c) => ({
+                                    value: c.id,
+                                    label: c.nombre,
+                                    detalle: [c.telefono, c.num_doc, `${c.puntos} pts`].filter(Boolean).join(' · '),
+                                }))}
+                            />
+                            {clienteInfo && (
+                                <p className="text-xs text-slate-500">
+                                    Tiene {clienteInfo.puntos} puntos
+                                    {clienteInfo.puntos > 0 &&
+                                        ` (S/ ${(clienteInfo.puntos * Number(programa.valor_punto)).toFixed(2)})`}
+                                    {!puedeCanjear && ` · se canjea desde ${programa.minimo_canje}`}
+                                </p>
+                            )}
+                            {puedeCanjear && (
+                                <Input
+                                    label="Canjear puntos"
+                                    icon={Gift}
+                                    opcional
+                                    type="number"
+                                    min="0"
+                                    max={clienteInfo?.puntos}
+                                    placeholder="0"
+                                    value={puntos}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) => setPuntos(e.target.value)}
+                                />
+                            )}
+                        </div>
+                    )}
                     <Input
                         label="Descuento (S/)"
                         icon={MinusCircle}
@@ -852,6 +994,9 @@ function CobroModal({
                     </div>
                     <div className="rounded-xl bg-slate-50 p-3 text-sm">
                         <Linea etiqueta="Consumo" valor={soles(total)} />
+                        {promo > 0 && <Linea etiqueta="Promociones" valor={`− ${soles(promo)}`} />}
+                        {cupon && <Linea etiqueta="Cupón" valor={`− ${soles(cupon.monto)}`} />}
+                        {valorPuntos > 0 && <Linea etiqueta={`${nPuntos} puntos`} valor={`− ${soles(valorPuntos)}`} />}
                         {cent(descuento) > 0 && <Linea etiqueta="Descuento" valor={`− ${soles(cent(descuento))}`} />}
                         {envio > 0 && <Linea etiqueta="Delivery" valor={`+ ${soles(envio)}`} />}
                         {cent(propina) > 0 && <Linea etiqueta="Propina" valor={`+ ${soles(cent(propina))}`} />}
@@ -931,7 +1076,7 @@ function CobroModal({
                             datos={comprobante}
                             facturacion={facturacion}
                             clientes={clientes}
-                            monto={total - cent(descuento) + envio}
+                            monto={total - descTotal + envio}
                             onCambiar={(c) => setComprobante((d) => ({ ...d, ...c }))}
                         />
                     )}
@@ -1022,14 +1167,14 @@ function CamposComprobante({
                         const c = clientes.find((x) => x.id === Number(id));
                         if (c) {
                             onCambiar({
-                                cliente_num_doc: c.num_doc,
+                                cliente_num_doc: c.num_doc ?? '',
                                 cliente_nombre: c.nombre,
                                 cliente_direccion: c.direccion ?? '',
                             });
                         }
                     }}
                     options={clientes
-                        .filter((c) => !factura || c.tipo_doc === 'ruc')
+                        .filter((c) => c.num_doc && (!factura || c.tipo_doc === 'ruc'))
                         .map((c) => ({
                             value: c.id,
                             label: c.nombre,

@@ -14,6 +14,7 @@ type Cliente struct {
 	Direccion  *string   `json:"direccion"`
 	Referencia *string   `json:"referencia"`
 	Nota       *string   `json:"nota"`
+	Puntos     int       `json:"puntos"`
 	Activo     bool      `json:"activo"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`

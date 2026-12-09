@@ -34,8 +34,10 @@ import (
 	"app/handlers/cuentaanulaciones"
 	"app/handlers/cuentamovimientos"
 	"app/handlers/cuentas"
+	"app/handlers/cupones"
 	"app/handlers/dashboard"
 	"app/handlers/depositos"
+	"app/handlers/descuentos"
 	"app/handlers/empleados"
 	"app/handlers/envios"
 	"app/handlers/estaciones"
@@ -63,7 +65,11 @@ import (
 	"app/handlers/porpagar"
 	"app/handlers/pos"
 	"app/handlers/productos"
+	"app/handlers/programapuntos"
+	"app/handlers/promociones"
 	"app/handlers/proveedores"
+	"app/handlers/puntoajustes"
+	"app/handlers/puntos"
 	"app/handlers/recetas"
 	"app/handlers/repartos"
 	"app/handlers/reportes"
@@ -208,6 +214,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/clientes/{cliente}", clientes.Update).Name("clientes.update")
 		route.Delete("/clientes/{cliente}", clientes.Destroy).Name("clientes.destroy")
 
+		route.Get("/pedidos/{pedido}/descuentos", descuentos.Show).Name("descuentos.show")
+		route.Get("/promociones", promociones.Index).Name("promociones.index")
+		route.Post("/promociones", promociones.Store).Name("promociones.store")
+		route.Put("/promociones/{promocion}", promociones.Update).Name("promociones.update")
+		route.Delete("/promociones/{promocion}", promociones.Destroy).Name("promociones.destroy")
+		route.Get("/cupones", cupones.Index).Name("cupones.index")
+		route.Post("/cupones", cupones.Store).Name("cupones.store")
+		route.Put("/cupones/{cupon}", cupones.Update).Name("cupones.update")
+		route.Delete("/cupones/{cupon}", cupones.Destroy).Name("cupones.destroy")
+		route.Get("/puntos", puntos.Index).Name("puntos.index")
+		route.Put("/puntos/programa", programapuntos.Update).Name("programa-puntos.update")
+		route.Post("/clientes/{cliente}/puntos", puntoajustes.Store).Name("punto-ajustes.store")
 		route.Get("/proveedores", proveedores.Index).Name("proveedores.index")
 		route.Post("/proveedores", proveedores.Store).Name("proveedores.store")
 		route.Put("/proveedores/{proveedor}", proveedores.Update).Name("proveedores.update")

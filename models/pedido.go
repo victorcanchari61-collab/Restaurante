@@ -31,8 +31,14 @@ type Pedido struct {
 	Rondas     int             `json:"rondas"`
 	CajaID     *int64          `json:"caja_id"`
 	Descuento  numeric.Decimal `json:"descuento"`
-	Propina    numeric.Decimal `json:"propina"`
-	CobradoEn  *time.Time      `json:"cobrado_en"`
+	// De dónde salió el descuento, además de lo que la caja descuenta a mano.
+	PromocionDescuento numeric.Decimal `json:"promocion_descuento"`
+	CuponID            *int64          `json:"cupon_id"`
+	CuponDescuento     numeric.Decimal `json:"cupon_descuento"`
+	PuntosCanjeados    int             `json:"puntos_canjeados"`
+	PuntosGanados      int             `json:"puntos_ganados"`
+	Propina            numeric.Decimal `json:"propina"`
+	CobradoEn          *time.Time      `json:"cobrado_en"`
 	// Solo para llevar y delivery.
 	ClienteID     *int64  `json:"cliente_id"`
 	ClienteNombre *string `json:"cliente_nombre"`

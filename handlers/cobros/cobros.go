@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -19,6 +20,7 @@ import (
 	"app/handlers/cajas"
 	"app/handlers/clientes"
 	"app/handlers/comprobantes"
+	"app/handlers/descuentos"
 	"app/handlers/pedidos"
 	"app/models"
 	"app/reglas"
@@ -29,6 +31,10 @@ type CobroForm struct {
 	Descuento numeric.Decimal `json:"descuento"`
 	Propina   numeric.Decimal `json:"propina"`
 	Pagos     []PagoForm      `json:"pagos"`
+	// Además del descuento a mano: un cupón y los puntos que canjea el cliente.
+	Cupon     *string `json:"cupon"`
+	ClienteID *int64  `json:"cliente_id"`
+	Puntos    int     `json:"puntos"`
 	// Sin tipo, la cuenta se cobra sin comprobante.
 	Comprobante comprobantes.ComprobanteForm `json:"comprobante"`
 }
@@ -37,6 +43,10 @@ func (f *CobroForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Descuento, reglas.MinNumero(0), reglas.MaxNumero(99999999)).Label("descuento").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Propina, reglas.MinNumero(0), reglas.MaxNumero(99999999)).Label("propina").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Cupon, reglas.MaxTexto(30)).Label("cupón"),
+		rule.Field(&f.ClienteID, model.Exists[models.Cliente]().Message("Ese cliente no existe.")).
+			Label("cliente").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Puntos, reglas.MinNumero(0), reglas.MaxNumero(10000000)).Label("puntos").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Pagos,
 			rule.Required.Message("Agrega al menos un pago."),
 			rule.Max(20).Message("Divide la cuenta en máximo :max pagos."),
@@ -146,7 +156,11 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 			return nil
 		}
 
-		pedido.Descuento, pedido.Propina = form.Descuento.Round(2), form.Propina.Round(2)
+		var desc descuento
+		if desc, fail, err = descontar(ctx, &pedido, form); err != nil || fail != nil {
+			return err
+		}
+		pedido.Propina = form.Propina.Round(2)
 		if porPagar := pedido.PorPagar(); suma.Cmp(porPagar) != 0 {
 			fail = web.Invalid("pagos", fmt.Sprintf("Los pagos suman S/ %s y la cuenta es S/ %s.", suma.Round(2), porPagar.Round(2)))
 			return nil
@@ -167,15 +181,28 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 			}
 		}
 
-		err = model.Update(ctx, &pedido, db.Values{
-			"estado":     models.PedidoPagado,
-			"caja_id":    caja.ID,
-			"descuento":  pedido.Descuento,
-			"propina":    pedido.Propina,
-			"cobrado_en": time.Now(),
+		// Directo en la base: model.Update no escribiría lo que ya se calculó sobre el pedido en memoria.
+		cobradoEn := time.Now()
+		_, err = model.Query[models.Pedido]().WhereEq("id", pedido.ID).Update(ctx, db.Values{
+			"estado":              models.PedidoPagado,
+			"caja_id":             caja.ID,
+			"descuento":           pedido.Descuento,
+			"promocion_descuento": pedido.PromocionDescuento,
+			"cupon_id":            pedido.CuponID,
+			"cupon_descuento":     pedido.CuponDescuento,
+			"puntos_canjeados":    pedido.PuntosCanjeados,
+			"propina":             pedido.Propina,
+			"cobrado_en":          cobradoEn,
+			"updated_at":          cobradoEn,
 		})
 		if err != nil {
 			return err
+		}
+		pedido.Estado, pedido.CajaID, pedido.CobradoEn = models.PedidoPagado, &caja.ID, &cobradoEn
+		if desc.cupon != nil {
+			if err := model.Update(ctx, desc.cupon, db.Values{"usos": desc.cupon.Usos + 1}); err != nil {
+				return err
+			}
 		}
 
 		if form.Comprobante.Tipo != "" {
@@ -188,16 +215,19 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 			}
 		}
 
-		if form.Comprobante.Tipo != "" {
-			clienteID, err := clientes.PorComprobante(ctx, cliente)
-			if err != nil {
+		clienteID := desc.clienteID
+		if clienteID == nil && form.Comprobante.Tipo != "" {
+			if clienteID, err = clientes.PorComprobante(ctx, cliente); err != nil {
 				return err
 			}
-			if clienteID != nil {
-				if err := model.Update(ctx, &pedido, db.Values{"cliente_id": *clienteID}); err != nil {
-					return err
-				}
+		}
+		if clienteID != nil && (pedido.ClienteID == nil || *pedido.ClienteID != *clienteID) {
+			if err := model.Update(ctx, &pedido, db.Values{"cliente_id": *clienteID}); err != nil {
+				return err
 			}
+		}
+		if err := sumarPuntos(ctx, &pedido, clienteID, desc, cajero); err != nil {
+			return err
 		}
 
 		return pedidos.CambiarMesa(ctx, pedido, models.MesaLibre)
@@ -249,4 +279,96 @@ func Store(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", mensaje)
 
 	return web.Back()
+}
+
+type descuento struct {
+	cupon     *models.Cupon
+	clienteID *int64
+	programa  models.ProgramaPuntos
+}
+
+// descontar arma el descuento de la cuenta: las promociones, el cupón, lo que la caja descuenta a mano
+// y los puntos canjeados, en ese orden; cada uno sobre lo que deja el anterior.
+func descontar(ctx context.Context, pedido *models.Pedido, form CobroForm) (descuento, *web.Response, error) {
+	var d descuento
+	items, err := model.Query[models.PedidoItem]().
+		WhereEq("pedido_id", pedido.ID).WhereNe("estado", models.ItemAnulado).Get(ctx)
+	if err != nil {
+		return d, nil, err
+	}
+	_, promocion, err := descuentos.Promociones(ctx, *pedido, items)
+	if err != nil {
+		return d, nil, err
+	}
+	pedido.PromocionDescuento = promocion.Round(2)
+	queda := pedido.Total.Sub(pedido.PromocionDescuento)
+
+	pedido.CuponID, pedido.CuponDescuento = nil, numeric.Decimal{}
+	if form.Cupon != nil && strings.TrimSpace(*form.Cupon) != "" {
+		cupon, monto, motivo, err := descuentos.Cupon(ctx, *form.Cupon, queda)
+		if err != nil || motivo != "" {
+			if motivo != "" {
+				return d, web.Invalid("cupon", motivo), nil
+			}
+			return d, nil, err
+		}
+		d.cupon, pedido.CuponID, pedido.CuponDescuento = &cupon, &cupon.ID, monto
+		queda = queda.Sub(monto)
+	}
+
+	manual := form.Descuento.Round(2)
+	if manual.Cmp(queda) > 0 {
+		return d, web.Invalid("descuento", "El descuento no puede pasar del total."), nil
+	}
+	queda = queda.Sub(manual)
+
+	d.clienteID = form.ClienteID
+	if d.clienteID == nil {
+		d.clienteID = pedido.ClienteID
+	}
+	if d.programa, err = descuentos.Programa(ctx); err != nil {
+		return d, nil, err
+	}
+	var canjea *models.Cliente
+	if form.Puntos > 0 && d.clienteID != nil {
+		c, err := model.Query[models.Cliente]().WhereEq("id", *d.clienteID).LockForUpdate().First(ctx)
+		if err != nil {
+			return d, nil, err
+		}
+		canjea = &c
+	}
+	valor, fail := descuentos.Canje(d.programa, canjea, form.Puntos, queda)
+	if fail != nil {
+		return d, fail, nil
+	}
+	pedido.PuntosCanjeados = form.Puntos
+
+	pedido.Descuento = pedido.PromocionDescuento.Add(pedido.CuponDescuento).Add(manual).Add(valor)
+
+	return d, nil, nil
+}
+
+// sumarPuntos descuenta al cliente los puntos que canjeó y le da los que gana con lo que pagó
+// por los platos (sin envío ni propina).
+func sumarPuntos(ctx context.Context, pedido *models.Pedido, clienteID *int64, d descuento, cajero int64) error {
+	if clienteID == nil {
+		return nil
+	}
+	ganados := descuentos.Ganados(d.programa, pedido.Total.Sub(pedido.Descuento))
+	if ganados == 0 && pedido.PuntosCanjeados == 0 {
+		return nil
+	}
+
+	cliente, err := model.Query[models.Cliente]().WhereEq("id", *clienteID).LockForUpdate().First(ctx)
+	if err != nil {
+		return err
+	}
+	if err := descuentos.Mover(ctx, cliente, &pedido.ID, &cajero, models.PuntosCanjeados, -pedido.PuntosCanjeados, nil); err != nil {
+		return err
+	}
+	cliente.Puntos -= pedido.PuntosCanjeados
+	if err := descuentos.Mover(ctx, cliente, &pedido.ID, &cajero, models.PuntosGanados, ganados, nil); err != nil {
+		return err
+	}
+	return model.Update(ctx, pedido, db.Values{"puntos_ganados": ganados})
 }

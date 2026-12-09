@@ -791,6 +791,63 @@ Mover: `{ "estado": "en_camino", "repartidor_id": 7, "zona_id": 2 }`. Se manda s
 - `salio_en` se marca al pasar a `en_camino` y `entregado_en` al pasar a `entregado`. Volver a `preparando` las borra.
 - El delivery se cobra en caja como cualquier pedido: antes (pago adelantado) o al volver el repartidor (contra entrega).
 
+## Marketing
+
+### Promociones
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/promociones` | `promocion.list` | `200`, `{ data: [promocion] }` |
+| POST | `/promociones` | `promocion.create` | `201`, `{ data: promocion }` |
+| PUT | `/promociones/{id}` | `promocion.edit` | `200`, `{ data: promocion }` |
+| DELETE | `/promociones/{id}` | `promocion.delete` | `204` |
+
+```json
+{ "nombre": "Happy hour", "porcentaje": "20", "alcance": "categoria", "categoria_id": 3, "producto_id": null,
+  "sucursal_id": null, "dias": [1, 2, 3, 4, 5], "hora_desde": "17:00", "hora_hasta": "19:00",
+  "desde": "2026-12-01", "hasta": null, "activo": true }
+```
+
+- `alcance`: `todo`, `categoria` (pide `categoria_id`) o `producto` (pide `producto_id`). `porcentaje` de 1 a 100.
+- `sucursal_id` null: todas las sucursales. `dias` del 1 (lunes) al 7 (domingo); vacío, todos (se devuelve como texto `"1,2,3"` o `null`).
+- Horas `HH:MM`; si `hora_desde` > `hora_hasta`, cruza la medianoche. Fechas opcionales.
+- Se aplica sola al cobrar, a los platos **pedidos** dentro de sus días, horas y fechas. A cada plato le toca la mejor promoción vigente; no se suman entre sí.
+
+### Cupones
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/cupones` | `cupon.list` | `200`, `{ data: [cupon] }` |
+| POST | `/cupones` | `cupon.create` | `201`, `{ data: cupon }` |
+| PUT | `/cupones/{id}` | `cupon.edit` | `200`, `{ data: cupon }` |
+| DELETE | `/cupones/{id}` | `cupon.delete` | `204` |
+
+```json
+{ "codigo": "BIENVENIDA", "descripcion": null, "tipo": "monto", "valor": "5", "minimo": "30", "usos_max": 100,
+  "desde": null, "hasta": "2026-12-31", "activo": true }
+```
+
+- `codigo`: 3 a 30 letras, números, `-` o `_`; se guarda en mayúsculas y no se repite. Al cobrar no importa si viene en minúsculas.
+- `tipo`: `porcentaje` (hasta 100) o `monto` (nunca descuenta más que la cuenta). `minimo`: la cuenta (ya con promociones) desde la que vale.
+- `usos_max` null: sin límite. `usos` cuenta los cobros que lo usaron.
+- Al cobrar, un cupón que no existe, está apagado, fuera de fechas, agotado o bajo el mínimo da `422` en `cupon` con el motivo.
+- Uno ya usado no se borra (`422` en `cupon`): se desactiva.
+
+### Puntos de clientes
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/puntos` | `puntos.list` | `200`, `{ data: { programa, clientes, movimientos } }` |
+| PUT | `/puntos/programa` | `puntos.config` | `200`, `{ data: programa }` |
+| POST | `/clientes/{id}/puntos` | `puntos.movimiento` | `200`, `{ data: cliente }` con sus `puntos` |
+
+- Programa: `{ "activo": true, "soles_por_punto": "10", "valor_punto": "0.10", "minimo_canje": 50 }`. Gana 1 punto por cada `soles_por_punto` pagados en platos (sin envío ni propina); cada punto vale `valor_punto` al canjear, desde `minimo_canje` puntos.
+- Los puntos van al cliente del cobro: `cliente_id`, o el del pedido (para llevar/delivery), o el del comprobante con documento.
+- Canjear (`puntos` en el cobro) pide el programa encendido, el cliente y que tenga esos puntos (`422` en `puntos`).
+- Ajuste a mano: `{ "puntos": -20, "nota": "Corrección" }`. El cliente no puede quedar en negativo.
+- `clientes`: los que tienen puntos, de más a menos. `movimientos`: los últimos 300 (`tipo` `ganado`, `canjeado` o `ajuste`), con `cliente` y `user`.
+- Cada cliente trae `puntos` en [Clientes](#clientes).
+
 ## Historial de ventas
 
 | Método | Ruta | Permiso | Respuesta |
@@ -857,7 +914,11 @@ Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cob
 ```
 
 - `metodo`: `efectivo`, `tarjeta`, `yape`, `plin` o `transferencia`.
-- La suma de los `monto` debe ser exactamente `total - descuento + envio + propina`; si no, `422` en `pagos`. En un delivery, el comprobante lleva el envío como la línea "Servicio de delivery".
+- La suma de los `monto` debe ser exactamente lo que queda por pagar; si no, `422` en `pagos` (el mensaje dice cuánto es). En un delivery, el comprobante lleva el envío como la línea "Servicio de delivery".
+- Opcionales: `"cupon": "BIENVENIDA"`, `"cliente_id": 4` y `"puntos": 40` (ver [Marketing](#marketing)).
+- El descuento total del pedido se arma así, cada parte sobre lo que deja la anterior: promociones (solas) → cupón → `descuento` (a mano) → puntos canjeados. Lo que queda por pagar es `total - descuento total + envio + propina`.
+- El pedido guarda `descuento` (el total), `promocion_descuento`, `cupon_id`, `cupon_descuento`, `puntos_canjeados` y `puntos_ganados`.
+- Antes de cobrar, `GET /pedidos/{id}/descuentos?cupon=BIENVENIDA&cliente_id=4` (`pedido.cobrar`) devuelve `{ data: { promociones: [{ nombre, monto }], promocion, cupon_descuento | cupon_error, cliente: { id, nombre, puntos } | null, programa } }` para mostrar el cálculo.
 - `recibido` (opcional, solo en efectivo) es lo que entrega el cliente; el `vuelto` se calcula. Si no alcanza: `422` en `pagos.N.recibido`.
 - Para dividir la cuenta (por comensal o en partes iguales) se mandan varios pagos.
 - Sin caja abierta: `422` en `pedido` con "Abre la caja antes de cobrar.". Una cuenta ya cobrada: `422` en `pedido`.

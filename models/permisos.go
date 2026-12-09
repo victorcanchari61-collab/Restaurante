@@ -48,6 +48,10 @@ var Catalogo = []Pantalla{
 	{"asistencia", "Asistencia", "Personal", []string{"list", "marcar"}},
 	{"planilla", "Pagos al personal", "Personal", []string{"list", "pagar", "anular"}},
 
+	{"promocion", "Promociones", "Marketing", []string{"list", "create", "edit", "delete"}},
+	{"cupon", "Cupones", "Marketing", []string{"list", "create", "edit", "delete"}},
+	{"puntos", "Puntos de clientes", "Marketing", []string{"list", "config", "movimiento"}},
+
 	{"reporte", "Reportes", "Reportes", []string{"list"}},
 
 	{"sucursal", "Sucursales", "Configuración", []string{"list", "create", "edit", "delete"}},
