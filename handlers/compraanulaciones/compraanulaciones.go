@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/activos"
+	"app/handlers/cajas"
 	"app/handlers/compras"
 	"app/inventario"
 	"app/models"
@@ -108,30 +109,13 @@ func darDeBaja(ctx context.Context, activoID, userID int64, detalle string) erro
 	return activos.Registrar(ctx, activo.ID, &userID, models.ActivoMovBaja, detalle)
 }
 
-// devolverEfectivo reingresa a la caja lo que salió de ella, si esa caja sigue abierta; si ya se
-// cerró, el arqueo de ese turno queda como fue.
 func devolverEfectivo(ctx context.Context, compraID, userID int64, detalle string) error {
 	pagos, err := model.Query[models.CompraPago]().WhereEq("compra_id", compraID).WhereNotNull("caja_movimiento_id").Get(ctx)
 	if err != nil {
 		return err
 	}
 	for _, pago := range pagos {
-		egreso, err := model.Query[models.CajaMovimiento]().WhereEq("id", *pago.CajaMovimientoID).First(ctx)
-		if err != nil {
-			return err
-		}
-		abierta, err := model.Query[models.Caja]().
-			WhereEq("id", egreso.CajaID).WhereEq("estado", models.CajaAbierta).Exists(ctx)
-		if err != nil {
-			return err
-		}
-		if !abierta {
-			continue
-		}
-		ingreso := models.CajaMovimiento{
-			CajaID: egreso.CajaID, UserID: userID, Tipo: models.MovimientoIngreso, Monto: pago.Monto, Concepto: detalle,
-		}
-		if err := model.Create(ctx, &ingreso); err != nil {
+		if err := cajas.Devolver(ctx, *pago.CajaMovimientoID, userID, detalle); err != nil {
 			return err
 		}
 	}

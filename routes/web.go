@@ -34,6 +34,8 @@ import (
 	"app/handlers/envios"
 	"app/handlers/estaciones"
 	"app/handlers/facturacion"
+	"app/handlers/gastoanulaciones"
+	"app/handlers/gastos"
 	"app/handlers/horarios"
 	"app/handlers/insumos"
 	"app/handlers/inventariomovimientos"
@@ -53,9 +55,12 @@ import (
 	"app/handlers/productos"
 	"app/handlers/proveedores"
 	"app/handlers/recetas"
+	"app/handlers/reportes"
 	"app/handlers/requerimientoatenciones"
 	"app/handlers/requerimientodecisiones"
 	"app/handlers/requerimientos"
+	"app/handlers/reservaestados"
+	"app/handlers/reservas"
 	"app/handlers/roles"
 	"app/handlers/series"
 	"app/handlers/sessions"
@@ -147,6 +152,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/activos/{activo}/traslado", activotraslados.Store).Name("activo-traslados.store")
 		route.Post("/activos/{activo}/baja", activobajas.Store).Name("activo-bajas.store")
 
+		route.Get("/reportes", reportes.Index).Name("reportes")
+		route.Get("/sucursales/{sucursal}/reportes", reportes.Show).Name("reportes.show")
+
+		route.Get("/reservas", reservas.Index).Name("reservas")
+		route.Get("/sucursales/{sucursal}/reservas", reservas.Show).Name("reservas.show")
+		route.Post("/sucursales/{sucursal}/reservas", reservas.Store).Name("reservas.store")
+		route.Put("/reservas/{reserva}", reservas.Update).Name("reservas.update")
+		route.Delete("/reservas/{reserva}", reservas.Destroy).Name("reservas.destroy")
+		route.Put("/reservas/{reserva}/estado", reservaestados.Update).Name("reserva-estados.update")
+
 		route.Get("/clientes", clientes.Index).Name("clientes.index")
 		route.Post("/clientes", clientes.Store).Name("clientes.store")
 		route.Put("/clientes/{cliente}", clientes.Update).Name("clientes.update")
@@ -156,6 +171,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/proveedores", proveedores.Store).Name("proveedores.store")
 		route.Put("/proveedores/{proveedor}", proveedores.Update).Name("proveedores.update")
 		route.Delete("/proveedores/{proveedor}", proveedores.Destroy).Name("proveedores.destroy")
+
+		route.Get("/gastos", gastos.Index).Name("gastos")
+		route.Get("/sucursales/{sucursal}/gastos", gastos.Show).Name("gastos.show")
+		route.Post("/sucursales/{sucursal}/gastos", gastos.Store).Name("gastos.store")
+		route.Post("/gastos/{gasto}/anulacion", gastoanulaciones.Store).Name("gasto-anulaciones.store")
 
 		route.Get("/compras", compras.Index).Name("compras")
 		route.Get("/sucursales/{sucursal}/compras", compras.Show).Name("compras.show")

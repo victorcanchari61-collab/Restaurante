@@ -212,7 +212,7 @@ func altaDeBien(ctx context.Context, compra models.Compra, item models.CompraIte
 }
 
 // ErrSinCaja se devuelve al pagar desde la caja cuando la sucursal no tiene una abierta.
-var ErrSinCaja = fmt.Errorf("no hay caja abierta")
+var ErrSinCaja = cajas.ErrSinCaja
 
 // Pagar abona a la compra. Si el efectivo sale de la caja, se registra el egreso en la caja abierta
 // de la sucursal. Debe correr en una transacción.
@@ -220,24 +220,15 @@ func Pagar(ctx context.Context, compra *models.Compra, metodo string, monto nume
 	userID int64, nota *string) (models.CompraPago, error) {
 	pago := models.CompraPago{CompraID: compra.ID, UserID: &userID, Metodo: metodo, Monto: monto.Round(2), Nota: nota}
 	if desdeCaja {
-		caja, err := cajas.Abierta(ctx, compra.SucursalID)
-		if err != nil {
-			return pago, err
-		}
-		if caja == nil {
-			return pago, ErrSinCaja
-		}
 		concepto, err := conceptoDePago(ctx, *compra)
 		if err != nil {
 			return pago, err
 		}
-		egreso := models.CajaMovimiento{
-			CajaID: caja.ID, UserID: userID, Tipo: models.MovimientoEgreso, Monto: pago.Monto, Concepto: concepto,
-		}
-		if err := model.Create(ctx, &egreso); err != nil {
+		egreso, err := cajas.Egreso(ctx, compra.SucursalID, userID, pago.Monto, concepto)
+		if err != nil {
 			return pago, err
 		}
-		pago.CajaMovimientoID = &egreso.ID
+		pago.CajaMovimientoID = &egreso
 	}
 	if err := model.Create(ctx, &pago); err != nil {
 		return pago, err
@@ -255,12 +246,8 @@ func conceptoDePago(ctx context.Context, compra models.Compra) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	concepto += " · " + proveedor.RazonSocial
-	if len(concepto) > 120 {
-		concepto = concepto[:120]
-	}
 
-	return concepto, nil
+	return concepto + " · " + proveedor.RazonSocial, nil
 }
 
 // Lineas valida los ítems contra el catálogo (perecibles con vencimiento futuro) y los convierte.

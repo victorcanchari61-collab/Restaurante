@@ -87,7 +87,10 @@ func PorComprobante(ctx context.Context, c sunat.Cliente) (*int64, error) {
 		if c.Direccion != "" {
 			cliente.Direccion = &c.Direccion
 		}
-		return &cliente.ID, model.Create(ctx, &cliente)
+		if err := model.Create(ctx, &cliente); err != nil {
+			return nil, err
+		}
+		return &cliente.ID, nil
 	}
 	if err != nil {
 		return nil, err
@@ -110,7 +113,10 @@ func PorTelefono(ctx context.Context, nombre string, telefono, direccion *string
 	cliente, err := model.Query[models.Cliente]().WhereEq("telefono", *telefono).OrderBy("id").First(ctx)
 	if db.IsNotFound(err) {
 		cliente = models.Cliente{TipoDoc: "otro", Nombre: nombre, Telefono: telefono, Direccion: direccion, Activo: true}
-		return &cliente.ID, model.Create(ctx, &cliente)
+		if err := model.Create(ctx, &cliente); err != nil {
+			return nil, err
+		}
+		return &cliente.ID, nil
 	}
 	if err != nil {
 		return nil, err

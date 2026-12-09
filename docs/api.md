@@ -393,6 +393,61 @@ Los props compartidos de la web traen `avisos`: `{ "/requerimientos": n, "/lotes
 - En `/requerimientos` se cuentan los requerimientos que esperan el paso que el usuario puede resolver.
 - En `/lotes` se cuentan los lotes vencidos o que vencen en 3 días.
 
+## Reportes
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/reportes?desde=2026-12-01&hasta=2026-12-08` | `reporte.list` | `200`, `{ data: reporte }` |
+
+- Por defecto, del primero del mes a hoy. Como mucho un año; `hasta` antes de `desde` da `422` en `hasta`.
+- Las ventas son los pedidos cobrados en el periodo (por `cobrado_en`); compras y gastos, los no anulados por su `fecha`.
+
+```json
+{
+  "desde": "2026-12-01", "hasta": "2026-12-08",
+  "vendido": "120.00", "pedidos": 2, "promedio": "60.00",
+  "descuentos": "5.00", "propinas": "0.00",
+  "comprado": "40.00", "gastado": "30.00", "resultado": "50.00",
+  "por_dia": [{ "fecha": "2026-12-08", "vendido": "120.00", "pedidos": 2 }],
+  "productos": [{ "nombre": "Lomo saltado", "cantidad": 5, "monto": "125.00" }],
+  "meseros": [{ "nombre": "Ana", "cantidad": 2, "monto": "120.00" }],
+  "tipos": [{ "nombre": "mesa", "cantidad": 2, "monto": "120.00" }],
+  "metodos": [{ "nombre": "yape", "cantidad": 1, "monto": "70.00" }],
+  "categorias": [{ "nombre": "servicios", "cantidad": 1, "monto": "30.00" }]
+}
+```
+
+- `resultado` = vendido − comprado − gastado. `productos` trae los 15 que más facturaron (precio de carta × cantidad, antes de descuentos).
+
+## Reservas
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/reservas?fecha=2026-12-24` | `reserva.list` | `200`, `{ data: [reserva] }` del día (por defecto hoy), por hora, con `mesa` y `user` |
+| POST | `/sucursales/{id}/reservas` | `reserva.create` | `201`, `{ data: reserva }` |
+| PUT | `/reservas/{id}` | `reserva.edit` | `200`, `{ data: reserva }` |
+| DELETE | `/reservas/{id}` | `reserva.delete` | `204` |
+| PUT | `/reservas/{id}/estado` | `reserva.estado` | `200`, `{ data: reserva }` |
+
+```json
+{
+  "nombre": "Ana Torres",
+  "telefono": "987654321",
+  "personas": 4,
+  "fecha": "2026-12-24",
+  "hora": "20:00",
+  "mesa_id": 5,
+  "nota": "Cumpleaños"
+}
+```
+
+- `fecha` no puede haber pasado; `hora` en formato `HH:MM`.
+- `mesa_id` es opcional y debe ser de la sucursal. Una mesa no admite otra reserva activa a menos de 2 horas (`422` en `mesa_id`).
+- Con teléfono, la reserva queda unida al cliente de ese teléfono (o se crea uno).
+- Solo se editan las reservas `pendiente` o `confirmada`.
+
+**Estado**: `{ "estado": "confirmada" | "sentada" | "cancelada" | "no_vino" }`. Nace `pendiente`. Si la reserva es de hoy y tiene mesa, al confirmarla la mesa libre pasa a `reservada`; al sentarse, cancelar o no venir, vuelve a `libre`.
+
 ## Clientes
 
 Comunes a todas las sucursales.
@@ -511,6 +566,41 @@ La compra trae `total`, `pagado`, `estado` (`registrada` o `anulada`) y `requeri
 
 - Los insumos salen del lote que abrieron; los bienes se dan de baja.
 - El efectivo pagado desde una caja que sigue abierta vuelve a ella como ingreso.
+
+## Gastos
+
+Lo que la sucursal paga y no es mercadería.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/gastos` | `gasto.list` | `200`, `{ data: [gasto] }` con `proveedor` y `user` (los últimos 1000) |
+| POST | `/sucursales/{id}/gastos` | `gasto.create` | `201`, `{ data: gasto }` |
+| POST | `/gastos/{id}/anulacion` | `gasto.anular` | `200`, `{ data: gasto }` |
+
+**Registrar**
+
+```json
+{
+  "categoria": "servicios",
+  "concepto": "Recibo de luz de noviembre",
+  "monto": "180.50",
+  "fecha": "2026-12-08",
+  "metodo": "efectivo",
+  "desde_caja": true,
+  "proveedor_id": null,
+  "tipo_doc": "boleta",
+  "numero": "B001-55"
+}
+```
+
+- `categoria`: `servicios`, `alquiler`, `sueldos`, `mantenimiento`, `impuestos`, `marketing`, `transporte`, `limpieza` u `otro`.
+- `fecha`: por defecto hoy; no puede ser futura.
+- `desde_caja: true` (solo `efectivo`) registra el egreso en la caja abierta. Sin caja abierta, `422` en `desde_caja`.
+- `tipo_doc` (por defecto `ninguno`), `numero` y `proveedor_id` son opcionales.
+
+**Anular**
+
+`{ "motivo": "Duplicado" }`. Si salió de una caja que sigue abierta, el efectivo vuelve a ella.
 
 ## Para llevar y delivery
 

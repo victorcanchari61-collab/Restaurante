@@ -170,3 +170,36 @@ func TestClientesSeRegistranYNoSeBorranConPedidos(t *testing.T) {
 	api.DeleteJSON("/api/clientes/" + itoa(ana.ID)).AssertInvalid("cliente")
 	api.Get("/clientes").AssertOK().AssertInertia("Clientes/Index")
 }
+
+func TestGastoDesdeLaCajaYSuAnulacion(t *testing.T) {
+	client := tests.New(t)
+	admin := userWithRole(t, client, models.RoleAdmin, "gasto.list", "gasto.create", "gasto.anular")
+	sucursal := client.Create(factories.Sucursal)
+	api := client.ActingAs(&admin)
+	ruta := "/api/sucursales/" + itoa(sucursal.ID) + "/gastos"
+
+	api.PostJSON(ruta, map[string]any{"categoria": "casino", "concepto": "", "monto": "0", "metodo": "cheque"}).
+		AssertInvalid("categoria", "concepto", "metodo")
+	luz := map[string]any{"categoria": "servicios", "concepto": "Recibo de luz", "monto": "180.50", "metodo": "efectivo", "desde_caja": true}
+	api.PostJSON(ruta, luz).AssertInvalidMessage("desde_caja", "No hay caja abierta en esta sucursal.")
+
+	caja := models.Caja{SucursalID: sucursal.ID, UserID: admin.ID, Estado: models.CajaAbierta}
+	if err := model.Create(client.Context(), &caja); err != nil {
+		t.Fatal(err)
+	}
+	api.PostJSON(ruta, luz).AssertCreated().AssertJSONPath("data.monto", "180.50")
+	client.AssertDatabaseHas("caja_movimientos", db.Values{"caja_id": caja.ID, "tipo": "egreso", "monto": "180.50", "concepto": "Gasto: Recibo de luz"})
+	api.PostJSON(ruta, map[string]any{"categoria": "alquiler", "concepto": "Alquiler", "monto": "2500", "metodo": "transferencia"}).
+		AssertCreated()
+	api.GetJSON(ruta).AssertOK().AssertJSONCount("data", 2)
+
+	gasto, err := model.Query[models.Gasto]().WhereEq("concepto", "Recibo de luz").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	anular := "/api/gastos/" + itoa(gasto.ID) + "/anulacion"
+	api.PostJSON(anular, map[string]any{"motivo": "Duplicado"}).AssertOK().AssertJSONPath("data.estado", "anulado")
+	client.AssertDatabaseHas("caja_movimientos", db.Values{"caja_id": caja.ID, "tipo": "ingreso", "monto": "180.50"})
+	api.PostJSON(anular, map[string]any{"motivo": "Otra vez"}).AssertInvalid("motivo")
+	api.Get("/sucursales/" + itoa(sucursal.ID) + "/gastos").AssertOK().AssertInertia("Gastos/Index")
+}

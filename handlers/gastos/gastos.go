@@ -1,0 +1,218 @@
+// Package gastos registra lo que una sucursal paga y no es mercadería: servicios, alquiler,
+// sueldos, mantenimiento. Si se paga en efectivo de la caja, sale de ella.
+package gastos
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/numeric"
+	"go.laravel.com/task"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/handlers/activos"
+	"app/handlers/areas"
+	"app/handlers/cajas"
+	"app/handlers/sucursalactiva"
+	"app/models"
+	"app/reglas"
+)
+
+type GastoForm struct {
+	Categoria   string          `json:"categoria"`
+	Concepto    string          `json:"concepto"`
+	Monto       numeric.Decimal `json:"monto"`
+	Fecha       *date.Date      `json:"fecha"`
+	Metodo      string          `json:"metodo"`
+	DesdeCaja   bool            `json:"desde_caja"`
+	ProveedorID *int64          `json:"proveedor_id"`
+	TipoDoc     *string         `json:"tipo_doc"`
+	Numero      *string         `json:"numero"`
+}
+
+func (f *GastoForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Categoria, reglas.Requerido, reglas.Opcion(models.CategoriasGasto...)).Label("categoría"),
+		rule.Field(&f.Concepto, reglas.Requerido, reglas.MaxTexto(150)).Label("concepto"),
+		rule.Field(&f.Monto, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
+			Label("monto").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Fecha).Label("fecha").Invalid("Escribe una fecha válida."),
+		rule.Field(&f.Metodo, reglas.Requerido, reglas.Opcion(models.MetodosPago...)).Label("método de pago"),
+		rule.Field(&f.ProveedorID, model.Exists[models.Proveedor]().Message("Ese proveedor no existe.")).
+			Label("proveedor").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.TipoDoc, reglas.Opcion(models.DocsCompra...)).Label("comprobante"),
+		rule.Field(&f.Numero, reglas.MaxTexto(30)).Label("número"),
+	)
+}
+
+// DelUsuario trae el gasto de la ruta si es de una sucursal del usuario.
+func DelUsuario(r *web.Request) (models.Gasto, *web.Response) {
+	gasto, err := model.FromRoute[models.Gasto](r, "gasto")
+	if err != nil {
+		return gasto, web.Fail(err)
+	}
+	if !models.CurrentUser(r).EnSucursal(gasto.SucursalID) {
+		return gasto, web.Abort(http.StatusNotFound)
+	}
+
+	return gasto, nil
+}
+
+// Crear lo comparten la web y la API.
+func Crear(r *web.Request) (models.Gasto, *web.Response) {
+	var gasto models.Gasto
+	if err := auth.Authorize(r, models.Can("gasto.create")); err != nil {
+		return gasto, web.Fail(err)
+	}
+
+	sucursal, fail := areas.SucursalDelUsuario(r)
+	if fail != nil {
+		return gasto, fail
+	}
+
+	form, err := r.Validate[GastoForm]()
+	if err != nil {
+		return gasto, web.Fail(err)
+	}
+	if form.Monto.Sign() <= 0 {
+		return gasto, web.Invalid("monto", "El monto debe ser mayor que 0.")
+	}
+	hoy := date.Of(models.Ahora())
+	fecha := hoy
+	if form.Fecha != nil {
+		fecha = *form.Fecha
+	}
+	if hoy.Before(fecha) {
+		return gasto, web.Invalid("fecha", "La fecha no puede ser futura.")
+	}
+	if form.DesdeCaja && form.Metodo != models.PagoEfectivo {
+		return gasto, web.Invalid("desde_caja", "Solo el efectivo sale de la caja.")
+	}
+
+	userID := models.CurrentUser(r).ID
+	gasto = models.Gasto{
+		SucursalID:  sucursal.ID,
+		UserID:      &userID,
+		ProveedorID: form.ProveedorID,
+		Categoria:   form.Categoria,
+		Concepto:    strings.TrimSpace(form.Concepto),
+		Monto:       form.Monto.Round(2),
+		Fecha:       fecha,
+		Metodo:      form.Metodo,
+		TipoDoc:     "ninguno",
+		Numero:      activos.Limpio(form.Numero),
+		Estado:      models.GastoRegistrado,
+	}
+	if form.TipoDoc != nil {
+		gasto.TipoDoc = *form.TipoDoc
+	}
+
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if form.DesdeCaja {
+			egreso, err := cajas.Egreso(ctx, sucursal.ID, userID, gasto.Monto, "Gasto: "+gasto.Concepto)
+			if err != nil {
+				return err
+			}
+			gasto.CajaMovimientoID = &egreso
+		}
+
+		return model.Create(ctx, &gasto)
+	})
+	if err == cajas.ErrSinCaja {
+		return gasto, web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
+	}
+	if err != nil {
+		return gasto, web.Fail(err)
+	}
+
+	return gasto, nil
+}
+
+func Listado(ctx context.Context, sucursalID int64) ([]models.Gasto, error) {
+	return model.Query[models.Gasto]().
+		WhereEq("sucursal_id", sucursalID).
+		With("proveedor", "user").
+		OrderByDesc("fecha").OrderByDesc("id").
+		Limit(1000).
+		Get(ctx)
+}
+
+func Index(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, models.Can("gasto.list")); err != nil {
+		return web.Fail(err)
+	}
+
+	return sucursalactiva.Ir(r, "gastos.show")
+}
+
+func Show(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, models.Can("gasto.list")); err != nil {
+		return web.Fail(err)
+	}
+
+	sucursal, fail := areas.SucursalDelUsuario(r)
+	if fail != nil {
+		return fail
+	}
+
+	var (
+		gastos      []models.Gasto
+		sucursales  []models.Sucursal
+		proveedores []models.Proveedor
+		caja        *models.Caja
+	)
+	err := task.Run(r,
+		func(ctx context.Context) (err error) {
+			gastos, err = Listado(ctx, sucursal.ID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			sucursales, err = sucursalactiva.Disponibles(r)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			proveedores, err = model.Query[models.Proveedor]().WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			caja, err = cajas.Abierta(ctx, sucursal.ID)
+			return err
+		},
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	sucursalactiva.Recordar(r, sucursal.ID)
+
+	return inertia.Render("Gastos/Index", inertia.Props{
+		"sucursal":     sucursal,
+		"sucursales":   sucursales,
+		"gastos":       gastos,
+		"proveedores":  proveedores,
+		"caja_abierta": caja != nil,
+		"categorias":   models.CategoriasGasto,
+		"metodos":      models.MetodosPago,
+		"hoy":          date.Of(models.Ahora()),
+	})
+}
+
+func Store(r *web.Request) *web.Response {
+	gasto, fail := Crear(r)
+	if fail != nil {
+		return fail
+	}
+
+	inertia.Flash(r, "toast", fmt.Sprintf("Gasto de S/ %s registrado", gasto.Monto.Round(2)))
+
+	return web.Back()
+}

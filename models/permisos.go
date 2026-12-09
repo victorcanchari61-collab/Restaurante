@@ -37,6 +37,10 @@ var Catalogo = []Pantalla{
 	{"compra", "Compras", "Compras", []string{"list", "create", "pagar", "anular"}},
 	{"gasto", "Gastos", "Compras", []string{"list", "create", "anular"}},
 
+	{"empleado", "Empleados", "Personal", []string{"list", "create", "edit", "delete"}},
+	{"asistencia", "Asistencia", "Personal", []string{"list", "marcar"}},
+	{"planilla", "Pagos al personal", "Personal", []string{"list", "pagar", "anular"}},
+
 	{"reporte", "Reportes", "Reportes", []string{"list"}},
 
 	{"sucursal", "Sucursales", "Configuración", []string{"list", "create", "edit", "delete"}},
@@ -74,6 +78,7 @@ var Acciones = []struct {
 	{"baja", "Dar de baja"},
 	{"pagar", "Pagar"},
 	{"anular", "Anular"},
+	{"marcar", "Marcar"},
 }
 
 func Permisos() []string {
