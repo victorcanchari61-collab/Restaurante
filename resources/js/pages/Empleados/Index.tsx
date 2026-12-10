@@ -3,6 +3,7 @@ import { Edit, KeyRound, Trash2, UserCheck, UserRound, UserX, Users } from 'luci
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { soles } from '@/lib/compras';
@@ -234,17 +235,11 @@ export default function EmpleadosIndex({ sucursal, sucursales, empleados, usuari
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/empleados`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/empleados`)}
+                            />
                         )}
                         {puede('empleado.create') && (
                             <CreateButton onClick={() => abrir(null)}>Nuevo empleado</CreateButton>

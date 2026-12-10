@@ -175,14 +175,16 @@ func CambiarMesa(ctx context.Context, pedido models.Pedido, estado string) error
 	return mesas.CambiarEstado(ctx, *pedido.MesaID, estado)
 }
 
-// Carta lista las categorías activas con sus productos a la venta.
-func Carta(ctx context.Context) ([]models.Categoria, error) {
-	categorias, err := model.Query[models.Categoria]().WhereEq("activo", true).OrderBy("orden").OrderBy("nombre").Get(ctx)
+// Carta lista las categorías activas de la sucursal con sus productos a la venta.
+func Carta(ctx context.Context, sucursalID int64) ([]models.Categoria, error) {
+	categorias, err := model.Query[models.Categoria]().
+		WhereEq("sucursal_id", sucursalID).WhereEq("activo", true).OrderBy("orden").OrderBy("nombre").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	productos, err := model.Query[models.Producto]().WhereEq("activo", true).OrderBy("nombre").Get(ctx)
+	productos, err := model.Query[models.Producto]().
+		WhereEq("sucursal_id", sucursalID).WhereEq("activo", true).OrderBy("nombre").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +284,7 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			carta, err = Carta(ctx)
+			carta, err = Carta(ctx, encontrado.SucursalID)
 			return err
 		},
 	)

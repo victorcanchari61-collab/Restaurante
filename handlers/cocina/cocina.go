@@ -59,7 +59,8 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			estaciones, err = model.Query[models.Estacion]().WhereEq("activo", true).OrderBy("nombre").Get(ctx)
+			estaciones, err = model.Query[models.Estacion]().
+				WhereEq("sucursal_id", sucursal.ID).WhereEq("activo", true).OrderBy("nombre").Get(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {

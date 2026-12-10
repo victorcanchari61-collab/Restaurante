@@ -1,8 +1,9 @@
 import { Head, router } from '@inertiajs/react';
 import { ExternalLink, Power, Printer, QrCode, RefreshCw } from 'lucide-react';
-import { useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Button, Modal, Select } from '@/components/ui';
+import { Button, Modal } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -55,17 +56,11 @@ export default function Index({ sucursal, sucursales, areas, general }: Props) {
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/carta-qr`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                    aria-label="Sucursal"
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/carta-qr`)}
+                            />
                         )}
                         <Button variant="secondary" onClick={() => hoja()}>
                             <Printer className="h-4 w-4" /> Imprimir todo

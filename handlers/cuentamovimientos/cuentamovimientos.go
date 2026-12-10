@@ -8,13 +8,13 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
-	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/handlers/bancos"
+	"app/handlers/cajas"
 	"app/models"
 	"app/reglas"
 )
@@ -58,9 +58,9 @@ func Registrar(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 		return mov, web.Fail(err)
 	}
 
-	cuenta, err := model.FromRoute[models.Cuenta](r, "cuenta")
-	if err != nil {
-		return mov, web.Fail(err)
+	cuenta, fail := bancos.DeRuta(r)
+	if fail != nil {
+		return mov, fail
 	}
 
 	form, err := r.Validate[MovimientoForm]()
@@ -75,14 +75,17 @@ func Registrar(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 		return mov, fail
 	}
 	operacion := bancos.Limpia(form.Operacion)
-	if fail := bancos.RevisarOperacion(r, cuenta.ID, operacion, "operacion", true); fail != nil {
+	if fail := bancos.RevisarOperacion(r, cuenta.ID, operacion, "operacion", !cuenta.EsBoveda()); fail != nil {
 		return mov, fail
 	}
 
 	mov, err = bancos.Mover(r, cuenta.ID, form.Tipo, models.OrigenManual, form.Monto, fecha,
 		strings.TrimSpace(form.Concepto), operacion, models.CurrentUser(r).ID)
-	if err == bancos.ErrInactiva {
+	switch err {
+	case bancos.ErrInactiva:
 		return mov, web.Invalid("monto", "Esta cuenta está desactivada.")
+	case cajas.ErrBovedaSinSaldo:
+		return mov, web.Invalid("monto", "La bóveda no tiene ese efectivo.")
 	}
 	if err != nil {
 		return mov, web.Fail(err)

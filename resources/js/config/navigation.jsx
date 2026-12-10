@@ -161,8 +161,20 @@ export const navigation = [
         sys: 'catalogo',
         icon: BookOpen,
         children: [
-            { label: 'Productos', icon: ChefHat, to: '/productos', permiso: 'producto.list' },
-            { label: 'Estaciones', icon: Flame, to: '/estaciones', permiso: 'estacion.list' },
+            {
+                label: 'Productos',
+                icon: ChefHat,
+                to: '/productos',
+                permiso: 'producto.list',
+                coincide: /^\/productos$|^\/sucursales\/\d+\/productos$/,
+            },
+            {
+                label: 'Estaciones',
+                icon: Flame,
+                to: '/estaciones',
+                permiso: 'estacion.list',
+                coincide: /^\/estaciones$|^\/sucursales\/\d+\/estaciones$/,
+            },
             {
                 label: 'Costo por plato',
                 icon: Calculator,

@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/bancos"
+	"app/handlers/cajas"
 	"app/handlers/cuentamovimientos"
 	"app/models"
 	"app/reglas"
@@ -66,14 +67,14 @@ func Transferir(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 	}
 
 	origen, err := bancos.Activa(r, form.OrigenID)
-	if err == bancos.ErrInactiva {
+	if err == bancos.ErrInactiva || err == nil && !bancos.Visible(r, origen) {
 		return salida, web.Invalid("origen_id", "Esa cuenta no existe o está desactivada.")
 	}
 	if err != nil {
 		return salida, web.Fail(err)
 	}
 	destino, err := bancos.Activa(r, form.DestinoID)
-	if err == bancos.ErrInactiva {
+	if err == bancos.ErrInactiva || err == nil && !bancos.Visible(r, destino) {
 		return salida, web.Invalid("destino_id", "Esa cuenta no existe o está desactivada.")
 	}
 	if err != nil {
@@ -81,8 +82,9 @@ func Transferir(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 	}
 
 	operacion := bancos.Limpia(form.Operacion)
-	for _, id := range []int64{origen.ID, destino.ID} {
-		if fail := bancos.RevisarOperacion(r, id, operacion, "operacion", true); fail != nil {
+	// Entre bóvedas el efectivo se lleva a mano: sin N° de operación.
+	for _, c := range []models.Cuenta{origen, destino} {
+		if fail := bancos.RevisarOperacion(r, c.ID, operacion, "operacion", !c.EsBoveda()); fail != nil {
 			return salida, fail
 		}
 	}
@@ -109,6 +111,9 @@ func Transferir(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 
 		return model.Update(ctx, &entrada, db.Values{"pareja_id": salida.ID})
 	})
+	if err == cajas.ErrBovedaSinSaldo {
+		return salida, web.Invalid("monto", "La bóveda no tiene ese efectivo.")
+	}
 	if err != nil {
 		return salida, web.Fail(err)
 	}

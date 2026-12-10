@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/areas"
 	"app/models"
 	"app/reglas"
@@ -170,6 +171,9 @@ func Crear(r *web.Request) (models.MantenimientoPlan, *web.Response) {
 	if fail != nil {
 		return plan, fail
 	}
+	if fail := catalogo.Proveedores.Revisar(r, sucursal.ID, form.ProveedorID, "proveedor_id"); fail != nil {
+		return plan, fail
+	}
 
 	plan.ActivoID = bien.ID
 	form.Fill(&plan)
@@ -198,6 +202,12 @@ func Actualizar(r *web.Request) (models.MantenimientoPlan, *web.Response) {
 	form := PlanForm{actual: &plan}
 	if err := r.ValidateInto(&form); err != nil {
 		return plan, web.Fail(err)
+	}
+	// El proveedor que el plan ya tenía se conserva aunque la sucursal haya dejado de usarlo.
+	if form.ProveedorID != nil && (plan.ProveedorID == nil || *plan.ProveedorID != *form.ProveedorID) {
+		if fail := catalogo.Proveedores.Revisar(r, plan.Bien.SucursalID, form.ProveedorID, "proveedor_id"); fail != nil {
+			return plan, fail
+		}
 	}
 
 	form.Fill(&plan)

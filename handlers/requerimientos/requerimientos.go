@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/areas"
 	"app/handlers/stock"
 	"app/handlers/sucursalactiva"
@@ -114,11 +115,15 @@ func Crear(r *web.Request) (models.Requerimiento, *web.Response) {
 		return requerimiento, web.Fail(err)
 	}
 
-	ids := []any{}
+	ids := []int64{}
 	for _, item := range form.Items {
 		if item.InsumoID != nil {
 			ids = append(ids, *item.InsumoID)
 		}
+	}
+	asignados, err := catalogo.Insumos.Asignados(r, sucursal.ID, ids)
+	if err != nil {
+		return requerimiento, web.Fail(err)
 	}
 	insumos := map[int64]models.Insumo{}
 	if len(ids) > 0 {
@@ -140,6 +145,9 @@ func Crear(r *web.Request) (models.Requerimiento, *web.Response) {
 		}
 		item := models.RequerimientoItem{InsumoID: f.InsumoID, Cantidad: f.Cantidad.Round(3), Unidad: "und"}
 		if f.InsumoID != nil {
+			if !asignados[*f.InsumoID] {
+				invalidos.Add(fmt.Sprintf("items.%d.insumo_id", n), catalogo.Insumos.NoAsignado())
+			}
 			if vistos[*f.InsumoID] {
 				invalidos.Add(fmt.Sprintf("items.%d.insumo_id", n), "Este insumo ya está en la lista.")
 			}
@@ -227,6 +235,7 @@ func Show(r *web.Request) *web.Response {
 		},
 		func(ctx context.Context) (err error) {
 			insumos, err = stock.DeSucursal(ctx, sucursal.ID)
+			insumos = stock.Asignadas(insumos)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -234,7 +243,8 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			proveedores, err = model.Query[models.Proveedor]().WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
+			proveedores, err = model.Query[models.Proveedor]().WhereIn("id", catalogo.Proveedores.De(sucursal.ID)).
+				WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
 			return err
 		},
 	)

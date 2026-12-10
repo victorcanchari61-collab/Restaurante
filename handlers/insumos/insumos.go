@@ -1,8 +1,12 @@
-// Package insumos es el catálogo de lo que se compra y se gasta al cocinar, común a todas las sucursales.
+// Package insumos es el catálogo de lo que se compra y se gasta al cocinar: uno solo para la empresa,
+// con cada insumo asignado a las sucursales que lo usan.
 package insumos
 
 import (
+	"context"
+
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
@@ -10,6 +14,8 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
+	"app/handlers/sucursalactiva"
 	"app/models"
 	"app/reglas"
 )
@@ -22,6 +28,7 @@ type InsumoForm struct {
 	Costo       numeric.Decimal `json:"costo"`
 	StockMinimo numeric.Decimal `json:"stock_minimo"`
 	Activo      bool            `json:"activo"`
+	Sucursales  []int64         `json:"sucursales"`
 
 	actual *models.Insumo
 }
@@ -36,6 +43,7 @@ func (f *InsumoForm) Rules() validation.Rules {
 		rule.Field(&f.Costo, reglas.MinNumero(0), reglas.MaxNumero(99999999)).Label("costo").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.StockMinimo, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
 			Label("stock mínimo").Invalid(reglas.NoEsNumero),
+		catalogo.ReglaSucursales(&f.Sucursales),
 	)
 }
 
@@ -57,8 +65,51 @@ func Validar(r *web.Request, actual *models.Insumo) (InsumoForm, error) {
 	return form, err
 }
 
-func Listado(r *web.Request) ([]models.Insumo, error) {
-	return model.Query[models.Insumo]().WithCount("recetas").OrderBy("nombre").Get(r)
+// Listado trae los insumos con sus sucursales, de la sucursal pedida (?sucursal=) o de la del usuario
+// si tiene una fija.
+func Listado(r *web.Request) ([]models.Insumo, catalogo.Filtro, error) {
+	consulta, filtro := catalogo.Filtrar(r, catalogo.Insumos,
+		model.Query[models.Insumo]().WithCount("recetas").With("sucursales").OrderBy("nombre"))
+	insumos, err := consulta.Get(r)
+
+	return insumos, filtro, err
+}
+
+// guardar crea o actualiza el insumo y lo deja asignado a sus sucursales.
+func guardar(r *web.Request, insumo *models.Insumo, actuales []int64) *web.Response {
+	actual := insumo
+	if insumo.ID == 0 {
+		actual = nil
+	}
+	form, err := Validar(r, actual)
+	if err != nil {
+		return web.Fail(err)
+	}
+	sucursales, fail := catalogo.Elegir(r, form.Sucursales, actuales, insumo.ID == 0)
+	if fail != nil {
+		return fail
+	}
+
+	form.Fill(insumo)
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if insumo.ID == 0 {
+			if err := model.Create(ctx, insumo); err != nil {
+				return err
+			}
+		} else if err := model.Save(ctx, insumo); err != nil {
+			return err
+		}
+
+		return catalogo.Insumos.Guardar(ctx, insumo.ID, sucursales)
+	})
+	if err == nil {
+		err = model.Load(r, insumo, "sucursales")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return nil
 }
 
 // Crear y Actualizar los comparten la web y la API.
@@ -68,17 +119,7 @@ func Crear(r *web.Request) (models.Insumo, *web.Response) {
 		return insumo, web.Fail(err)
 	}
 
-	form, err := Validar(r, nil)
-	if err != nil {
-		return insumo, web.Fail(err)
-	}
-
-	form.Fill(&insumo)
-	if err := model.Create(r, &insumo); err != nil {
-		return insumo, web.Fail(err)
-	}
-
-	return insumo, nil
+	return insumo, guardar(r, &insumo, nil)
 }
 
 func Actualizar(r *web.Request) (models.Insumo, *web.Response) {
@@ -90,18 +131,12 @@ func Actualizar(r *web.Request) (models.Insumo, *web.Response) {
 	if err != nil {
 		return insumo, web.Fail(err)
 	}
-
-	form, err := Validar(r, &insumo)
-	if err != nil {
-		return insumo, web.Fail(err)
+	actuales, fail := catalogo.Insumos.DelUsuario(r, insumo.ID)
+	if fail != nil {
+		return insumo, fail
 	}
 
-	form.Fill(&insumo)
-	if err := model.Save(r, &insumo); err != nil {
-		return insumo, web.Fail(err)
-	}
-
-	return insumo, nil
+	return insumo, guardar(r, &insumo, actuales)
 }
 
 // Eliminar borra el insumo si nunca se movió ni está en una receta; si no, hay que desactivarlo.
@@ -113,6 +148,13 @@ func Eliminar(r *web.Request) *web.Response {
 	insumo, err := model.FromRoute[models.Insumo](r, "insumo")
 	if err != nil {
 		return web.Fail(err)
+	}
+	sucursales, fail := catalogo.Insumos.DelUsuario(r, insumo.ID)
+	if fail != nil {
+		return fail
+	}
+	if fail := catalogo.PuedeBorrar(r, sucursales, "insumo"); fail != nil {
+		return fail
 	}
 
 	enReceta, err := model.Query[models.Receta]().WhereEq("insumo_id", insumo.ID).Exists(r)
@@ -142,15 +184,22 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	insumos, err := Listado(r)
+	insumos, filtro, err := Listado(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	sucursales, err := sucursalactiva.Disponibles(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Insumos/Index", inertia.Props{
-		"insumos":    insumos,
-		"unidades":   models.Unidades,
-		"categorias": models.CategoriasInsumo,
+		"insumos":         insumos,
+		"unidades":        models.Unidades,
+		"categorias":      models.CategoriasInsumo,
+		"sucursales":      sucursales,
+		"sucursal_activa": sucursalactiva.Elegida(r, sucursales),
+		"filtros":         filtro,
 	})
 }
 

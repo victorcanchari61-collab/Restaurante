@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"app/catalogo"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -25,7 +26,7 @@ func TestCompraAlContadoEntraAlStockYSaleDeLaCaja(t *testing.T) {
 		AssertInvalid("num_doc")
 	api.PostJSON("/api/proveedores", map[string]any{
 		"tipo_doc": "ruc", "num_doc": "20123456789", "razon_social": "Carnes del Sur SAC", "rubro": "carnes",
-		"dias_credito": 15, "activo": true,
+		"dias_credito": 15, "activo": true, "sucursales": []int64{sucursal.ID},
 	}).AssertCreated()
 	api.PostJSON("/api/proveedores", map[string]any{"tipo_doc": "ruc", "num_doc": "20123456789", "razon_social": "Otra", "rubro": "carnes"}).
 		AssertInvalid("num_doc")
@@ -38,6 +39,7 @@ func TestCompraAlContadoEntraAlStockYSaleDeLaCaja(t *testing.T) {
 	if err := model.Create(ctx, &pollo); err != nil {
 		t.Fatal(err)
 	}
+	asignar(t, client, catalogo.Insumos, sucursal.ID, pollo.ID)
 	caja := models.Caja{SucursalID: sucursal.ID, UserID: admin.ID, Estado: models.CajaAbierta, MontoInicial: numeric.FromInt(200)}
 	if err := model.Create(ctx, &caja); err != nil {
 		t.Fatal(err)
@@ -125,6 +127,8 @@ func TestCompraAlCreditoQuedaComoDeudaHastaPagarla(t *testing.T) {
 	if err := model.Create(ctx, &gaseosa); err != nil {
 		t.Fatal(err)
 	}
+	asignar(t, client, catalogo.Proveedores, sucursal.ID, proveedor.ID)
+	asignar(t, client, catalogo.Insumos, sucursal.ID, gaseosa.ID)
 
 	hoy := date.Of(models.Ahora())
 	api.PostJSON("/api/sucursales/"+itoa(sucursal.ID)+"/compras", map[string]any{

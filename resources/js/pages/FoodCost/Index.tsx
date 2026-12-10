@@ -3,7 +3,8 @@ import { ClipboardX, Coins, Eye, Percent, Target, TriangleAlert, UtensilsCrossed
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { FoodCostBadge, NIVELES, porcentaje, type NivelFoodCost } from '@/components/inventario/FoodCost';
 import PageHeader from '@/components/PageHeader';
-import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, Select, TarjetaResumen } from '@/components/ui';
+import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, TarjetaResumen } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -179,17 +180,11 @@ export default function FoodCostIndex({ sucursal, sucursales, categorias, platos
                             <Badge variant="blue">Objetivo {porcentaje(resumen.objetivo)}</Badge>
                         )}
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/costo-por-plato`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/costo-por-plato`)}
+                            />
                         )}
                     </div>
                 }

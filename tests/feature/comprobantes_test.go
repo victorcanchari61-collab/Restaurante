@@ -86,7 +86,7 @@ func TestCobroEmiteBoletasYFacturasEnSunat(t *testing.T) {
 		"caja.list", "caja.abrir", "pedido.cobrar", "comprobante.list", "comprobante.enviar")
 	sucursal := client.Create(factories.Sucursal)
 	area := crearArea(t, client, sucursal.ID, "Salón")
-	lomo := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado")
+	lomo := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Fondos").ID, "Lomo saltado")
 
 	caja := client.ActingAs(&cajero).From("/caja")
 	caja.PostJSON("/sucursales/"+itoa(sucursal.ID)+"/caja", map[string]any{"monto_inicial": "100"}).AssertRedirect("/caja")
@@ -215,7 +215,7 @@ func TestNotasDeCreditoYDebito(t *testing.T) {
 	cajero := userWithRole(t, client, models.RoleCajero, "caja.list", "caja.abrir", "pedido.cobrar", "comprobante.list")
 	sucursal := client.Create(factories.Sucursal)
 	area := crearArea(t, client, sucursal.ID, "Salón")
-	lomo := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado")
+	lomo := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Fondos").ID, "Lomo saltado")
 	facturacionBeta(t, client, admin, sucursal.ID,
 		models.TipoBoleta, "B001", models.TipoNotaVenta, "NV01",
 		models.TipoNotaCredito, "BC01", models.TipoNotaCredito, "FC01", models.TipoNotaDebito, "BD01")

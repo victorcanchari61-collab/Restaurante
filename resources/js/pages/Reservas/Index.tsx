@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -275,17 +276,11 @@ export default function ReservasIndex({ sucursal, sucursales, reservas, mesas, f
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/reservas`, { fecha })
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/reservas`, { fecha })}
+                            />
                         )}
                         {puede('reserva.create') && (
                             <CreateButton onClick={() => abrir(null)}>Nueva reserva</CreateButton>

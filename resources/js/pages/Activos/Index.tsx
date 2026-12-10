@@ -14,6 +14,7 @@ import {
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -399,17 +400,11 @@ export default function ActivosIndex({ sucursal, sucursales, activos, areas, usu
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/activos`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/activos`)}
+                            />
                         )}
                         {puede('activo.create') && <CreateButton onClick={() => abrir(null)}>Nuevo bien</CreateButton>}
                     </div>
@@ -533,12 +528,14 @@ export default function ActivosIndex({ sucursal, sucursales, activos, areas, usu
                         )}
                         .
                     </p>
-                    <Select
+                    <SearchSelect
                         label="Sucursal"
                         icon={null}
+                        clearable={false}
                         value={traslado.data.sucursal_id}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                            traslado.setData((d) => ({ ...d, sucursal_id: e.target.value, area_id: '' }))
+                        onChange={(id: number) =>
+                            String(id) !== traslado.data.sucursal_id &&
+                            traslado.setData((d) => ({ ...d, sucursal_id: String(id), area_id: '' }))
                         }
                         error={traslado.errors.sucursal_id}
                         options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}

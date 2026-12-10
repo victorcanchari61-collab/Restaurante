@@ -33,6 +33,7 @@ import {
     Select,
     TarjetaResumen,
 } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -438,16 +439,11 @@ export default function GuiasIndex(props: Props) {
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/guias`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/guias`)}
+                            />
                         )}
                         {puede('guia.create') && (
                             <CreateButton onClick={() => setEditando('nueva')}>Nueva guía</CreateButton>
@@ -865,16 +861,14 @@ function GuiaModal({
                 {propio ? (
                     <div className="grid grid-cols-4 gap-3">
                         <div className="col-span-2">
-                            <Select
+                            <SearchSelect
                                 label="Sucursal de destino"
                                 icon={null}
+                                placeholder="Elige la sucursal"
                                 value={d.destino_sucursal_id}
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) => elegirDestino(Number(e.target.value))}
+                                onChange={(id: number | '') => elegirDestino(Number(id))}
                                 error={errores.destino_sucursal_id}
-                                options={[
-                                    { value: '', label: 'Elige la sucursal' },
-                                    ...destinos.map((s) => ({ value: s.id, label: s.nombre })),
-                                ]}
+                                options={destinos.map((s) => ({ value: s.id, label: s.nombre }))}
                             />
                         </div>
                         <p className="col-span-2 self-end pb-2 text-sm text-warm-500">

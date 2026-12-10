@@ -46,9 +46,9 @@ func Depositar(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 		return mov, web.Fail(err)
 	}
 
-	cuenta, err := model.FromRoute[models.Cuenta](r, "cuenta")
-	if err != nil {
-		return mov, web.Fail(err)
+	cuenta, fail := bancos.DeRuta(r)
+	if fail != nil {
+		return mov, fail
 	}
 
 	form, err := r.Validate[DepositoForm]()
@@ -59,12 +59,15 @@ func Depositar(r *web.Request) (models.CuentaMovimiento, *web.Response) {
 		return mov, web.Invalid("monto", "El monto debe ser mayor que 0.")
 	}
 	operacion := bancos.Limpia(form.Operacion)
-	if fail := bancos.RevisarOperacion(r, cuenta.ID, operacion, "operacion", true); fail != nil {
+	if fail := bancos.RevisarOperacion(r, cuenta.ID, operacion, "operacion", !cuenta.EsBoveda()); fail != nil {
 		return mov, fail
 	}
 	user := models.CurrentUser(r)
 	if !user.EnSucursal(form.SucursalID) {
 		return mov, web.Invalid("sucursal_id", "Esa sucursal no es tuya.")
+	}
+	if cuenta.EsBoveda() && *cuenta.SucursalID != form.SucursalID {
+		return mov, web.Invalid("sucursal_id", "A la bóveda solo entra efectivo de la caja de su sucursal.")
 	}
 	sucursal, err := model.Query[models.Sucursal]().WhereEq("id", form.SucursalID).First(r)
 	if db.IsNotFound(err) {

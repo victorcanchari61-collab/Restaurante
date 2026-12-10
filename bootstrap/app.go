@@ -73,7 +73,6 @@ func share(r *web.Request) (inertia.Props, error) {
 	user := models.CurrentUser(r)
 	permissions := []string{}
 	sucursales := []models.Sucursal{}
-	var elegida int64
 	pendientes := 0
 
 	if user != nil {
@@ -84,7 +83,6 @@ func share(r *web.Request) (inertia.Props, error) {
 		if sucursales, err = sucursalactiva.Disponibles(r); err != nil {
 			return nil, err
 		}
-		elegida = sucursalactiva.Elegida(r, sucursales)
 		// Quien resuelve solicitudes ve cuántas esperan, sin tener que entrar a Accesos.
 		if slices.Contains(permissions, "acceso.edit") {
 			if pendientes, err = model.Query[models.SolicitudPermiso]().WhereEq("estado", models.SolicitudPendiente).Count(r); err != nil {
@@ -103,12 +101,18 @@ func share(r *web.Request) (inertia.Props, error) {
 	})
 
 	return inertia.Props{
-		"name":                   config.From(r).App.Name,
-		"status":                 r.Session().Get("status"),
-		"auth.user":              user,
-		"auth.permissions":       permissions,
-		"sucursales":             sucursales,
-		"sucursal_activa":        elegida,
+		"name":             config.From(r).App.Name,
+		"status":           r.Session().Get("status"),
+		"auth.user":        user,
+		"auth.permissions": permissions,
+		"sucursales":       sucursales,
+		// Después del handler: la página que se abre puede recordar su sucursal como la elegida.
+		"sucursal_activa": inertia.Lazy(func(context.Context) (int64, error) {
+			if user == nil {
+				return 0, nil
+			}
+			return sucursalactiva.Elegida(r, sucursales), nil
+		}),
 		"solicitudes_pendientes": pendientes,
 		"alertas": inertia.Lazy(func(context.Context) ([]alertas.Alerta, error) {
 			return calcular()

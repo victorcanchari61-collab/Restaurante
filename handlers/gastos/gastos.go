@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/activos"
 	"app/handlers/areas"
 	"app/handlers/bancos"
@@ -102,6 +103,9 @@ func Crear(r *web.Request) (models.Gasto, *web.Response) {
 	}
 	if hoy.Before(fecha) {
 		return gasto, web.Invalid("fecha", "La fecha no puede ser futura.")
+	}
+	if fail := catalogo.Proveedores.Revisar(r, sucursal.ID, form.ProveedorID, "proveedor_id"); fail != nil {
+		return gasto, fail
 	}
 	partes, fail := bancos.Partes(r, form.Pagos, bancos.Parte{
 		Metodo: form.Metodo, DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID, Operacion: form.Operacion,
@@ -251,7 +255,8 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			proveedores, err = model.Query[models.Proveedor]().WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
+			proveedores, err = model.Query[models.Proveedor]().WhereIn("id", catalogo.Proveedores.De(sucursal.ID)).
+				WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {

@@ -4,6 +4,7 @@ import { Bike, CheckCheck, ChefHat, Clock, HandCoins, MapPin, Phone, Undo2 } fro
 import { type ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { Badge, Button, Card, Select, TarjetaResumen } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { soles } from '@/lib/compras';
@@ -96,17 +97,11 @@ export default function DeliveryIndex({ sucursal, sucursales, pedidos, repartido
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/delivery`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/delivery`)}
+                            />
                         )}
                         {puede('pedido.create') && (
                             <Link href="/llevar">

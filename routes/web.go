@@ -24,6 +24,7 @@ import (
 	"app/handlers/cajamovimientos"
 	"app/handlers/cajas"
 	"app/handlers/carta"
+	"app/handlers/cartacopias"
 	"app/handlers/cartapedidos"
 	"app/handlers/cartaqr"
 	"app/handlers/categorias"
@@ -189,7 +190,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/mesas/{mesa}/juntas", mesajuntas.Destroy).Name("mesas.juntas.destroy")
 
 		route.Get("/estaciones", estaciones.Index).Name("estaciones.index")
-		route.Post("/estaciones", estaciones.Store).Name("estaciones.store")
+		route.Get("/sucursales/{sucursal}/estaciones", estaciones.Show).Name("estaciones.show")
+		route.Post("/sucursales/{sucursal}/estaciones", estaciones.Store).Name("estaciones.store")
 		route.Put("/estaciones/{estacion}", estaciones.Update).Name("estaciones.update")
 		route.Delete("/estaciones/{estacion}", estaciones.Destroy).Name("estaciones.destroy")
 		route.Put("/productos/{producto}/receta", recetas.Update).Name("recetas.update")
@@ -325,10 +327,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/requerimientos/{requerimiento}/atencion", requerimientoatenciones.Store).Name("requerimiento-atenciones.store")
 
 		route.Get("/productos", productos.Index).Name("productos.index")
-		route.Post("/productos", productos.Store).Name("productos.store")
+		route.Get("/sucursales/{sucursal}/productos", productos.Show).Name("productos.show")
+		route.Post("/sucursales/{sucursal}/productos", productos.Store).Name("productos.store")
 		route.Put("/productos/{producto}", productos.Update).Name("productos.update")
 		route.Delete("/productos/{producto}", productos.Destroy).Name("productos.destroy")
-		route.Post("/categorias", categorias.Store).Name("categorias.store")
+		route.Post("/sucursales/{sucursal}/carta-copia", cartacopias.Store).Name("carta-copias.store")
+		route.Post("/sucursales/{sucursal}/categorias", categorias.Store).Name("categorias.store")
 		route.Put("/categorias/{categoria}", categorias.Update).Name("categorias.update")
 		route.Delete("/categorias/{categoria}", categorias.Destroy).Name("categorias.destroy")
 		route.Get("/costo-por-plato", foodcost.Index).Name("foodcost")

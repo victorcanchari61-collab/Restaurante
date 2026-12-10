@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/numeric"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/pedidos"
 	"app/handlers/porcobrar"
 	"app/models"
@@ -102,9 +103,10 @@ func Promociones(ctx context.Context, pedido models.Pedido, items []models.Pedid
 	return aplicadas, total, nil
 }
 
-// Cupon busca el cupón por su código y calcula lo que descuenta de la base (la cuenta ya con promociones);
-// si no se puede usar, dice por qué. Dentro del cobro bloquea el cupón, para que no pase de sus usos.
-func Cupon(ctx context.Context, codigo string, base numeric.Decimal) (models.Cupon, numeric.Decimal, string, error) {
+// Cupon busca el cupón por su código y calcula lo que descuenta de la base (la cuenta ya con promociones)
+// en la sucursal; si no se puede usar, dice por qué. Dentro del cobro bloquea el cupón, para que no pase
+// de sus usos.
+func Cupon(ctx context.Context, codigo string, sucursalID int64, base numeric.Decimal) (models.Cupon, numeric.Decimal, string, error) {
 	var monto numeric.Decimal
 	hoy := date.Of(models.Ahora())
 	cupon, err := model.Query[models.Cupon]().
@@ -114,6 +116,13 @@ func Cupon(ctx context.Context, codigo string, base numeric.Decimal) (models.Cup
 		return cupon, monto, "Ese cupón no existe o está desactivado.", nil
 	case err != nil:
 		return cupon, monto, "", err
+	}
+	asignados, err := catalogo.Cupones.Asignados(ctx, sucursalID, []int64{cupon.ID})
+	switch {
+	case err != nil:
+		return cupon, monto, "", err
+	case !asignados[cupon.ID]:
+		return cupon, monto, catalogo.Cupones.NoAsignado(), nil
 	case cupon.Desde != nil && hoy.Before(*cupon.Desde):
 		return cupon, monto, "Ese cupón vale desde el " + corta(*cupon.Desde) + ".", nil
 	case cupon.Hasta != nil && hoy.After(*cupon.Hasta):
@@ -242,7 +251,7 @@ func Show(r *web.Request) *web.Response {
 		"cliente":     nil,
 	}
 	if filtro.Cupon != "" {
-		_, monto, motivo, err := Cupon(r, filtro.Cupon, pedido.Total.Sub(promocion))
+		_, monto, motivo, err := Cupon(r, filtro.Cupon, pedido.SucursalID, pedido.Total.Sub(promocion))
 		if err != nil {
 			return web.Fail(err)
 		}

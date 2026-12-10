@@ -2,7 +2,8 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Clock, Fingerprint, LogIn, LogOut, Pencil, UserX, Users } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { CARGOS, horas } from '@/lib/personal';
@@ -159,17 +160,11 @@ export default function AsistenciaIndex({ sucursal, sucursales, asistencias, emp
                 title={`Asistencia · ${sucursal.nombre}`}
                 actions={
                     sucursales.length > 1 && (
-                        <div className="w-48">
-                            <Select
-                                value={sucursal.id}
-                                icon={null}
-                                aria-label="Sucursal"
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                    router.get(`/sucursales/${e.target.value}/asistencia`, { fecha: dia })
-                                }
-                                options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                            />
-                        </div>
+                        <SucursalDePagina
+                            sucursales={sucursales}
+                            actual={sucursal.id}
+                            onCambiar={(id) => router.get(`/sucursales/${id}/asistencia`, { fecha: dia })}
+                        />
                     )
                 }
             />

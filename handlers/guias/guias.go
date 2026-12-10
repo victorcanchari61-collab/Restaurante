@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/activos"
 	"app/handlers/areas"
 	"app/handlers/comprobantes"
@@ -217,8 +218,11 @@ func Preparar(ctx context.Context, form GuiaForm, origen models.Sucursal, g *mod
 	if fail, err := relacionado(ctx, form, g); fail != nil || err != nil {
 		return nil, fail, err
 	}
+	if fail := catalogo.Proveedores.Revisar(ctx, origen.ID, form.ProveedorID, "proveedor_id"); fail != nil {
+		return nil, fail, nil
+	}
 
-	items, fail, err := bienes(ctx, form.Items)
+	items, fail, err := bienes(ctx, form.Items, origen.ID)
 	if fail != nil || err != nil {
 		return nil, fail, err
 	}
@@ -294,8 +298,20 @@ func relacionado(ctx context.Context, form GuiaForm, g *models.Guia) (*web.Respo
 	return nil, nil
 }
 
-// bienes arma los ítems: un insumo lleva su nombre y su unidad traducida a SUNAT.
-func bienes(ctx context.Context, items []ItemForm) ([]models.GuiaItem, *web.Response, error) {
+// bienes arma los ítems: un insumo, asignado a la sucursal de origen, lleva su nombre y su unidad
+// traducida a SUNAT.
+func bienes(ctx context.Context, items []ItemForm, origenID int64) ([]models.GuiaItem, *web.Response, error) {
+	ids := []int64{}
+	for _, item := range items {
+		if item.InsumoID != nil {
+			ids = append(ids, *item.InsumoID)
+		}
+	}
+	asignados, err := catalogo.Insumos.Asignados(ctx, origenID, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	lista := make([]models.GuiaItem, len(items))
 	for i, item := range items {
 		if item.Cantidad.Sign() <= 0 {
@@ -311,6 +327,9 @@ func bienes(ctx context.Context, items []ItemForm) ([]models.GuiaItem, *web.Resp
 			continue
 		}
 
+		if !asignados[*item.InsumoID] {
+			return nil, web.Invalid(fmt.Sprintf("items.%d.insumo_id", i), catalogo.Insumos.NoAsignado()), nil
+		}
 		insumo, err := model.Query[models.Insumo]().WhereEq("id", *item.InsumoID).First(ctx)
 		if err != nil {
 			return nil, nil, err
@@ -596,7 +615,8 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			proveedores, err = model.Query[models.Proveedor]().WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
+			proveedores, err = model.Query[models.Proveedor]().WhereIn("id", catalogo.Proveedores.De(sucursal.ID)).
+				WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -606,7 +626,8 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			insumos, err = model.Query[models.Insumo]().WhereEq("activo", true).OrderBy("nombre").Get(ctx)
+			insumos, err = model.Query[models.Insumo]().WhereIn("id", catalogo.Insumos.De(sucursal.ID)).
+				WhereEq("activo", true).OrderBy("nombre").Get(ctx)
 			return err
 		},
 	)

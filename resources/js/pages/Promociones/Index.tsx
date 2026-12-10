@@ -28,8 +28,8 @@ interface Promocion {
 
 interface Props {
     promociones: Promocion[];
-    categorias: { id: number; nombre: string }[];
-    productos: { id: number; nombre: string; categoria_id: number }[];
+    categorias: { id: number; nombre: string; sucursal_id: number }[];
+    productos: { id: number; nombre: string; categoria_id: number; sucursal_id: number }[];
     sucursales: { id: number; nombre: string }[];
     hoy: string;
     hora: string;
@@ -73,6 +73,10 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
     };
     const form = useForm(vacia);
     const d = form.data;
+    // Una categoría o un producto es de la carta de una sola sucursal.
+    const deCarta = d.alcance !== 'todo';
+    const unica = sucursales.length === 1 ? sucursales[0].id : '';
+    const sucursalCarta = d.sucursal_id || unica;
 
     const vencida = (p: Promocion) => Boolean(p.hasta && p.hasta.slice(0, 10) < hoy);
     const programada = (p: Promocion) => Boolean(p.desde && p.desde.slice(0, 10) > hoy);
@@ -113,7 +117,7 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
             ...x,
             categoria_id: x.alcance === 'categoria' ? x.categoria_id || null : null,
             producto_id: x.alcance === 'producto' ? x.producto_id || null : null,
-            sucursal_id: x.sucursal_id || null,
+            sucursal_id: x.sucursal_id || (x.alcance !== 'todo' && unica) || null,
             hora_desde: x.hora_desde || null,
             hora_hasta: x.hora_hasta || null,
             desde: x.desde || null,
@@ -247,6 +251,20 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
         },
     ];
 
+    const selectorSucursal = (
+        <SearchSelect
+            label="Sucursal"
+            icon={null}
+            placeholder={deCarta ? 'Elige…' : 'Todas'}
+            value={d.sucursal_id}
+            onChange={(id: number | '') =>
+                id !== d.sucursal_id && form.setData({ ...d, sucursal_id: id, categoria_id: '', producto_id: '' })
+            }
+            error={form.errors.sucursal_id}
+            options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
+        />
+    );
+
     return (
         <AppLayout title="Promociones">
             <Head title="Promociones" />
@@ -307,6 +325,7 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
                         }
                         options={(Object.keys(ALCANCES) as Alcance[]).map((a) => ({ value: a, label: ALCANCES[a] }))}
                     />
+                    {deCarta && sucursales.length > 1 && selectorSucursal}
                     {d.alcance === 'categoria' && (
                         <Select
                             label="Categoría"
@@ -318,7 +337,9 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
                             error={form.errors.categoria_id}
                             options={[
                                 { value: '', label: 'Elige…' },
-                                ...categorias.map((c) => ({ value: c.id, label: c.nombre })),
+                                ...categorias
+                                    .filter((c) => c.sucursal_id === sucursalCarta)
+                                    .map((c) => ({ value: c.id, label: c.nombre })),
                             ]}
                         />
                     )}
@@ -329,10 +350,12 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
                             placeholder="Busca el producto…"
                             onChange={(id: number) => form.setData('producto_id', id ? Number(id) : '')}
                             error={form.errors.producto_id}
-                            options={productos.map((p) => ({ value: p.id, label: p.nombre }))}
+                            options={productos
+                                .filter((p) => p.sucursal_id === sucursalCarta)
+                                .map((p) => ({ value: p.id, label: p.nombre }))}
                         />
                     )}
-                    {d.alcance === 'todo' && <div />}
+                    {(d.alcance === 'todo' || sucursales.length > 1) && <div />}
 
                     <div className="col-span-2">
                         <p className="mb-1.5 text-sm font-medium text-gray-700">Días (ninguno marcado = todos)</p>
@@ -393,20 +416,7 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
                         onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('hasta', e.target.value)}
                         error={form.errors.hasta}
                     />
-                    {sucursales.length > 1 && (
-                        <Select
-                            label="Sucursal"
-                            icon={null}
-                            value={d.sucursal_id}
-                            onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                form.setData('sucursal_id', e.target.value ? Number(e.target.value) : '')
-                            }
-                            options={[
-                                { value: '', label: 'Todas' },
-                                ...sucursales.map((s) => ({ value: s.id, label: s.nombre })),
-                            ]}
-                        />
-                    )}
+                    {!deCarta && sucursales.length > 1 && selectorSucursal}
                     <label className="mt-6 flex items-center gap-2 text-sm text-gray-700">
                         <input
                             type="checkbox"

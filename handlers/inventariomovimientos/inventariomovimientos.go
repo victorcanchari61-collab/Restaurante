@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/areas"
 	"app/inventario"
 	"app/models"
@@ -64,6 +65,9 @@ func Registrar(r *web.Request) (models.InventarioMovimiento, *web.Response) {
 	}
 	if form.Tipo != models.MovAjuste && form.Cantidad.Sign() <= 0 {
 		return movimiento, web.Invalid("cantidad", "La cantidad debe ser mayor que 0.")
+	}
+	if fail := catalogo.Insumos.Revisar(r, sucursal.ID, &form.InsumoID, "insumo_id"); fail != nil {
+		return movimiento, fail
 	}
 
 	insumo, err := model.Query[models.Insumo]().WhereEq("id", form.InsumoID).First(r)

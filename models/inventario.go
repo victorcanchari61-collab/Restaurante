@@ -40,6 +40,8 @@ type Insumo struct {
 	RecetasCount *int `json:"recetas_count,omitzero" model:"count"`
 
 	Recetas []Receta `json:"recetas,omitzero" model:"has_many"`
+	// Las sucursales que usan el insumo: solo ellas lo ven y lo usan.
+	Sucursales []Sucursal `json:"sucursales,omitzero" model:"belongs_to_many"`
 }
 
 func (Insumo) TableName() string {

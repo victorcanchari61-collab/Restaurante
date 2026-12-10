@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/activos"
 	"app/handlers/areas"
 	"app/handlers/bancos"
@@ -98,6 +99,9 @@ func Registrar(r *web.Request) (models.Mantenimiento, *web.Response) {
 
 	plan, bien, fail := queSeMantiene(r, form, sucursal.ID)
 	if fail != nil {
+		return m, fail
+	}
+	if fail := catalogo.Proveedores.Revisar(r, sucursal.ID, form.ProveedorID, "proveedor_id"); fail != nil {
 		return m, fail
 	}
 
@@ -356,7 +360,8 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			proveedores, err = model.Query[models.Proveedor]().WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
+			proveedores, err = model.Query[models.Proveedor]().WhereIn("id", catalogo.Proveedores.De(sucursal.ID)).
+				WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {

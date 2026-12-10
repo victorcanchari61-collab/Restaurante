@@ -59,10 +59,14 @@ func guardar(r *web.Request, medio *models.MedioCobro) *web.Response {
 	if !models.CurrentUser(r).EnSucursal(form.SucursalID) {
 		return web.Invalid("sucursal_id", "Esa sucursal no es tuya.")
 	}
-	if _, err := bancos.Activa(r, form.CuentaID); err == bancos.ErrInactiva {
+	cuenta, err := bancos.Activa(r, form.CuentaID)
+	switch {
+	case err == bancos.ErrInactiva:
 		return web.Invalid("cuenta_id", "Esa cuenta no existe o está desactivada.")
-	} else if err != nil {
+	case err != nil:
 		return web.Fail(err)
+	case cuenta.EsBoveda():
+		return web.Invalid("cuenta_id", "Los cobros digitales no caen en una bóveda.")
 	}
 	repetido, err := model.Query[models.MedioCobro]().WhereEq("sucursal_id", form.SucursalID).
 		WhereEq("nombre", strings.TrimSpace(form.Nombre)).WhereNe("id", medio.ID).Exists(r)

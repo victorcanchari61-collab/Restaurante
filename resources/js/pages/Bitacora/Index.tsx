@@ -2,7 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { Ban, Eye, ScrollText, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type ChangeEvent, type ReactNode } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Badge, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import { Badge, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 
@@ -240,12 +240,11 @@ export default function BitacoraIndex({ registros, filtros, usuarios, sucursales
                                 ]}
                             />
                             {sucursales.length > 1 && (
-                                <Select
+                                <SearchSelect
                                     label="Sucursal"
+                                    clearable={false}
                                     value={f.sucursal_id}
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        buscar({ sucursal_id: Number(e.target.value) })
-                                    }
+                                    onChange={(id: number) => id !== f.sucursal_id && buscar({ sucursal_id: id })}
                                     options={[
                                         { value: 0, label: 'Todas' },
                                         ...sucursales.map((s) => ({ value: s.id, label: s.nombre })),

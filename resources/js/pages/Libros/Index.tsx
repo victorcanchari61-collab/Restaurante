@@ -2,7 +2,8 @@ import { Head, router } from '@inertiajs/react';
 import { Ban, FileDown, FileSpreadsheet, HandCoins, Landmark, ReceiptText, ShoppingCart } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Alert, Input, Seccion, Select, TarjetaResumen } from '@/components/ui';
+import { Alert, Input, Seccion, TarjetaResumen } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import AppLayout from '@/layouts/AppLayout';
 import { soles } from '@/lib/compras';
 
@@ -50,20 +51,12 @@ export default function LibrosIndex({ periodo, sucursales, elegidas, emisor, res
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-52">
-                                <Select
-                                    value={sucursal}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        ir(periodo, Number(e.target.value))
-                                    }
-                                    options={[
-                                        { value: 0, label: 'Todas las sucursales' },
-                                        ...sucursales.map((s) => ({ value: s.id, label: s.nombre })),
-                                    ]}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal}
+                                todas
+                                onCambiar={(id) => ir(periodo, id)}
+                            />
                         )}
                         <div className="w-44">
                             <Input

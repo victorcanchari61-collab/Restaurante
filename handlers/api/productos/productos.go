@@ -4,9 +4,9 @@ import (
 	"net/http"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/handlers/areas"
 	"app/handlers/productos"
 	"app/models"
 )
@@ -16,7 +16,12 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	list, err := model.Query[models.Producto]().With("categoria", "estacion").OrderBy("nombre").Get(r)
+	sucursal, fail := areas.SucursalDelUsuario(r)
+	if fail != nil {
+		return fail
+	}
+
+	list, err := productos.Listado(r, sucursal.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -29,58 +34,34 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	producto, err := model.FromRoute[models.Producto](r, "producto")
-	if err != nil {
-		return web.Fail(err)
+	producto, fail := productos.DelUsuario(r)
+	if fail != nil {
+		return fail
 	}
 
 	return web.JSON(map[string]any{"data": producto})
 }
 
 func Store(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.Can("producto.create")); err != nil {
-		return web.Fail(err)
-	}
-
-	form, err := productos.Validar(r, nil)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	var producto models.Producto
-	form.Fill(&producto)
-	if err := model.Create(r, &producto); err != nil {
-		return web.Fail(err)
+	producto, fail := productos.Crear(r)
+	if fail != nil {
+		return fail
 	}
 
 	return web.JSON(map[string]any{"data": producto}).WithStatus(http.StatusCreated)
 }
 
 func Update(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, models.Can("producto.edit")); err != nil {
-		return web.Fail(err)
-	}
-
-	producto, err := model.FromRoute[models.Producto](r, "producto")
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	form, err := productos.Validar(r, &producto)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	form.Fill(&producto)
-	if err := model.Save(r, &producto); err != nil {
-		return web.Fail(err)
+	producto, fail := productos.Actualizar(r)
+	if fail != nil {
+		return fail
 	}
 
 	return web.JSON(map[string]any{"data": producto})
 }
 
 func Destroy(r *web.Request) *web.Response {
-	if fail := productos.Eliminar(r); fail != nil {
+	if _, fail := productos.Eliminar(r); fail != nil {
 		return fail
 	}
 

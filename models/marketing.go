@@ -61,6 +61,9 @@ type Cupon struct {
 	Activo      bool            `json:"activo"`
 	CreatedAt   time.Time       `json:"created_at"`
 	UpdatedAt   time.Time       `json:"updated_at"`
+
+	// Las sucursales donde vale el cupón.
+	Sucursales []Sucursal `json:"sucursales,omitzero" model:"belongs_to_many"`
 }
 
 func (Cupon) TableName() string {

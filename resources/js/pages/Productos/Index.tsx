@@ -1,10 +1,11 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { ArrowDownWideNarrow, Banknote, ClipboardList, Edit, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
+import { ArrowDownWideNarrow, Banknote, ClipboardList, Copy, Edit, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { FoodCostBadge, type NivelFoodCost } from '@/components/inventario/FoodCost';
 import RecetaModal, { type InsumoReceta, type LineaReceta } from '@/components/inventario/RecetaModal';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Badge, Button, ConResumen, DataTable, Input, Modal, Select, Tabs } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select, Tabs } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -43,7 +44,14 @@ interface Costo {
     sin_receta: boolean;
 }
 
+interface Sucursal {
+    id: number;
+    nombre: string;
+}
+
 interface Props {
+    sucursal: Sucursal;
+    sucursales: Sucursal[];
     productos: Producto[];
     categorias: Categoria[];
     estaciones: Estacion[];
@@ -54,8 +62,12 @@ interface Props {
 const opciones = { preserveScroll: true, preserveState: true };
 const categoriaVacia = { nombre: '', orden: 0, activo: true };
 
-export default function Index({ productos, categorias, estaciones, insumos, costos }: Props) {
+export default function Index({ sucursal, sucursales, productos, categorias, estaciones, insumos, costos }: Props) {
     const puede = usePermisos();
+    const base = `/sucursales/${sucursal.id}`;
+    const otras = sucursales.filter((s) => s.id !== sucursal.id);
+    const [copiando, setCopiando] = useState(false);
+    const copiaForm = useForm({ origen_id: '' });
     const [tab, setTab] = useState<'productos' | 'categorias'>('productos');
 
     const [productoModal, setProductoModal] = useState<{ abierto: boolean; producto: Producto | null }>({
@@ -126,7 +138,7 @@ export default function Index({ productos, categorias, estaciones, insumos, cost
         }));
         const cerrar = { ...opciones, onSuccess: () => setProductoModal({ abierto: false, producto: null }) };
         if (productoModal.producto) productoForm.put(`/productos/${productoModal.producto.id}`, cerrar);
-        else productoForm.post('/productos', cerrar);
+        else productoForm.post(`${base}/productos`, cerrar);
     }
 
     function abrirCategoria(c: Categoria | null) {
@@ -144,7 +156,19 @@ export default function Index({ productos, categorias, estaciones, insumos, cost
         const editando = categoriaModal.categoria;
         const cerrar = { ...opciones, onSuccess: () => setCategoriaModal({ abierto: false, categoria: null }) };
         if (editando) categoriaForm.put(`/categorias/${editando.id}`, cerrar);
-        else categoriaForm.post('/categorias', cerrar);
+        else categoriaForm.post(`${base}/categorias`, cerrar);
+    }
+
+    function abrirCopia() {
+        copiaForm.clearErrors();
+        copiaForm.setData('origen_id', String(otras[0]?.id ?? ''));
+        setCopiando(true);
+    }
+
+    function copiar(e: FormEvent) {
+        e.preventDefault();
+        copiaForm.transform((data) => ({ origen_id: Number(data.origen_id) || null }));
+        copiaForm.post(`${base}/carta-copia`, { ...opciones, onSuccess: () => setCopiando(false) });
     }
 
     function confirmarEliminar() {
@@ -296,7 +320,26 @@ export default function Index({ productos, categorias, estaciones, insumos, cost
     return (
         <AppLayout title="Productos">
             <Head title="Productos" />
-            <PageHeader title="Productos" />
+            <PageHeader
+                title={`Productos · ${sucursal.nombre}`}
+                actions={
+                    <div className="flex items-center gap-2">
+                        {puede('producto.copiar') && otras.length > 0 && (
+                            <Button variant="secondary" onClick={abrirCopia}>
+                                <Copy className="h-4 w-4" />
+                                Copiar carta
+                            </Button>
+                        )}
+                        {sucursales.length > 1 && (
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/productos`)}
+                            />
+                        )}
+                    </div>
+                }
+            />
 
             <div className="mb-4">
                 <Tabs
@@ -522,6 +565,38 @@ export default function Index({ productos, categorias, estaciones, insumos, cost
                     </>
                 }
             />
+            <Modal
+                open={copiando}
+                onClose={() => setCopiando(false)}
+                title="Copiar carta"
+                size="sm"
+                footer={
+                    <>
+                        <Button variant="secondary" onClick={() => setCopiando(false)}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" form="form-copia" loading={copiaForm.processing}>
+                            Copiar
+                        </Button>
+                    </>
+                }
+            >
+                <form id="form-copia" onSubmit={copiar} className="space-y-3">
+                    <SearchSelect
+                        label="Copiar desde"
+                        icon={null}
+                        clearable={false}
+                        value={copiaForm.data.origen_id}
+                        onChange={(id: string) => copiaForm.setData('origen_id', id)}
+                        error={copiaForm.errors.origen_id}
+                        options={otras.map((s) => ({ value: String(s.id), label: s.nombre }))}
+                    />
+                    <p className="text-sm text-gray-600">
+                        Se agregan a {sucursal.nombre} las categorías, estaciones, productos y recetas que le falten. Lo
+                        que ya tiene con el mismo nombre no cambia.
+                    </p>
+                </form>
+            </Modal>
             <RecetaModal producto={receta} insumos={insumos} onClose={() => setReceta(null)} />
         </AppLayout>
     );

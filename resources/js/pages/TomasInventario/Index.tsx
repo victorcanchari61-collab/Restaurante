@@ -4,6 +4,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import AnularToma from '@/components/inventario/AnularToma';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -228,17 +229,11 @@ export default function TomasIndex({ sucursal, sucursales, tomas, categorias, ho
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/tomas-inventario`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/tomas-inventario`)}
+                            />
                         )}
                         {actual ? (
                             <Button onClick={() => router.visit(`/tomas-inventario/${actual.id}`)}>

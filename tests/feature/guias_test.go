@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"app/catalogo"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -128,6 +129,7 @@ func TestGuiaEntreLocalesSeAceptaYMueveElStockAlRecibirla(t *testing.T) {
 	origen := client.Create(factories.Sucursal)
 	destino := client.Create(factories.Sucursal)
 	arroz := insumoConCosto(t, client, "Arroz", "kg", "4")
+	asignar(t, client, catalogo.Insumos, origen.ID, arroz.ID)
 	conStock(t, client, &admin, origen.ID, arroz, "50")
 
 	web := client.ActingAs(&admin).From("/sucursales/" + itoa(origen.ID) + "/guias")
@@ -186,11 +188,14 @@ func TestGuiaEntreLocalesSeAceptaYMueveElStockAlRecibirla(t *testing.T) {
 	}
 	web.PostJSON(guia+"/anulacion", nil).AssertUnprocessable().AssertInvalid("guia")
 
+	// El destino no usaba el arroz: al recibirlo queda asignado.
+	client.AssertDatabaseMissing("insumo_sucursal", map[string]any{"insumo_id": arroz.ID, "sucursal_id": destino.ID})
 	recepcion := client.ActingAs(&admin).From("/sucursales/" + itoa(destino.ID) + "/guias")
 	recepcion.PostJSON(guia+"/recepcion", nil).AssertRedirect("/sucursales/" + itoa(destino.ID) + "/guias")
 	if !stockEn(t, client, origen.ID, arroz.ID, "30") || !stockEn(t, client, destino.ID, arroz.ID, "20") {
 		t.Fatal("el traslado debe sacar 20 kg del origen y meterlos al destino")
 	}
+	client.AssertDatabaseHas("insumo_sucursal", map[string]any{"insumo_id": arroz.ID, "sucursal_id": destino.ID})
 	client.AssertDatabaseHas("inventario_movimientos", map[string]any{"sucursal_id": destino.ID, "insumo_id": arroz.ID,
 		"tipo": models.MovEntrada, "motivo": "Guía T001-1"})
 	recepcion.PostJSON(guia+"/recepcion", nil).AssertUnprocessable().AssertInvalidMessage("guia", "La guía ya se recibió.")
@@ -284,6 +289,11 @@ func TestGuiaValidaDocumentosPesoYPuntos(t *testing.T) {
 	destino := client.Create(factories.Sucursal)
 	configurarGRE(t, client, admin, sucursal.ID)
 	arroz := insumoConCosto(t, client, "Arroz", "kg", "4")
+	asignar(t, client, catalogo.Insumos, sucursal.ID, arroz.ID)
+	pescado := insumoConCosto(t, client, "Pescado", "kg", "20")
+	asignar(t, client, catalogo.Insumos, destino.ID, pescado.ID)
+	proveedor := crear(t, client, &models.Proveedor{TipoDoc: "ruc", RazonSocial: "Mariscos SAC", Rubro: "otro", Activo: true})
+	asignar(t, client, catalogo.Proveedores, destino.ID, proveedor.ID)
 
 	ruta := "/api/sucursales/" + itoa(sucursal.ID) + "/guias"
 	api := client.ActingAs(&admin)
@@ -315,6 +325,12 @@ func TestGuiaValidaDocumentosPesoYPuntos(t *testing.T) {
 		AssertUnprocessable().AssertInvalidMessage("llegada_direccion", "El punto de llegada debe ser distinto del de partida.")
 	api.PostJSON(ruta, con(map[string]any{"items": []map[string]any{}})).AssertUnprocessable().
 		AssertInvalidMessage("items", "Agrega al menos un bien.")
+	// El insumo y el proveedor deben ser de la sucursal de origen.
+	api.PostJSON(ruta, con(map[string]any{"items": []map[string]any{{"insumo_id": pescado.ID, "cantidad": "1"}}})).
+		AssertUnprocessable().AssertInvalidMessage("items.0.insumo_id", "Ese insumo no está asignado a esta sucursal.")
+	api.PostJSON(ruta, con(map[string]any{"motivo": "06", "proveedor_id": proveedor.ID, "destinatario_tipo_doc": "6",
+		"destinatario_num_doc": "20111111111", "destinatario_nombre": "Mariscos SAC", "mover_stock": false})).
+		AssertUnprocessable().AssertInvalidMessage("proveedor_id", "Ese proveedor no está asignado a esta sucursal.")
 	api.PostJSON(ruta, con(map[string]any{"items": []map[string]any{{"descripcion": "Mesa", "cantidad": "1"}}})).
 		AssertUnprocessable().AssertInvalidMessage("items.0.insumo_id", "Para mover el stock, todos los bienes deben ser insumos.")
 	api.PostJSON(ruta, con(map[string]any{"motivo": "01", "destinatario_tipo_doc": "1", "destinatario_num_doc": "123",

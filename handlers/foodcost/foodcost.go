@@ -8,6 +8,7 @@ package foodcost
 
 import (
 	"context"
+	"net/http"
 	"slices"
 
 	"go.laravel.com/auth"
@@ -186,9 +187,9 @@ func consulta() *model.Builder[models.Producto] {
 	return model.Query[models.Producto]().With("categoria", "recetas.insumo")
 }
 
-// Platos costea toda la carta, por nombre, con los precios y el objetivo de la sucursal.
+// Platos costea la carta de la sucursal, por nombre, con sus precios y su objetivo.
 func Platos(ctx context.Context, sucursal models.Sucursal) ([]Plato, error) {
-	productos, err := consulta().OrderBy("nombre").Get(ctx)
+	productos, err := consulta().WhereEq("sucursal_id", sucursal.ID).OrderBy("nombre").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -201,25 +202,14 @@ func Platos(ctx context.Context, sucursal models.Sucursal) ([]Plato, error) {
 	return platos, nil
 }
 
-// DeLaSucursalActiva costea los productos con la sucursal con la que trabaja el usuario; nil si
-// aún no hay sucursales. Lo usa la carta de productos.
-func DeLaSucursalActiva(r *web.Request, productos []models.Producto) (map[int64]Plato, error) {
-	disponibles, err := sucursalactiva.Disponibles(r)
-	if err != nil {
-		return nil, err
-	}
-	elegida := sucursalactiva.Elegida(r, disponibles)
-	i := slices.IndexFunc(disponibles, func(s models.Sucursal) bool { return s.ID == elegida })
-	if i < 0 {
-		return nil, nil
-	}
-
+// Costos costea los productos de la sucursal por id; lo usa la carta de productos.
+func Costos(productos []models.Producto, sucursal models.Sucursal) map[int64]Plato {
 	platos := make(map[int64]Plato, len(productos))
 	for _, p := range productos {
-		platos[p.ID] = Costear(p, disponibles[i])
+		platos[p.ID] = Costear(p, sucursal)
 	}
 
-	return platos, nil
+	return platos
 }
 
 // Listado autoriza y costea la carta en la sucursal de la ruta; lo comparten la web y la API.
@@ -254,6 +244,9 @@ func Detalle(r *web.Request) (Plato, *web.Response) {
 	if err != nil {
 		return Plato{}, web.Fail(err)
 	}
+	if producto.SucursalID != sucursal.ID {
+		return Plato{}, web.Abort(http.StatusNotFound)
+	}
 	producto, err = consulta().WhereEq("id", producto.ID).First(r)
 	if err != nil {
 		return Plato{}, web.Fail(err)
@@ -287,7 +280,8 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			categorias, err = model.Query[models.Categoria]().OrderBy("orden").OrderBy("nombre").Get(ctx)
+			categorias, err = model.Query[models.Categoria]().WhereEq("sucursal_id", sucursal.ID).
+				OrderBy("orden").OrderBy("nombre").Get(ctx)
 			return err
 		},
 	)

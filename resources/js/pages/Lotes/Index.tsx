@@ -1,9 +1,9 @@
 import { Head, router } from '@inertiajs/react';
 import { CalendarCheck, CalendarClock, CalendarX, Infinity as SinFecha, Layers } from 'lucide-react';
-import { type ChangeEvent } from 'react';
 import Lotes, { diasParaVencer, type Lote } from '@/components/inventario/Lotes';
 import PageHeader from '@/components/PageHeader';
-import { ConResumen, Select } from '@/components/ui';
+import { ConResumen } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import AppLayout from '@/layouts/AppLayout';
 
 interface Props {
@@ -59,17 +59,11 @@ export default function LotesIndex({ sucursal, sucursales, lotes, hoy, por_vence
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/lotes`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/lotes`)}
+                            />
                         )}
                     </div>
                 }

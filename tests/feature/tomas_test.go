@@ -6,7 +6,9 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 
+	"app/catalogo"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -14,8 +16,10 @@ import (
 
 var permisosToma = []string{"toma.list", "toma.create", "toma.contar", "toma.cerrar", "toma.anular", "stock.movimiento"}
 
+// conStock asigna el insumo a la sucursal y le da entrada.
 func conStock(t *testing.T, client *laraveltest.Client, user *models.User, sucursalID int64, insumo models.Insumo, cantidad string) {
 	t.Helper()
+	asignar(t, client, catalogo.Insumos, sucursalID, insumo.ID)
 	client.ActingAs(user).PostJSON("/api/sucursales/"+itoa(sucursalID)+"/inventario-movimientos",
 		map[string]any{"insumo_id": insumo.ID, "tipo": "entrada", "cantidad": cantidad}).AssertCreated()
 }
@@ -56,6 +60,9 @@ func TestTomaDeInventarioAjustaElStockALoContado(t *testing.T) {
 	conStock(t, client, &admin, sucursal.ID, arroz, "10")
 	conStock(t, client, &admin, sucursal.ID, aceite, "5")
 	conStock(t, client, &admin, sucursal.ID, detergente, "3")
+	// Un insumo que la sucursal ya no usa no se cuenta, aunque le quede stock.
+	pescado := insumoConCosto(t, client, "Pescado", "kg", "20")
+	crear(t, client, &models.InsumoStock{InsumoID: pescado.ID, SucursalID: sucursal.ID, Cantidad: numeric.MustParse("7")})
 	api := client.ActingAs(&admin)
 	tomas := "/api/sucursales/" + itoa(sucursal.ID) + "/tomas-inventario"
 
@@ -139,6 +146,7 @@ func TestTomaLoNoContadoNoSeAjusta(t *testing.T) {
 	papa := insumoConCosto(t, client, "Papa", "kg", "1.5")
 	conStock(t, client, &admin, sucursal.ID, sal, "4")
 	conStock(t, client, &admin, sucursal.ID, azucar, "2")
+	asignar(t, client, catalogo.Insumos, sucursal.ID, papa.ID)
 	api := client.ActingAs(&admin)
 
 	api.PostJSON("/api/sucursales/"+itoa(sucursal.ID)+"/tomas-inventario", map[string]any{}).AssertCreated()
@@ -216,8 +224,11 @@ func TestTomasPidenPermisoYSucursal(t *testing.T) {
 	admin := userWithRole(t, client, models.RoleAdmin, permisosToma...)
 	sucursal := client.Create(factories.Sucursal)
 	otra := client.Create(factories.Sucursal)
-	insumoConCosto(t, client, "Arroz", "kg", "4")
+	arroz := insumoConCosto(t, client, "Arroz", "kg", "4")
 	tomas := "/api/sucursales/" + itoa(sucursal.ID) + "/tomas-inventario"
+	client.ActingAs(&admin).PostJSON(tomas, map[string]any{}).AssertUnprocessable().
+		AssertInvalidMessage("categoria", "No hay insumos que contar en esa categoría.")
+	asignar(t, client, catalogo.Insumos, sucursal.ID, arroz.ID)
 	client.ActingAs(&admin).PostJSON(tomas, map[string]any{}).AssertCreated()
 	toma := ultimaToma(t, client, sucursal.ID)
 	enToma := "/api/tomas-inventario/" + itoa(toma.ID)

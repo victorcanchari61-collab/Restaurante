@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/catalogo"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -23,6 +24,7 @@ func TestRequerimientoSeRevisaApruebaYAtiende(t *testing.T) {
 	api := client.ActingAs(&gerente)
 	api.PostJSON("/api/insumos", map[string]any{
 		"nombre": "Pollo", "categoria": "cocina", "unidad": "kg", "costo": "12", "perecible": true, "activo": true,
+		"sucursales": []int64{sucursal.ID},
 	}).AssertCreated()
 	pollo, err := model.Query[models.Insumo]().WhereEq("nombre", "Pollo").First(client.Context())
 	if err != nil {
@@ -92,6 +94,7 @@ func TestRequerimientoBaratoLoApruebaLaSucursal(t *testing.T) {
 	if err := model.Create(client.Context(), &insumo); err != nil {
 		t.Fatal(err)
 	}
+	asignar(t, client, catalogo.Insumos, sucursal.ID, insumo.ID)
 
 	admin := client.ActingAs(&administrador)
 	admin.PostJSON("/api/sucursales/"+itoa(sucursal.ID)+"/requerimientos", map[string]any{
@@ -127,6 +130,7 @@ func TestLotesSeGastanPorVencimientoYSeDanDeBaja(t *testing.T) {
 	if err := model.Create(client.Context(), &leche); err != nil {
 		t.Fatal(err)
 	}
+	asignar(t, client, catalogo.Insumos, sucursal.ID, leche.ID)
 
 	api := client.ActingAs(&admin)
 	movimientos := "/api/sucursales/" + itoa(sucursal.ID) + "/inventario-movimientos"

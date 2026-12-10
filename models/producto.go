@@ -8,6 +8,7 @@ import (
 
 type Producto struct {
 	ID          int64           `json:"id"`
+	SucursalID  int64           `json:"sucursal_id"`
 	CategoriaID int64           `json:"categoria_id"`
 	EstacionID  *int64          `json:"estacion_id"`
 	Nombre      string          `json:"nombre"`

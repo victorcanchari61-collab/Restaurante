@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/numeric"
 
 	"app/alertas"
+	"app/catalogo"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -64,8 +65,10 @@ func TestAlertasDeStockBajoYLotes(t *testing.T) {
 	almacenero := userWithRole(t, client, models.RoleAdmin, "stock.list")
 
 	insumo := func(nombre, minimo string, activo bool) models.Insumo {
-		return *crear(t, client, &models.Insumo{Nombre: nombre, Categoria: "cocina", Unidad: "kg",
+		i := crear(t, client, &models.Insumo{Nombre: nombre, Categoria: "cocina", Unidad: "kg",
 			StockMinimo: numeric.MustParse(minimo), Activo: activo})
+		asignar(t, client, catalogo.Insumos, sucursal.ID, i.ID)
+		return *i
 	}
 	stock := func(i models.Insumo, cantidad string) {
 		crear(t, client, &models.InsumoStock{InsumoID: i.ID, SucursalID: sucursal.ID, Cantidad: numeric.MustParse(cantidad)})
@@ -77,6 +80,9 @@ func TestAlertasDeStockBajoYLotes(t *testing.T) {
 	stock(insumo("Viejo", "3", false), "0")
 	// Sin fila de stock en la sucursal cuenta como cero.
 	insumo("Aceite", "1", true)
+	// Uno que la sucursal no usa no avisa, aunque no tenga stock en ella.
+	crear(t, client, &models.Insumo{Nombre: "Pescado", Categoria: "cocina", Unidad: "kg",
+		StockMinimo: numeric.MustParse("4"), Activo: true})
 
 	lote := func(vence *date.Date, cantidad string) {
 		crear(t, client, &models.InsumoLote{InsumoID: pollo.ID, SucursalID: sucursal.ID, VenceEn: vence,
@@ -391,6 +397,7 @@ func TestAlertasCriticasPrimeroYApiProtegida(t *testing.T) {
 
 	insumo := crear(t, client, &models.Insumo{Nombre: "Arroz", Categoria: "cocina", Unidad: "kg",
 		StockMinimo: numeric.MustParse("1"), Activo: true})
+	asignar(t, client, catalogo.Insumos, sucursal.ID, insumo.ID)
 	crear(t, client, &models.InsumoLote{InsumoID: insumo.ID, SucursalID: sucursal.ID, VenceEn: enDias(-1),
 		CantidadInicial: numeric.MustParse("1"), Cantidad: numeric.MustParse("1")})
 

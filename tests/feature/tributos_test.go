@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"app/catalogo"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -21,6 +22,7 @@ func proveedorRUC(t *testing.T, client *laraveltest.Client, ruc, nombre string, 
 	if err := model.Create(client.Context(), &p); err != nil {
 		t.Fatal(err)
 	}
+	asignarATodas(t, client, catalogo.Proveedores, p.ID)
 
 	return p
 }
@@ -31,6 +33,7 @@ func insumoSimple(t *testing.T, client *laraveltest.Client, nombre string) model
 	if err := model.Create(client.Context(), &i); err != nil {
 		t.Fatal(err)
 	}
+	asignarATodas(t, client, catalogo.Insumos, i.ID)
 
 	return i
 }
@@ -239,7 +242,7 @@ func TestFacturaConDetraccionAlCobrar(t *testing.T) {
 	}
 
 	// Un catering de S/ 1,500 para una empresa.
-	catering := crearProducto(t, client, crearCategoria(t, client, "Eventos").ID, "Catering 50 personas")
+	catering := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Eventos").ID, "Catering 50 personas")
 	cobro := pedidoPorCobrar(t, client, sucursal.ID, admin.ID, "1500")
 	pedidoID, _ := numeric.Parse(strings.Split(cobro, "/")[3])
 	item := models.PedidoItem{PedidoID: int64(pedidoID.Float64()), ProductoID: catering.ID, Nombre: catering.Nombre,

@@ -18,6 +18,7 @@ import type { CuentaPago } from '@/components/FuentePago';
 import PagoEnPartes, { pagoParaEnviar, type Parte } from '@/components/PagoEnPartes';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select, Tabs } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { DOCS_COMPRA, soles } from '@/lib/compras';
@@ -520,17 +521,11 @@ export default function MantenimientoIndex({
                 title={`Mantenimiento · ${sucursal.nombre}`}
                 actions={
                     sucursales.length > 1 && (
-                        <div className="w-48">
-                            <Select
-                                value={sucursal.id}
-                                icon={null}
-                                aria-label="Sucursal"
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                    router.get(`/sucursales/${e.target.value}/mantenimiento`)
-                                }
-                                options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                            />
-                        </div>
+                        <SucursalDePagina
+                            sucursales={sucursales}
+                            actual={sucursal.id}
+                            onCambiar={(id) => router.get(`/sucursales/${id}/mantenimiento`)}
+                        />
                     )
                 }
             />

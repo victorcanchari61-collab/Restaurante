@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/activos"
 	"app/handlers/bancos"
 	"app/handlers/compras"
@@ -91,6 +92,9 @@ func Atender(r *web.Request) (models.Requerimiento, *web.Response) {
 	form, err := r.Validate[AtencionForm]()
 	if err != nil {
 		return requerimiento, web.Fail(err)
+	}
+	if fail := catalogo.Proveedores.Revisar(r, requerimiento.SucursalID, form.ProveedorID, "proveedor_id"); fail != nil {
+		return requerimiento, fail
 	}
 
 	items := map[int64]models.RequerimientoItem{}

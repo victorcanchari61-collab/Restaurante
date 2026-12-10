@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/guias"
 	"app/inventario"
 	"app/models"
@@ -70,11 +71,15 @@ func Recibir(r *web.Request) (models.Guia, *web.Response) {
 }
 
 // trasladar saca los insumos del origen y los ingresa al destino (como un lote nuevo, al costo del
-// insumo), con la guía en el motivo del kardex.
+// insumo), con la guía en el motivo del kardex. El destino queda con los insumos asignados: si
+// recibe stock de ellos, los usa.
 func trasladar(ctx context.Context, g models.Guia, userID int64) error {
-	ids := make([]any, 0, len(g.Items))
+	ids := make([]int64, 0, len(g.Items))
 	for _, item := range g.Items {
 		ids = append(ids, *item.InsumoID)
+	}
+	if err := catalogo.Insumos.Asignar(ctx, *g.DestinoSucursalID, ids...); err != nil {
+		return err
 	}
 	insumos, err := model.Query[models.Insumo]().WhereIn("id", ids).Get(ctx)
 	if err != nil {

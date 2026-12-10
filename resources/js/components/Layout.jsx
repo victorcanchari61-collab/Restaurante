@@ -13,6 +13,7 @@ import BarraNavegacion from './BarraNavegacion';
 import { DegradadosIconos } from './iconos';
 import { BarraPestanas, ColumnaPestanas, usePestanasTrabajo } from './pestanas';
 import Sidebar from './Sidebar';
+import SelectorSucursal from './SelectorSucursal';
 import UserMenu from './UserMenu';
 import { cn } from './ui';
 
@@ -189,6 +190,7 @@ function Estructura({ children }) {
     const cuenta = (
         <>
             <BuscadorVistas onIr={abrir} />
+            <SelectorSucursal onIr={abrir} />
             <Alertas onIr={abrir} />
             <UserMenu
                 formato={formato}

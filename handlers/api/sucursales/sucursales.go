@@ -88,6 +88,9 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if fail := sucursales.SinCarta(r, sucursal.ID); fail != nil {
+		return fail
+	}
 
 	if err := model.Delete(r, &sucursal); err != nil {
 		return web.Fail(err)

@@ -1,8 +1,8 @@
 import { Head, router } from '@inertiajs/react';
 import { ArrowDownToLine, ArrowUpFromLine, History, PackageX, Scale, UtensilsCrossed } from 'lucide-react';
-import { type ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Badge, ConResumen, DataTable, SearchSelect, Select } from '@/components/ui';
+import { Badge, ConResumen, DataTable, SearchSelect } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { cantidadTexto } from '@/lib/inventario';
@@ -180,17 +180,11 @@ export default function KardexIndex({ sucursal, sucursales, movimientos, insumos
                             />
                         </div>
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        ir(Number(e.target.value), filtro.insumo)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => ir(id, filtro.insumo)}
+                            />
                         )}
                     </div>
                 }

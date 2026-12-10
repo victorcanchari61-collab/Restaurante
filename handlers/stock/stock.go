@@ -3,6 +3,7 @@ package stock
 
 import (
 	"context"
+	"slices"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
@@ -11,31 +12,40 @@ import (
 	"go.laravel.com/task"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/areas"
 	"app/handlers/sucursalactiva"
 	"app/models"
 )
 
-// Fila es un insumo con lo que hay de él en la sucursal y cuánto vale eso al costo.
+// Fila es un insumo con lo que hay de él en la sucursal y cuánto vale eso al costo. Asignado dice si
+// la sucursal lo usa; uno que ya no tiene asignado aparece solo mientras le quede stock.
 type Fila struct {
 	models.Insumo
 	Cantidad numeric.Decimal `json:"cantidad"`
 	Valor    numeric.Decimal `json:"valor"`
+	Asignado bool            `json:"asignado"`
 }
 
 type Filtro struct {
 	Insumo int64 `json:"insumo"`
 }
 
-// DeSucursal lista los insumos activos (y los inactivos que aún tienen stock) con su saldo en la sucursal.
+// DeSucursal lista los insumos activos asignados a la sucursal (y los inactivos o no asignados que aún
+// tienen stock) con su saldo en ella.
 func DeSucursal(ctx context.Context, sucursalID int64) ([]Fila, error) {
 	var (
-		insumos []models.Insumo
-		stocks  []models.InsumoStock
+		insumos   []models.Insumo
+		stocks    []models.InsumoStock
+		asignados []int64
 	)
 	err := task.Run(ctx,
 		func(ctx context.Context) (err error) {
 			insumos, err = model.Query[models.Insumo]().OrderBy("nombre").Get(ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			asignados, err = catalogo.Insumos.De(sucursalID).Pluck[int64](ctx, "insumo_id")
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -51,16 +61,26 @@ func DeSucursal(ctx context.Context, sucursalID int64) ([]Fila, error) {
 	for _, s := range stocks {
 		saldo[s.InsumoID] = s.Cantidad
 	}
+	usa := make(map[int64]bool, len(asignados))
+	for _, id := range asignados {
+		usa[id] = true
+	}
 	filas := make([]Fila, 0, len(insumos))
 	for _, i := range insumos {
 		cantidad := saldo[i.ID]
-		if !i.Activo && cantidad.IsZero() {
+		asignado := usa[i.ID]
+		if (!i.Activo || !asignado) && cantidad.IsZero() {
 			continue
 		}
-		filas = append(filas, Fila{Insumo: i, Cantidad: cantidad, Valor: cantidad.Mul(i.Costo).Round(2)})
+		filas = append(filas, Fila{Insumo: i, Cantidad: cantidad, Valor: cantidad.Mul(i.Costo).Round(2), Asignado: asignado})
 	}
 
 	return filas, nil
+}
+
+// Asignadas deja solo los insumos que la sucursal usa: los que se piden o se cuentan.
+func Asignadas(filas []Fila) []Fila {
+	return slices.DeleteFunc(filas, func(f Fila) bool { return !f.Asignado })
 }
 
 // Kardex trae los últimos movimientos de la sucursal, de un insumo si se pide.

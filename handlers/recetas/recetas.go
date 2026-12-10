@@ -14,6 +14,8 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
+	"app/handlers/productos"
 	"app/models"
 	"app/reglas"
 )
@@ -49,9 +51,9 @@ func Guardar(r *web.Request) (models.Producto, *web.Response) {
 		return models.Producto{}, web.Fail(err)
 	}
 
-	producto, err := model.FromRoute[models.Producto](r, "producto")
-	if err != nil {
-		return producto, web.Fail(err)
+	producto, fail := productos.DelUsuario(r)
+	if fail != nil {
+		return producto, fail
 	}
 
 	form, err := r.Validate[RecetaForm]()
@@ -59,9 +61,21 @@ func Guardar(r *web.Request) (models.Producto, *web.Response) {
 		return producto, web.Fail(err)
 	}
 
+	ids := make([]int64, len(form.Insumos))
+	for i, item := range form.Insumos {
+		ids[i] = item.InsumoID
+	}
+	asignados, err := catalogo.Insumos.Asignados(r, producto.SucursalID, ids)
+	if err != nil {
+		return producto, web.Fail(err)
+	}
+
 	var invalidos validation.Errors
 	vistos := map[int64]bool{}
 	for i, item := range form.Insumos {
+		if !asignados[item.InsumoID] {
+			invalidos.Add(fmt.Sprintf("insumos.%d.insumo_id", i), catalogo.Insumos.NoAsignado())
+		}
 		if item.Cantidad.Sign() <= 0 {
 			invalidos.Add(fmt.Sprintf("insumos.%d.cantidad", i), "La cantidad debe ser mayor que 0.")
 		}

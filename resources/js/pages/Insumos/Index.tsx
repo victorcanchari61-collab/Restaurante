@@ -2,6 +2,15 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Boxes, Coins, Edit, Ruler, Tags, Trash2, TriangleAlert } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
+import {
+    FiltroSucursal,
+    SucursalesCampo,
+    SucursalesChips,
+    filtrarPorSucursal,
+    nombresSucursales,
+    sucursalesIniciales,
+    type SucursalCatalogo,
+} from '@/components/SucursalesCatalogo';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
@@ -19,12 +28,16 @@ interface Insumo {
     stock_minimo: string;
     activo: boolean;
     recetas_count?: number;
+    sucursales?: SucursalCatalogo[];
 }
 
 interface Props {
     insumos: Insumo[];
     unidades: string[];
     categorias: string[];
+    sucursales: SucursalCatalogo[];
+    sucursal_activa: number;
+    filtros: { sucursal: number };
 }
 
 const vacio = {
@@ -35,10 +48,11 @@ const vacio = {
     costo: '',
     stock_minimo: '',
     activo: true,
+    sucursales: [] as number[],
 };
 const opciones = { preserveScroll: true };
 
-export default function Index({ insumos, unidades, categorias }: Props) {
+export default function Index({ insumos, unidades, categorias, sucursales, sucursal_activa, filtros }: Props) {
     const puede = usePermisos();
     const [editando, setEditando] = useState<Insumo | null>(null);
     const [abierto, setAbierto] = useState(false);
@@ -59,8 +73,9 @@ export default function Index({ insumos, unidades, categorias }: Props) {
                       costo: String(Number(insumo.costo)),
                       stock_minimo: String(Number(insumo.stock_minimo)),
                       activo: insumo.activo,
+                      sucursales: sucursalesIniciales(insumo, sucursal_activa),
                   }
-                : vacio,
+                : { ...vacio, sucursales: sucursalesIniciales(null, sucursal_activa) },
         );
         setAbierto(true);
     }
@@ -124,6 +139,12 @@ export default function Index({ insumos, unidades, categorias }: Props) {
                     '—'
                 ),
         },
+        {
+            key: 'sucursales',
+            label: 'Sucursales',
+            getSearchValue: (i: Insumo) => nombresSucursales(i.sucursales),
+            render: (i: Insumo) => <SucursalesChips sucursales={i.sucursales} />,
+        },
         { key: 'recetas_count', label: 'En recetas', align: 'right', render: (i: Insumo) => i.recetas_count ?? 0 },
         {
             key: 'activo',
@@ -171,7 +192,18 @@ export default function Index({ insumos, unidades, categorias }: Props) {
             />
 
             <ConResumen cifras={cifrasDe.insumos(insumos)}>
-                <DataTable columns={columnas} rows={insumos} searchPlaceholder="Buscar insumos..." />
+                <DataTable
+                    columns={columnas}
+                    rows={insumos}
+                    searchPlaceholder="Buscar insumos..."
+                    filtrosExtraActivos={filtros.sucursal ? 1 : 0}
+                    onRestablecerFiltrosExtra={() => filtrarPorSucursal('/insumos', 0)}
+                    filtrosExtra={
+                        sucursales.length > 1 ? (
+                            <FiltroSucursal ruta="/insumos" sucursales={sucursales} valor={filtros.sucursal} />
+                        ) : null
+                    }
+                />
             </ConResumen>
 
             <Modal
@@ -244,6 +276,12 @@ export default function Index({ insumos, unidades, categorias }: Props) {
                             error={form.errors.stock_minimo}
                         />
                     </div>
+                    <SucursalesCampo
+                        sucursales={sucursales}
+                        value={form.data.sucursales}
+                        onChange={(ids) => form.setData('sucursales', ids)}
+                        error={form.errors.sucursales}
+                    />
                     <label className="flex items-center gap-2 text-sm text-gray-700">
                         <input
                             type="checkbox"

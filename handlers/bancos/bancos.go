@@ -4,6 +4,7 @@ package bancos
 
 import (
 	"context"
+	"net/http"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -62,15 +63,21 @@ type ConSaldo struct {
 	Saldo numeric.Decimal `json:"saldo"`
 }
 
-func Listado(ctx context.Context) ([]ConSaldo, error) {
-	cuentas, err := model.Query[models.Cuenta]().OrderByDesc("activo").OrderBy("nombre").Get(ctx)
+// Listado son las cuentas que ve el usuario, con su saldo: quien tiene sucursal fija no ve las
+// bóvedas de las otras. Sin usuario, todas.
+func Listado(ctx context.Context, user *models.User) ([]ConSaldo, error) {
+	query := model.Query[models.Cuenta]().OrderByDesc("activo").OrderBy("nombre")
+	if user != nil && user.SucursalID != nil {
+		query = query.WhereRaw("(sucursal_id is null or sucursal_id = ?)", *user.SucursalID)
+	}
+	cuentas, err := query.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	lista := make([]ConSaldo, len(cuentas))
 	for i, c := range cuentas {
-		saldo, err := Saldo(ctx, c)
+		saldo, err := c.Saldo(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -80,14 +87,35 @@ func Listado(ctx context.Context) ([]ConSaldo, error) {
 	return lista, nil
 }
 
-// Movimientos trae los últimos movimientos, de una cuenta o de todas (cuentaID 0).
-func Movimientos(ctx context.Context, cuentaID int64) ([]models.CuentaMovimiento, error) {
+// Movimientos trae los últimos movimientos, de una cuenta o de todas las que ve el usuario (cuentaID 0).
+func Movimientos(ctx context.Context, user *models.User, cuentaID int64) ([]models.CuentaMovimiento, error) {
 	query := model.Query[models.CuentaMovimiento]().With("user").OrderByDesc("fecha").OrderByDesc("id").Limit(1000)
 	if cuentaID > 0 {
 		query = query.WhereEq("cuenta_id", cuentaID)
+	} else if user.SucursalID != nil {
+		query = query.WhereRaw("cuenta_id not in (select id from cuentas where sucursal_id is not null and sucursal_id <> ?)",
+			*user.SucursalID)
 	}
 
 	return query.Get(ctx)
+}
+
+// Visible dice si el usuario ve la cuenta: las bóvedas solo quien trabaja en su sucursal.
+func Visible(r *web.Request, cuenta models.Cuenta) bool {
+	return cuenta.SucursalID == nil || models.CurrentUser(r).EnSucursal(*cuenta.SucursalID)
+}
+
+// DeRuta carga la cuenta de la ruta; la bóveda de otra sucursal responde 404.
+func DeRuta(r *web.Request) (models.Cuenta, *web.Response) {
+	cuenta, err := model.FromRoute[models.Cuenta](r, "cuenta")
+	if err != nil {
+		return cuenta, web.Fail(err)
+	}
+	if !Visible(r, cuenta) {
+		return cuenta, web.Abort(http.StatusNotFound)
+	}
+
+	return cuenta, nil
 }
 
 // Crear, Actualizar y Eliminar los comparten la web y la API.
@@ -115,9 +143,12 @@ func Actualizar(r *web.Request) (models.Cuenta, *web.Response) {
 		return models.Cuenta{}, web.Fail(err)
 	}
 
-	cuenta, err := model.FromRoute[models.Cuenta](r, "cuenta")
-	if err != nil {
-		return cuenta, web.Fail(err)
+	cuenta, fail := DeRuta(r)
+	if fail != nil {
+		return cuenta, fail
+	}
+	if cuenta.EsBoveda() {
+		return cuenta, web.Invalid("nombre", "La bóveda de la sucursal no se edita.")
 	}
 
 	form, err := r.Validate[CuentaForm]()
@@ -138,9 +169,12 @@ func Eliminar(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	cuenta, err := model.FromRoute[models.Cuenta](r, "cuenta")
-	if err != nil {
-		return web.Fail(err)
+	cuenta, fail := DeRuta(r)
+	if fail != nil {
+		return fail
+	}
+	if cuenta.EsBoveda() {
+		return web.Invalid("cuenta", "La bóveda de la sucursal no se elimina.")
 	}
 
 	usada, err := model.Query[models.CuentaMovimiento]().WhereEq("cuenta_id", cuenta.ID).Exists(r)
@@ -171,11 +205,11 @@ func Index(r *web.Request) *web.Response {
 	)
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
-			cuentas, err = Listado(ctx)
+			cuentas, err = Listado(ctx, models.CurrentUser(r))
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			movimientos, err = Movimientos(ctx, 0)
+			movimientos, err = Movimientos(ctx, models.CurrentUser(r), 0)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -241,7 +275,9 @@ func idsDe(sucursales []models.Sucursal) []any {
 	return ids
 }
 
-// Activas son las cuentas de las que se puede pagar, para elegir en los formularios.
+// Activas son las cuentas de las que se puede pagar, para elegir en los formularios. Las bóvedas no:
+// el efectivo se paga desde la caja.
 func Activas(ctx context.Context) ([]models.Cuenta, error) {
-	return model.Query[models.Cuenta]().WhereEq("activo", true).OrderBy("nombre").Get(ctx)
+	return model.Query[models.Cuenta]().WhereEq("activo", true).WhereNe("tipo", models.CuentaBoveda).
+		OrderBy("nombre").Get(ctx)
 }

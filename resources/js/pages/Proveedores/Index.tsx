@@ -2,6 +2,15 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { CircleCheck, CircleX, Edit, Phone, Trash2, Truck } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
+import {
+    FiltroSucursal,
+    SucursalesCampo,
+    SucursalesChips,
+    filtrarPorSucursal,
+    nombresSucursales,
+    sucursalesIniciales,
+    type SucursalCatalogo,
+} from '@/components/SucursalesCatalogo';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
@@ -23,11 +32,15 @@ interface Proveedor {
     exento_retencion: boolean;
     activo: boolean;
     compras_count?: number;
+    sucursales?: SucursalCatalogo[];
 }
 
 interface Props {
     proveedores: Proveedor[];
     rubros: string[];
+    sucursales: SucursalCatalogo[];
+    sucursal_activa: number;
+    filtros: { sucursal: number };
 }
 
 const vacio = {
@@ -43,12 +56,13 @@ const vacio = {
     dias_credito: '0',
     exento_retencion: false,
     activo: true,
+    sucursales: [] as number[],
 };
-type Campo = Exclude<keyof typeof vacio, 'activo' | 'exento_retencion'>;
+type Campo = Exclude<keyof typeof vacio, 'activo' | 'exento_retencion' | 'sucursales'>;
 const opciones = { preserveScroll: true };
 const colores = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7c3aed', '#94a3b8'];
 
-export default function ProveedoresIndex({ proveedores, rubros }: Props) {
+export default function ProveedoresIndex({ proveedores, rubros, sucursales, sucursal_activa, filtros }: Props) {
     const puede = usePermisos();
     const [editando, setEditando] = useState<Proveedor | null>(null);
     const [abierto, setAbierto] = useState(false);
@@ -74,8 +88,9 @@ export default function ProveedoresIndex({ proveedores, rubros }: Props) {
                       dias_credito: String(p.dias_credito),
                       exento_retencion: p.exento_retencion,
                       activo: p.activo,
+                      sucursales: sucursalesIniciales(p, sucursal_activa),
                   }
-                : vacio,
+                : { ...vacio, sucursales: sucursalesIniciales(null, sucursal_activa) },
         );
         setAbierto(true);
     }
@@ -193,6 +208,12 @@ export default function ProveedoresIndex({ proveedores, rubros }: Props) {
             align: 'right',
             render: (p: Proveedor) => (p.dias_credito > 0 ? `${p.dias_credito} días` : 'Contado'),
         },
+        {
+            key: 'sucursales',
+            label: 'Sucursales',
+            getSearchValue: (p: Proveedor) => nombresSucursales(p.sucursales),
+            render: (p: Proveedor) => <SucursalesChips sucursales={p.sucursales} />,
+        },
         { key: 'compras_count', label: 'Compras', align: 'right', render: (p: Proveedor) => p.compras_count ?? 0 },
         {
             key: 'activo',
@@ -258,6 +279,13 @@ export default function ProveedoresIndex({ proveedores, rubros }: Props) {
                     columns={columnas}
                     rows={proveedores}
                     searchPlaceholder="Buscar por nombre, RUC o contacto..."
+                    filtrosExtraActivos={filtros.sucursal ? 1 : 0}
+                    onRestablecerFiltrosExtra={() => filtrarPorSucursal('/proveedores', 0)}
+                    filtrosExtra={
+                        sucursales.length > 1 ? (
+                            <FiltroSucursal ruta="/proveedores" sucursales={sucursales} valor={filtros.sucursal} />
+                        ) : null
+                    }
                 />
             </ConResumen>
 
@@ -309,6 +337,14 @@ export default function ProveedoresIndex({ proveedores, rubros }: Props) {
                     <Input label="Días de crédito" type="number" min="0" step="1" {...campo('dias_credito')} />
                     <div className="col-span-2">
                         <Input label="Dirección" opcional {...campo('direccion')} />
+                    </div>
+                    <div className="col-span-2">
+                        <SucursalesCampo
+                            sucursales={sucursales}
+                            value={form.data.sucursales}
+                            onChange={(ids) => form.setData('sucursales', ids)}
+                            error={form.errors.sucursales}
+                        />
                     </div>
                     <label className="col-span-2 flex items-center gap-2 text-sm text-gray-700">
                         <input

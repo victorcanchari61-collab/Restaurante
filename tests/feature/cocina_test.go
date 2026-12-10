@@ -17,8 +17,8 @@ func TestCocinaPreparaYElMozoEntrega(t *testing.T) {
 	cocinero := userWithRole(t, client, models.RoleCocinero, "cocina.list", "cocina.preparar")
 	sucursal := client.Create(factories.Sucursal)
 	mesa := crearMesa(t, client, crearArea(t, client, sucursal.ID, "Salón").ID, "7")
-	parrilla := crearEstacion(t, client, "Parrilla")
-	anticucho := crearProducto(t, client, crearCategoria(t, client, "Entradas").ID, "Anticucho")
+	parrilla := crearEstacion(t, client, sucursal.ID, "Parrilla")
+	anticucho := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Entradas").ID, "Anticucho")
 	if err := model.Update(client.Context(), &anticucho, db.Values{"estacion_id": parrilla.ID}); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestCocinaSoloVeSuSucursal(t *testing.T) {
 	asignarSucursal(t, client, &cocinero, sucursal.ID)
 	mesero := userWithRole(t, client, models.RoleMesero, "pedido.list", "pedido.create")
 	mesa := crearMesa(t, client, crearArea(t, client, otra.ID, "Terraza").ID, "1")
-	ceviche := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Ceviche")
+	ceviche := crearProducto(t, client, crearCategoria(t, client, otra.ID, "Fondos").ID, "Ceviche")
 
 	salon := client.ActingAs(&mesero)
 	salon.PostJSON("/api/mesas/"+itoa(mesa.ID)+"/pedidos", map[string]any{"personas": 1}).AssertCreated()

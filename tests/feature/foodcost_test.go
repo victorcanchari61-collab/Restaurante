@@ -26,8 +26,8 @@ func insumoConCosto(t *testing.T, client *laraveltest.Client, nombre, unidad, co
 func platoConPrecio(t *testing.T, client *laraveltest.Client, categoriaID int64, nombre, precio string,
 	receta ...models.Receta) models.Producto {
 	t.Helper()
-	producto := models.Producto{CategoriaID: categoriaID, Nombre: nombre, Precio: numeric.MustParse(precio), Activo: true}
-	if err := model.Create(client.Context(), &producto); err != nil {
+	producto := crearProducto(t, client, categoriaID, nombre)
+	if err := model.Update(client.Context(), &producto, db.Values{"precio": precio}); err != nil {
 		t.Fatal(err)
 	}
 	for i := range receta {
@@ -50,7 +50,7 @@ func TestCostoPorPlatoSaleDeLaRecetaYDelPrecioSinIGV(t *testing.T) {
 	client := tests.New(t)
 	admin := userWithRole(t, client, models.RoleAdmin, "foodcost.list", "foodcost.edit", "producto.list")
 	sucursal := client.Create(factories.Sucursal)
-	fondos := crearCategoria(t, client, "Fondos")
+	fondos := crearCategoria(t, client, sucursal.ID, "Fondos")
 	lomoFino := insumoConCosto(t, client, "Lomo fino", "kg", "45")
 	arroz := insumoConCosto(t, client, "Arroz", "kg", "4.5")
 	lechuga := insumoConCosto(t, client, "Lechuga", "und", "0")

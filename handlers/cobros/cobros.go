@@ -370,7 +370,7 @@ func descontar(ctx context.Context, pedido *models.Pedido, form CobroForm) (desc
 
 	pedido.CuponID, pedido.CuponDescuento = nil, numeric.Decimal{}
 	if form.Cupon != nil && strings.TrimSpace(*form.Cupon) != "" {
-		cupon, monto, motivo, err := descuentos.Cupon(ctx, *form.Cupon, queda)
+		cupon, monto, motivo, err := descuentos.Cupon(ctx, *form.Cupon, pedido.SucursalID, queda)
 		if err != nil || motivo != "" {
 			if motivo != "" {
 				return d, web.Invalid("cupon", motivo), nil

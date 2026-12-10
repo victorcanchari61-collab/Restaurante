@@ -2,7 +2,8 @@ import { Head, router } from '@inertiajs/react';
 import { HandCoins, Receipt, Scale, ShoppingCart, TrendingUp } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Button, Card, Input, Reparto, Select, TarjetaResumen } from '@/components/ui';
+import { Button, Card, Input, Reparto, TarjetaResumen } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { CATEGORIAS_GASTO, METODOS, soles } from '@/lib/compras';
@@ -85,17 +86,11 @@ export default function ReportesIndex({ sucursal, sucursales, reporte, hoy }: Pr
                 title={`Reportes · ${sucursal.nombre}`}
                 actions={
                     sucursales.length > 1 && (
-                        <div className="w-48">
-                            <Select
-                                value={sucursal.id}
-                                icon={null}
-                                aria-label="Sucursal"
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                    router.get(`/sucursales/${e.target.value}/reportes`, { desde, hasta })
-                                }
-                                options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                            />
-                        </div>
+                        <SucursalDePagina
+                            sucursales={sucursales}
+                            actual={sucursal.id}
+                            onCambiar={(id) => router.get(`/sucursales/${id}/reportes`, { desde, hasta })}
+                        />
                     )
                 }
             />

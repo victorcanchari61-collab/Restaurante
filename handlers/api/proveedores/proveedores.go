@@ -15,7 +15,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	lista, err := proveedores.Listado(r)
+	lista, _, err := proveedores.Listado(r)
 	if err != nil {
 		return web.Fail(err)
 	}

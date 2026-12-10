@@ -48,6 +48,11 @@ func registrar(ctx context.Context, mov *models.CuentaMovimiento) error {
 		mov.Concepto = mov.Concepto[:150]
 	}
 	mov.Monto = mov.Monto.Round(2)
+	if mov.Tipo == models.CuentaEgreso {
+		if err := cajas.Alcanza(ctx, mov.CuentaID, mov.Monto); err != nil {
+			return err
+		}
+	}
 	mov.Estado = models.MovimientoVigente
 
 	return model.Create(ctx, mov)
@@ -157,7 +162,8 @@ func RevisarOperacion(ctx context.Context, cuentaID int64, operacion *string, ca
 }
 
 // Anular deja sin efecto el movimiento, y también su pareja si es una transferencia. Si era un
-// depósito de la caja, el efectivo vuelve a esa caja si sigue abierta.
+// depósito de la caja, el efectivo vuelve a esa caja si sigue abierta. Una entrada a la bóveda no se
+// anula si su efectivo ya salió (cajas.ErrBovedaSinSaldo).
 func Anular(ctx context.Context, movID, userID int64) error {
 	mov, err := model.Query[models.CuentaMovimiento]().WhereEq("id", movID).First(ctx)
 	if err != nil || mov.Estado == models.MovimientoAnulado {
@@ -168,6 +174,16 @@ func Anular(ctx context.Context, movID, userID int64) error {
 	if mov.ParejaID != nil {
 		ids = append(ids, *mov.ParejaID)
 	}
+	entradas, err := model.Query[models.CuentaMovimiento]().WhereIn("id", ids).
+		WhereEq("tipo", models.CuentaIngreso).Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, e := range entradas {
+		if err := cajas.Alcanza(ctx, e.CuentaID, e.Monto); err != nil {
+			return err
+		}
+	}
 	if _, err := model.Query[models.CuentaMovimiento]().WhereIn("id", ids).
 		Update(ctx, db.Values{"estado": models.MovimientoAnulado}); err != nil {
 		return err
@@ -177,25 +193,6 @@ func Anular(ctx context.Context, movID, userID int64) error {
 	}
 
 	return nil
-}
-
-// Saldo es el inicial más lo que entró menos lo que salió, sin lo anulado.
-func Saldo(ctx context.Context, cuenta models.Cuenta) (numeric.Decimal, error) {
-	suma := func(tipo string) (numeric.Decimal, error) {
-		return model.Query[models.CuentaMovimiento]().
-			WhereEq("cuenta_id", cuenta.ID).WhereEq("tipo", tipo).WhereEq("estado", models.MovimientoVigente).
-			Sum[numeric.Decimal](ctx, "monto")
-	}
-	entro, err := suma(models.CuentaIngreso)
-	if err != nil {
-		return entro, err
-	}
-	salio, err := suma(models.CuentaEgreso)
-	if err != nil {
-		return salio, err
-	}
-
-	return cuenta.SaldoInicial.Add(entro).Sub(salio).Round(2), nil
 }
 
 // RevisarFuente valida de dónde sale un pago: de la caja (solo efectivo) o de una cuenta (no
@@ -233,6 +230,8 @@ func ErrorDeFuente(err error) *web.Response {
 		return web.Invalid("desde_caja", "No hay caja abierta en esta sucursal.")
 	case ErrInactiva:
 		return web.Invalid("cuenta_id", "Esa cuenta no existe o está desactivada.")
+	case cajas.ErrBovedaSinSaldo:
+		return web.Invalid("cuenta_id", "La bóveda no tiene ese efectivo.")
 	}
 
 	return nil

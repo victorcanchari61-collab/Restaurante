@@ -3,6 +3,7 @@ import { Ban, Eye, Gift, Receipt, TrendingUp, Wallet } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { Badge, ConResumen, DataTable, Input, Reparto, Select, TarjetaResumen } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { TIPOS_PEDIDO, type TipoPedido } from '@/lib/pedidos';
@@ -181,19 +182,16 @@ export default function VentasIndex({ sucursal, sucursales, filtros, pedidos, re
                 title={`Historial de ventas · ${sucursal.nombre}`}
                 actions={
                     sucursales.length > 1 && (
-                        <div className="w-48">
-                            <Select
-                                value={sucursal.id}
-                                icon={null}
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                    router.get(`/sucursales/${e.target.value}/ventas`, {
-                                        desde: f.desde,
-                                        hasta: f.hasta,
-                                    })
-                                }
-                                options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                            />
-                        </div>
+                        <SucursalDePagina
+                            sucursales={sucursales}
+                            actual={sucursal.id}
+                            onCambiar={(id) =>
+                                router.get(`/sucursales/${id}/ventas`, {
+                                    desde: f.desde,
+                                    hasta: f.hasta,
+                                })
+                            }
+                        />
                     )
                 }
             />

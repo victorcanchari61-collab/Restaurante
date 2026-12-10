@@ -42,6 +42,8 @@ type Proveedor struct {
 
 	ComprasCount *int     `json:"compras_count,omitzero" model:"count"`
 	Compras      []Compra `json:"compras,omitzero" model:"has_many"`
+	// Las sucursales que le compran: solo ellas lo ven y lo usan.
+	Sucursales []Sucursal `json:"sucursales,omitzero" model:"belongs_to_many"`
 }
 
 func (Proveedor) TableName() string {

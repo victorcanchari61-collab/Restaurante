@@ -3,6 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, History, MessageSquare, Scale } from 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -21,6 +22,7 @@ interface Fila {
     activo: boolean;
     cantidad: string;
     valor: string;
+    asignado: boolean;
 }
 
 interface Props {
@@ -92,7 +94,12 @@ export default function StockIndex({ sucursal, sucursales, insumos, hoy }: Props
         {
             key: 'nombre',
             label: 'Insumo',
-            render: (f: Fila) => <span className="font-medium text-warm-900">{f.nombre}</span>,
+            render: (f: Fila) => (
+                <span className="inline-flex items-center gap-2 font-medium text-warm-900">
+                    {f.nombre}
+                    {!f.asignado && <Badge variant="gray">Sin asignar</Badge>}
+                </span>
+            ),
         },
         {
             key: 'categoria',
@@ -149,7 +156,7 @@ export default function StockIndex({ sucursal, sucursales, insumos, hoy }: Props
             label: 'Acciones',
             actions: (f: Fila) => (
                 <>
-                    {puede('stock.movimiento') && (
+                    {puede('stock.movimiento') && f.asignado && (
                         <>
                             <button
                                 aria-label="Entrada"
@@ -212,17 +219,11 @@ export default function StockIndex({ sucursal, sucursales, insumos, hoy }: Props
                             />
                         </div>
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/stock`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/stock`)}
+                            />
                         )}
                     </div>
                 }

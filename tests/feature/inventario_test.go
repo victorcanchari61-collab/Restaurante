@@ -17,14 +17,17 @@ func TestInventarioRecetaDescuentaAlEnviarACocina(t *testing.T) {
 		"insumo.list", "insumo.create", "insumo.delete", "stock.list", "stock.movimiento", "producto.edit",
 		"pedido.list", "pedido.create")
 	sucursal := client.Create(factories.Sucursal)
-	lomo := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado")
+	lomo := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Fondos").ID, "Lomo saltado")
 	api := client.ActingAs(&admin)
 
+	en := []int64{sucursal.ID}
 	api.PostJSON("/api/insumos", map[string]any{"nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg", "costo": "45", "activo": true}).
-		AssertCreated()
-	api.PostJSON("/api/insumos", map[string]any{"nombre": "Detergente", "categoria": "limpieza", "unidad": "l", "activo": true}).
-		AssertCreated()
-	api.PostJSON("/api/insumos", map[string]any{"nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg"}).
+		AssertInvalidMessage("sucursales", "Asigna al menos una sucursal.")
+	api.PostJSON("/api/insumos", map[string]any{"nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg", "costo": "45",
+		"activo": true, "sucursales": en}).AssertCreated().AssertJSONPath("data.sucursales.0.id", sucursal.ID)
+	api.PostJSON("/api/insumos", map[string]any{"nombre": "Detergente", "categoria": "limpieza", "unidad": "l", "activo": true,
+		"sucursales": en}).AssertCreated()
+	api.PostJSON("/api/insumos", map[string]any{"nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg", "sucursales": en}).
 		AssertInvalid("nombre")
 	api.PostJSON("/api/insumos", map[string]any{"nombre": "Sal", "categoria": "joyas", "unidad": "saco"}).
 		AssertInvalid("categoria", "unidad")
@@ -79,10 +82,10 @@ func TestInventarioRecetaDescuentaAlEnviarACocina(t *testing.T) {
 	api.DeleteJSON("/api/insumos/" + itoa(limpieza.ID)).AssertNoContent()
 
 	client.ActingAs(&admin).Get("/stock").AssertRedirect("/sucursales/" + itoa(sucursal.ID) + "/stock")
-	en := "/sucursales/" + itoa(sucursal.ID)
-	client.ActingAs(&admin).Get(en + "/stock").AssertOK().AssertInertia("Stock/Index")
-	client.ActingAs(&admin).Get(en + "/lotes").AssertOK().AssertInertia("Lotes/Index")
-	client.ActingAs(&admin).Get(en+"/kardex?insumo="+itoa(carne.ID)).AssertOK().
+	ruta := "/sucursales/" + itoa(sucursal.ID)
+	client.ActingAs(&admin).Get(ruta + "/stock").AssertOK().AssertInertia("Stock/Index")
+	client.ActingAs(&admin).Get(ruta + "/lotes").AssertOK().AssertInertia("Lotes/Index")
+	client.ActingAs(&admin).Get(ruta+"/kardex?insumo="+itoa(carne.ID)).AssertOK().
 		AssertInertia("Kardex/Index").AssertProp("filtro.insumo", carne.ID)
 	client.ActingAs(&admin).Get("/insumos").AssertOK().AssertInertia("Insumos/Index")
 }

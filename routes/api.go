@@ -22,6 +22,7 @@ import (
 	"app/handlers/api/cajacierres"
 	"app/handlers/api/cajamovimientos"
 	"app/handlers/api/cajas"
+	"app/handlers/api/cartacopias"
 	"app/handlers/api/cartaqr"
 	"app/handlers/api/categorias"
 	"app/handlers/api/certificados"
@@ -165,8 +166,8 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/mesas/{mesa}/juntas", mesajuntas.Store).Name("api.mesas.juntas.store")
 		route.Delete("/mesas/{mesa}/juntas", mesajuntas.Destroy).Name("api.mesas.juntas.destroy")
 
-		route.Get("/estaciones", estaciones.Index).Name("api.estaciones.index")
-		route.Post("/estaciones", estaciones.Store).Name("api.estaciones.store")
+		route.Get("/sucursales/{sucursal}/estaciones", estaciones.Index).Name("api.estaciones.index")
+		route.Post("/sucursales/{sucursal}/estaciones", estaciones.Store).Name("api.estaciones.store")
 		route.Put("/estaciones/{estacion}", estaciones.Update).Name("api.estaciones.update")
 		route.Delete("/estaciones/{estacion}", estaciones.Destroy).Name("api.estaciones.destroy")
 		route.Put("/productos/{producto}/receta", recetas.Update).Name("api.recetas.update")
@@ -294,13 +295,14 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/requerimientos/{requerimiento}/decision", requerimientodecisiones.Store).Name("api.requerimiento-decisiones.store")
 		route.Post("/requerimientos/{requerimiento}/atencion", requerimientoatenciones.Store).Name("api.requerimiento-atenciones.store")
 
-		route.Get("/categorias", categorias.Index).Name("api.categorias.index")
-		route.Post("/categorias", categorias.Store).Name("api.categorias.store")
+		route.Get("/sucursales/{sucursal}/categorias", categorias.Index).Name("api.categorias.index")
+		route.Post("/sucursales/{sucursal}/categorias", categorias.Store).Name("api.categorias.store")
 		route.Put("/categorias/{categoria}", categorias.Update).Name("api.categorias.update")
 		route.Delete("/categorias/{categoria}", categorias.Destroy).Name("api.categorias.destroy")
 
-		route.Get("/productos", productos.Index).Name("api.productos.index")
-		route.Post("/productos", productos.Store).Name("api.productos.store")
+		route.Get("/sucursales/{sucursal}/productos", productos.Index).Name("api.productos.index")
+		route.Post("/sucursales/{sucursal}/productos", productos.Store).Name("api.productos.store")
+		route.Post("/sucursales/{sucursal}/carta-copia", cartacopias.Store).Name("api.carta-copias.store")
 		route.Get("/productos/{producto}", productos.Show).Name("api.productos.show")
 		route.Put("/productos/{producto}", productos.Update).Name("api.productos.update")
 		route.Delete("/productos/{producto}", productos.Destroy).Name("api.productos.destroy")

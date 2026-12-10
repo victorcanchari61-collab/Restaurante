@@ -269,11 +269,15 @@ func (c consulta) alertas(conteos []conteo, base Alerta, link string, detalle fu
 	return lista
 }
 
-// stockBajo: insumos activos con mínimo cuyo saldo en la sucursal llegó a él (o no tienen stock).
+// stockBajo: insumos activos con mínimo, asignados a la sucursal, cuyo saldo en ella llegó a él (o no
+// tienen stock).
 func (c consulta) stockBajo(ctx context.Context) ([]Alerta, error) {
 	q := db.Table("sucursales as s").
+		JoinOn("insumo_sucursal as a", func(q *db.Query) *db.Query {
+			return q.WhereColumn("a.sucursal_id", "=", "s.id")
+		}).
 		JoinOn("insumos as i", func(q *db.Query) *db.Query {
-			return q.WhereEq("i.activo", true).WhereGt("i.stock_minimo", 0)
+			return q.WhereColumn("i.id", "=", "a.insumo_id").WhereEq("i.activo", true).WhereGt("i.stock_minimo", 0)
 		}).
 		LeftJoinOn("insumo_stocks as st", func(q *db.Query) *db.Query {
 			return q.WhereColumn("st.insumo_id", "=", "i.id").WhereColumn("st.sucursal_id", "=", "s.id")

@@ -61,6 +61,7 @@ const SearchSelect = function SearchSelect({
     multiple = false,
     className,
     id: idProp,
+    'aria-label': ariaLabel,
 }) {
     const autoId = useId();
     // El buscador destacado ya lleva su lupa.
@@ -315,6 +316,7 @@ const SearchSelect = function SearchSelect({
                     ref={inputRef}
                     type="text"
                     role="combobox"
+                    aria-label={ariaLabel}
                     autoComplete="off"
                     aria-expanded={abierto}
                     aria-controls={abierto ? listboxId : undefined}

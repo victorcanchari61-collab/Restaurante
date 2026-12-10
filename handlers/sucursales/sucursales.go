@@ -2,6 +2,7 @@ package sucursales
 
 import (
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
@@ -111,6 +112,22 @@ func Update(r *web.Request) *web.Response {
 	return web.RedirectRoute("sucursales.index")
 }
 
+// SinCarta responde 422 si la sucursal aún tiene productos, categorías o estaciones: su carta se
+// vacía antes de eliminarla.
+func SinCarta(r *web.Request, sucursalID int64) *web.Response {
+	for _, tabla := range []string{"productos", "categorias", "estaciones"} {
+		hay, err := db.Table(tabla).WhereEq("sucursal_id", sucursalID).Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if hay {
+			return web.Invalid("sucursal", "Esta sucursal tiene carta: elimina sus productos, categorías y estaciones primero.")
+		}
+	}
+
+	return nil
+}
+
 func Destroy(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.Can("sucursal.delete")); err != nil {
 		return web.Fail(err)
@@ -119,6 +136,9 @@ func Destroy(r *web.Request) *web.Response {
 	sucursal, err := model.FromRoute[models.Sucursal](r, "sucursal")
 	if err != nil {
 		return web.Fail(err)
+	}
+	if fail := SinCarta(r, sucursal.ID); fail != nil {
+		return fail
 	}
 
 	if err := model.Delete(r, &sucursal); err != nil {

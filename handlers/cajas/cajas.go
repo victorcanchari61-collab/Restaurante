@@ -3,7 +3,9 @@ package cajas
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -24,15 +26,29 @@ import (
 	"app/reglas"
 )
 
+// AbrirForm: el monto inicial es lo que hay en el cajón (debería ser el fondo que dejó el cierre
+// anterior) y desde_boveda lo que se trae de la bóveda; la caja empieza con la suma.
 type AbrirForm struct {
 	MontoInicial numeric.Decimal `json:"monto_inicial"`
+	DesdeBoveda  numeric.Decimal `json:"desde_boveda"`
+	Nota         *string         `json:"nota"`
 }
 
 func (f *AbrirForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.MontoInicial, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
 			Label("monto inicial").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.DesdeBoveda, reglas.MinNumero(0), reglas.MaxNumero(99999999)).
+			Label("traer de bóveda").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Nota, reglas.MaxTexto(255)).Label("nota"),
 	)
+}
+
+// Apertura es lo que se sabe antes de abrir la caja: el fondo que dejó el último cierre (nil si no
+// lo dejó) y cuánto hay en la bóveda de la sucursal.
+type Apertura struct {
+	FondoAnterior *numeric.Decimal `json:"fondo_anterior"`
+	Boveda        numeric.Decimal  `json:"boveda"`
 }
 
 // Resumen son las cifras del turno. El efectivo esperado es lo que debería haber en el cajón al cerrar.
@@ -133,7 +149,38 @@ func TurnoActual(ctx context.Context, sucursalID int64) (*Turno, error) {
 	return &turno, err
 }
 
-// Abrir empieza el turno de caja de la sucursal con su fondo de sencillo.
+// UltimaCerrada es la última caja cerrada de la sucursal; nil si nunca cerró una.
+func UltimaCerrada(ctx context.Context, sucursalID int64) (*models.Caja, error) {
+	cajas, err := model.Query[models.Caja]().
+		WhereEq("sucursal_id", sucursalID).WhereEq("estado", models.CajaCerrada).
+		OrderByDesc("id").Limit(1).Get(ctx)
+	if err != nil || len(cajas) == 0 {
+		return nil, err
+	}
+
+	return &cajas[0], nil
+}
+
+func AperturaDe(ctx context.Context, sucursalID int64) (Apertura, error) {
+	var a Apertura
+	ultima, err := UltimaCerrada(ctx, sucursalID)
+	if err != nil {
+		return a, err
+	}
+	if ultima != nil {
+		a.FondoAnterior = ultima.FondoSiguiente
+	}
+	boveda, err := BovedaDe(ctx, sucursalID)
+	if err != nil || boveda == nil {
+		return a, err
+	}
+	a.Boveda, err = boveda.Saldo(ctx)
+
+	return a, err
+}
+
+// Abrir empieza el turno de caja de la sucursal con el fondo que dejó el cierre anterior; si se abre
+// con otro monto hay que explicar por qué. Lo que se trae de la bóveda sale de ella y se suma al fondo.
 func Abrir(r *web.Request) (models.Caja, *web.Response) {
 	if err := auth.Authorize(r, models.Can("caja.abrir")); err != nil {
 		return models.Caja{}, web.Fail(err)
@@ -164,13 +211,55 @@ func Abrir(r *web.Request) (models.Caja, *web.Response) {
 			return nil
 		}
 
+		ultima, err := UltimaCerrada(ctx, sucursal.ID)
+		if err != nil {
+			return err
+		}
+		nota := limpia(form.Nota)
+		if ultima != nil && ultima.FondoSiguiente != nil && form.MontoInicial.Cmp(*ultima.FondoSiguiente) != 0 && nota == nil {
+			fail = web.Invalid("nota", "En el cierre anterior quedaron S/ "+ultima.FondoSiguiente.Round(2).String()+
+				" de fondo: explica la diferencia.")
+			return nil
+		}
+
+		var boveda models.Cuenta
+		desdeBoveda := form.DesdeBoveda.Round(2)
+		if desdeBoveda.Sign() > 0 {
+			existente, err := BovedaDe(ctx, sucursal.ID)
+			if err != nil {
+				return err
+			}
+			if existente == nil {
+				fail = web.Invalid("desde_boveda", "La bóveda no tiene ese efectivo.")
+				return nil
+			}
+			boveda = *existente
+			if err := Alcanza(ctx, boveda.ID, desdeBoveda); err == ErrBovedaSinSaldo {
+				fail = web.Invalid("desde_boveda", "La bóveda no tiene ese efectivo.")
+				return nil
+			} else if err != nil {
+				return err
+			}
+		}
+
+		user := models.CurrentUser(r)
 		caja = models.Caja{
 			SucursalID:   sucursal.ID,
-			UserID:       models.CurrentUser(r).ID,
+			UserID:       user.ID,
 			Estado:       models.CajaAbierta,
-			MontoInicial: form.MontoInicial,
+			MontoInicial: form.MontoInicial.Round(2).Add(desdeBoveda),
+			DesdeBoveda:  desdeBoveda,
+			NotaApertura: nota,
 		}
-		return model.Create(ctx, &caja)
+		if err := model.Create(ctx, &caja); err != nil {
+			return err
+		}
+		if desdeBoveda.Sign() == 0 {
+			return nil
+		}
+
+		return MoverBoveda(ctx, boveda, caja, models.CuentaEgreso, models.OrigenApertura, desdeBoveda,
+			fmt.Sprintf("Apertura de caja #%d", caja.ID), user.ID)
 	})
 	if err != nil {
 		return caja, web.Fail(err)
@@ -200,7 +289,8 @@ func Show(r *web.Request) *web.Response {
 
 	var (
 		turno       *Turno
-		ultima      []models.Caja
+		ultima      *models.Caja
+		apertura    Apertura
 		pendientes  []models.Pedido
 		sucursales  []models.Sucursal
 		facturacion comprobantes.Facturacion
@@ -213,9 +303,11 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			ultima, err = model.Query[models.Caja]().
-				WhereEq("sucursal_id", sucursal.ID).WhereEq("estado", models.CajaCerrada).
-				OrderByDesc("id").Limit(1).Get(ctx)
+			ultima, err = UltimaCerrada(ctx, sucursal.ID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			apertura, err = AperturaDe(ctx, sucursal.ID)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -247,21 +339,18 @@ func Show(r *web.Request) *web.Response {
 
 	sucursalactiva.Recordar(r, sucursal.ID)
 
-	var cerrada *models.Caja
-	if len(ultima) > 0 {
-		cerrada = &ultima[0]
-	}
-
 	return inertia.Render("Caja/Index", inertia.Props{
-		"sucursal":    sucursal,
-		"sucursales":  sucursales,
-		"turno":       turno,
-		"ultima":      cerrada,
-		"pendientes":  pendientes,
-		"metodos":     models.MetodosCobro,
-		"facturacion": facturacion,
-		"clientes":    conDoc,
-		"medios":      medios,
+		"sucursal":       sucursal,
+		"sucursales":     sucursales,
+		"turno":          turno,
+		"ultima":         ultima,
+		"apertura":       apertura,
+		"denominaciones": models.Denominaciones,
+		"pendientes":     pendientes,
+		"metodos":        models.MetodosCobro,
+		"facturacion":    facturacion,
+		"clientes":       conDoc,
+		"medios":         medios,
 	})
 }
 
@@ -273,4 +362,14 @@ func Store(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Caja abierta")
 
 	return web.Back()
+}
+
+// limpia deja la nota sin espacios de más; nil si viene vacía.
+func limpia(nota *string) *string {
+	if nota == nil || strings.TrimSpace(*nota) == "" {
+		return nil
+	}
+	n := strings.TrimSpace(*nota)
+
+	return &n
 }

@@ -76,15 +76,16 @@ func Enviar(r *web.Request) (models.Pedido, *web.Response) {
 	return pedido, fail
 }
 
-// AgregarRonda manda a cocina una ronda de platos del pedido: valida que cada producto siga a la
-// venta y que el comensal esté en la mesa, y copia nombre, precio y estación de cada uno. Responde
+// AgregarRonda manda a cocina una ronda de platos del pedido: valida que cada producto sea de la
+// carta de la sucursal del pedido y siga a la venta, y que el comensal esté en la mesa, y copia nombre, precio y estación de cada uno. Responde
 // 422 (sin error) si algún plato no pasa.
 func AgregarRonda(ctx context.Context, pedido models.Pedido, envio []EnvioItem, userID int64) (models.Pedido, *web.Response, error) {
 	ids := make([]any, len(envio))
 	for i, item := range envio {
 		ids[i] = item.ProductoID
 	}
-	lista, err := model.Query[models.Producto]().WhereIn("id", ids).WhereEq("activo", true).Get(ctx)
+	lista, err := model.Query[models.Producto]().
+		WhereIn("id", ids).WhereEq("sucursal_id", pedido.SucursalID).WhereEq("activo", true).Get(ctx)
 	if err != nil {
 		return pedido, nil, err
 	}

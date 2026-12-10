@@ -84,7 +84,7 @@ func Pedir(r *web.Request) (models.PedidoQr, *web.Response) {
 		return solicitud, web.Invalid("items", "Tu mesa ya tiene pedidos esperando confirmación: espera a que el mozo los confirme.")
 	}
 
-	productos, fail, err := aLaVenta(r, form.Items)
+	productos, fail, err := aLaVenta(r, lugar.Sucursal.ID, form.Items)
 	if err != nil {
 		return solicitud, web.Fail(err)
 	}
@@ -124,13 +124,15 @@ func Pedir(r *web.Request) (models.PedidoQr, *web.Response) {
 	return solicitud, nil
 }
 
-// aLaVenta trae los productos pedidos que siguen activos; responde 422 por cada uno que no.
-func aLaVenta(ctx context.Context, lineas []Linea) (map[int64]models.Producto, *web.Response, error) {
+// aLaVenta trae los productos pedidos que siguen activos en la carta de la sucursal; responde 422
+// por cada uno que no.
+func aLaVenta(ctx context.Context, sucursalID int64, lineas []Linea) (map[int64]models.Producto, *web.Response, error) {
 	ids := make([]any, len(lineas))
 	for i, l := range lineas {
 		ids[i] = l.ProductoID
 	}
-	lista, err := model.Query[models.Producto]().WhereIn("id", ids).WhereEq("activo", true).Get(ctx)
+	lista, err := model.Query[models.Producto]().
+		WhereIn("id", ids).WhereEq("sucursal_id", sucursalID).WhereEq("activo", true).Get(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

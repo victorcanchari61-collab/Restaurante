@@ -4,6 +4,7 @@ import { Bike, Clock, MapPin, Phone, Plus, ShoppingBag, User as UserIcon } from 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { Button, Input, Modal, SearchSelect, Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -90,16 +91,11 @@ export default function LlevarIndex({ sucursal, sucursales, pedidos, clientes, z
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/llevar`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/llevar`)}
+                            />
                         )}
                         {puede('pedido.create') && (
                             <Button onClick={() => setAbierto(true)}>

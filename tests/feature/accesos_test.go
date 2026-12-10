@@ -18,6 +18,7 @@ func validEstacion() map[string]any {
 
 func TestHorarioDelRolLimitaElPermiso(t *testing.T) {
 	client := tests.New(t)
+	estaciones := "/api/sucursales/" + itoa(client.Create(factories.Sucursal).ID) + "/estaciones"
 	admin := userWithRole(t, client, models.RoleAdmin, "acceso.edit")
 	cocinero := userWithRole(t, client, models.RoleCocinero, "estacion.list")
 	role := rolLlamado(t, client, models.RoleCocinero)
@@ -37,20 +38,21 @@ func TestHorarioDelRolLimitaElPermiso(t *testing.T) {
 		"horarios": []map[string]any{{"permiso": "estacion.list", "desde": desde, "hasta": hasta}},
 	}).AssertOK().AssertJSONPath("data.0.permiso", "estacion.list")
 
-	client.ActingAs(&cocinero).GetJSON("/api/estaciones").
+	client.ActingAs(&cocinero).GetJSON(estaciones).
 		AssertForbidden().
 		AssertJSONPath("permiso", "estacion.list")
 
 	api.PutJSON("/api/roles/"+itoa(role.ID)+"/horarios", map[string]any{"horarios": []any{}}).AssertOK()
-	client.ActingAs(&cocinero).GetJSON("/api/estaciones").AssertOK()
+	client.ActingAs(&cocinero).GetJSON(estaciones).AssertOK()
 }
 
 func TestPermisoDeUnaVezSeGastaSoloSiLaOperacionSaleBien(t *testing.T) {
 	client := tests.New(t)
+	estaciones := "/api/sucursales/" + itoa(client.Create(factories.Sucursal).ID) + "/estaciones"
 	admin := userWithRole(t, client, models.RoleAdmin, "acceso.edit", "estacion.create")
 	mesero := userWithRole(t, client, models.RoleMesero)
 
-	client.ActingAs(&mesero).PostJSON("/api/estaciones", validEstacion()).
+	client.ActingAs(&mesero).PostJSON(estaciones, validEstacion()).
 		AssertForbidden().
 		AssertJSONPath("permiso", "estacion.create")
 
@@ -59,17 +61,18 @@ func TestPermisoDeUnaVezSeGastaSoloSiLaOperacionSaleBien(t *testing.T) {
 	}).AssertCreated()
 
 	// Falla la validación: el permiso no se gasta.
-	client.ActingAs(&mesero).PostJSON("/api/estaciones", map[string]any{}).AssertUnprocessable()
+	client.ActingAs(&mesero).PostJSON(estaciones, map[string]any{}).AssertUnprocessable()
 	client.AssertDatabaseHas("permisos_usuario", db.Values{"user_id": mesero.ID, "usos": 0})
 
-	client.ActingAs(&mesero).PostJSON("/api/estaciones", validEstacion()).AssertCreated()
+	client.ActingAs(&mesero).PostJSON(estaciones, validEstacion()).AssertCreated()
 	client.AssertDatabaseHas("permisos_usuario", db.Values{"user_id": mesero.ID, "usos": 1})
 
-	client.ActingAs(&mesero).PostJSON("/api/estaciones", validEstacion()).AssertForbidden()
+	client.ActingAs(&mesero).PostJSON(estaciones, validEstacion()).AssertForbidden()
 }
 
 func TestPermisoTemporalYRevocado(t *testing.T) {
 	client := tests.New(t)
+	estaciones := "/api/sucursales/" + itoa(client.Create(factories.Sucursal).ID) + "/estaciones"
 	admin := userWithRole(t, client, models.RoleAdmin, "acceso.edit", "estacion.list")
 	mesero := userWithRole(t, client, models.RoleMesero)
 	api := client.ActingAs(&admin)
@@ -84,18 +87,19 @@ func TestPermisoTemporalYRevocado(t *testing.T) {
 	api.PostJSON(url, map[string]any{
 		"permisos": []string{"estacion.list"}, "alcance": "temporal", "expira_en": time.Now().Add(time.Hour),
 	}).AssertCreated()
-	client.ActingAs(&mesero).GetJSON("/api/estaciones").AssertOK()
+	client.ActingAs(&mesero).GetJSON(estaciones).AssertOK()
 
 	dado, err := model.Query[models.PermisoUsuario]().WhereEq("user_id", mesero.ID).First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	api.DeleteJSON("/api/permisos-usuario/"+itoa(dado.ID)).AssertOK().AssertJSONPath("data.revocado", true)
-	client.ActingAs(&mesero).GetJSON("/api/estaciones").AssertForbidden()
+	client.ActingAs(&mesero).GetJSON(estaciones).AssertForbidden()
 }
 
 func TestSolicitudDePermisoSeApruebaOSeRechaza(t *testing.T) {
 	client := tests.New(t)
+	estaciones := "/api/sucursales/" + itoa(client.Create(factories.Sucursal).ID) + "/estaciones"
 	admin := userWithRole(t, client, models.RoleAdmin, "acceso.list", "acceso.edit", "estacion.list")
 	mesero := userWithRole(t, client, models.RoleMesero)
 	pide := client.ActingAs(&mesero)
@@ -119,7 +123,7 @@ func TestSolicitudDePermisoSeApruebaOSeRechaza(t *testing.T) {
 		"aprobada": true, "alcance": "permanente", "respuesta": "Listo",
 	}).AssertOK().AssertJSONPath("data.estado", "aprobada")
 	client.AssertDatabaseHas("permisos_usuario", db.Values{"user_id": mesero.ID, "permiso": "estacion.list", "motivo": "Ver la parrilla"})
-	pide.GetJSON("/api/estaciones").AssertOK()
+	pide.GetJSON(estaciones).AssertOK()
 
 	client.ActingAs(&admin).PostJSON("/api/solicitudes-permiso/"+itoa(solicitud.ID)+"/respuesta", map[string]any{
 		"aprobada": false,

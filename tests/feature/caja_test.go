@@ -19,7 +19,7 @@ func TestCajaCobraCuentasYCuadraAlCerrar(t *testing.T) {
 		"caja.list", "caja.abrir", "caja.cerrar", "caja.movimiento", "pedido.cobrar")
 	sucursal := client.Create(factories.Sucursal)
 	mesa := crearMesa(t, client, crearArea(t, client, sucursal.ID, "Salón").ID, "1")
-	lomo := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado")
+	lomo := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Fondos").ID, "Lomo saltado")
 
 	// El mesero atiende la mesa: dos lomos de S/ 25 y pide la cuenta.
 	salon := client.ActingAs(&mesero).From("/pos")

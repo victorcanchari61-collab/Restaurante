@@ -3,6 +3,7 @@ import { ChefHat, Edit, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -15,10 +16,21 @@ interface Estacion {
     productos_count?: number;
 }
 
+interface Sucursal {
+    id: number;
+    nombre: string;
+}
+
+interface Props {
+    sucursal: Sucursal;
+    sucursales: Sucursal[];
+    estaciones: Estacion[];
+}
+
 const vacia = { nombre: '', activo: true };
 const opciones = { preserveScroll: true };
 
-export default function Index({ estaciones }: { estaciones: Estacion[] }) {
+export default function Index({ sucursal, sucursales, estaciones }: Props) {
     const puede = usePermisos();
     const [editando, setEditando] = useState<Estacion | null>(null);
     const [abierto, setAbierto] = useState(false);
@@ -36,7 +48,7 @@ export default function Index({ estaciones }: { estaciones: Estacion[] }) {
         e.preventDefault();
         const cerrar = { ...opciones, onSuccess: () => setAbierto(false) };
         if (editando) form.put(`/estaciones/${editando.id}`, cerrar);
-        else form.post('/estaciones', cerrar);
+        else form.post(`/sucursales/${sucursal.id}/estaciones`, cerrar);
     }
 
     function eliminar() {
@@ -92,9 +104,20 @@ export default function Index({ estaciones }: { estaciones: Estacion[] }) {
         <AppLayout title="Estaciones">
             <Head title="Estaciones" />
             <PageHeader
-                title="Estaciones de preparación"
+                title={`Estaciones · ${sucursal.nombre}`}
                 actions={
-                    puede('estacion.create') && <CreateButton onClick={() => abrir(null)}>Nueva estación</CreateButton>
+                    <div className="flex items-center gap-2">
+                        {sucursales.length > 1 && (
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/estaciones`)}
+                            />
+                        )}
+                        {puede('estacion.create') && (
+                            <CreateButton onClick={() => abrir(null)}>Nueva estación</CreateButton>
+                        )}
+                    </div>
                 }
             />
 

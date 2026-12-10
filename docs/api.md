@@ -223,32 +223,38 @@ Deben ser libres, de la misma área y no tener otras unidas. Cada mesa unida tra
 
 ## Carta: estaciones, categorías y productos
 
-La carta es la misma para todas las sucursales.
+**Cada sucursal tiene su propia carta** (una puede ser marisquería y otra pollería): sus estaciones, categorías y productos (con sus recetas) son solo de ella. Cada uno trae `sucursal_id`.
 - **Estación**: dónde se prepara un producto (Cocina caliente, Bar…).
 - **Categoría**: sección de la carta (Entradas, Bebidas…).
 
+> **Rutas cambiadas (dic. 2026):** listar y crear ahora cuelgan de la sucursal. Ya no existen `GET`/`POST /estaciones`, `/categorias` ni `/productos`: usa `/sucursales/{id}/estaciones`, `/sucursales/{id}/categorias` y `/sucursales/{id}/productos`. Editar, eliminar y ver uno siguen igual (`/productos/{id}`…).
+
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/estaciones` | `estacion.list` | `200` `{ "data": [ { ..., "productos_count": 3 } ] }` |
-| POST | `/estaciones` | `estacion.create` | `201` |
+| GET | `/sucursales/{id}/estaciones` | `estacion.list` | `200` `{ "data": [ { ..., "productos_count": 3 } ] }` |
+| POST | `/sucursales/{id}/estaciones` | `estacion.create` | `201` |
 | PUT | `/estaciones/{id}` | `estacion.edit` | `200` |
 | DELETE | `/estaciones/{id}` | `estacion.delete` | `204`; sus productos quedan sin estación |
-| GET | `/categorias` | `producto.list` | `200`, categorías en orden, cada una con `productos` |
-| POST | `/categorias` | `categoria.create` | `201` |
+| GET | `/sucursales/{id}/categorias` | `producto.list` | `200`, categorías de la sucursal en orden, cada una con `productos` |
+| POST | `/sucursales/{id}/categorias` | `categoria.create` | `201` |
 | PUT | `/categorias/{id}` | `categoria.edit` | `200` |
 | DELETE | `/categorias/{id}` | `categoria.delete` | `204`; `422` si aún tiene productos |
-| GET | `/productos` | `producto.list` | `200`, cada producto con su `categoria` y `estacion` |
+| GET | `/sucursales/{id}/productos` | `producto.list` | `200`, productos de la sucursal, cada uno con su `categoria` y `estacion` |
 | GET | `/productos/{id}` | `producto.list` | `200` |
-| POST | `/productos` | `producto.create` | `201` |
+| POST | `/sucursales/{id}/productos` | `producto.create` | `201` |
 | PUT | `/productos/{id}` | `producto.edit` | `200` |
 | DELETE | `/productos/{id}` | `producto.delete` | `204` |
+| POST | `/sucursales/{id}/carta-copia` | `producto.copiar` | `201`, `{ data: { categorias, estaciones, productos, recetas, omitidos } }` |
 
-Campos de la estación: `nombre` (obligatorio, único) y `activo`.
-Campos de la categoría: `nombre` (obligatorio, único), `orden` y `activo`.
+- Un usuario con sucursal fija recibe `404` en la carta (o un producto, categoría o estación) de otra sucursal.
+- Campos de la estación: `nombre` (obligatorio, no se repite en la sucursal) y `activo`.
+- Campos de la categoría: `nombre` (obligatorio, no se repite en la sucursal), `orden` y `activo`.
+- Copiar carta: `{ "origen_id": 2 }`, otra sucursal que el usuario pueda ver (`422` en `origen_id` si no). Agrega a la sucursal de la ruta las estaciones, categorías y productos (con precio y receta) que le falten; lo que ya tiene con el mismo nombre no se toca y cuenta en `omitidos` (productos). `recetas` es cuántos productos llegaron con receta; sus insumos quedan asignados a la sucursal de la ruta.
+
 Campos del producto:
-- `categoria_id` (obligatorio).
-- `estacion_id` (`null` si no se prepara, como una gaseosa).
-- `nombre` (obligatorio, único).
+- `categoria_id` (obligatorio, de la misma sucursal; si no, `422`).
+- `estacion_id` (`null` si no se prepara, como una gaseosa; de la misma sucursal o `422`).
+- `nombre` (obligatorio, no se repite en la sucursal).
 - `descripcion`.
 - `precio` (obligatorio, texto como `"38.50"`).
 - `activo`.
@@ -259,8 +265,8 @@ Cuánto cuesta preparar cada plato según su receta y qué parte de su precio se
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/sucursales/{id}/costo-por-plato` | `foodcost.list` | `200`, `{ data: [plato], resumen }`, todos los productos por nombre |
-| GET | `/sucursales/{id}/costo-por-plato/{producto}` | `foodcost.list` | `200`, `{ data: plato }` |
+| GET | `/sucursales/{id}/costo-por-plato` | `foodcost.list` | `200`, `{ data: [plato], resumen }`, los productos de la sucursal por nombre |
+| GET | `/sucursales/{id}/costo-por-plato/{producto}` | `foodcost.list` | `200`, `{ data: plato }`; `404` si el producto es de otra sucursal |
 | PUT | `/sucursales/{id}/food-cost-objetivo` | `foodcost.edit` | `200`, `{ data: sucursal }` |
 
 Cómo se calcula:
@@ -300,7 +306,7 @@ El flujo del mesero:
 3. Envía rondas de platos a cocina.
 4. Pide la cuenta.
 
-Para mostrar la carta usa `GET /categorias` y ofrece solo los productos con `activo: true`.
+Para mostrar la carta usa `GET /sucursales/{id}/categorias` y ofrece solo los productos con `activo: true`. Un plato de la carta de otra sucursal responde `422` en `items.N.producto_id`.
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
@@ -326,7 +332,7 @@ Enviar a cocina:
 
 - Cada envío es una **ronda** (`ronda` 1, 2…).
 - Cada plato guarda una copia de su nombre, precio y estación. Si luego cambia la carta, el pedido no cambia.
-- Un producto inactivo responde `422` en `items.N.producto_id`.
+- Un producto inactivo o de la carta de otra sucursal responde `422` en `items.N.producto_id`.
 
 Estados del pedido: `abierto`, `por_cobrar`, `pagado`, `anulado`.
 Estados de cada plato: `enviado` (en cocina), `preparando`, `listo`, `entregado`, `anulado`.
@@ -344,7 +350,7 @@ No son de la API: son páginas web para el celular del cliente.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| GET | `/carta/{token}` | La carta: sucursal, mesa, categorías y productos activos. `404` si el token no existe, está apagado o la sucursal está inactiva |
+| GET | `/carta/{token}` | La carta de esa sucursal: sucursal, mesa, categorías y productos activos. `404` si el token no existe, está apagado o la sucursal está inactiva |
 | POST | `/carta/{token}/pedidos` | Manda un pedido (solo con el token de una mesa). Lleva a `/mi-pedido/{codigo}` |
 | GET | `/mi-pedido/{codigo}` | Cómo va el pedido; la página se vuelve a pedir sola cada 10 segundos |
 
@@ -388,16 +394,26 @@ No son de la API: son páginas web para el celular del cliente.
 
 ## Inventario
 
-### Insumos (catálogo común a todas las sucursales)
+### Catálogo de la empresa asignado a sucursales
+
+Insumos, proveedores y cupones son **un solo catálogo de la empresa** (un registro por insumo, por RUC, por código), y cada uno se **asigna a las sucursales que lo usan**. Una sucursal solo ve y usa lo que tiene asignado. Lo que existía antes de este cambio quedó asignado a todas las sucursales.
+
+- Cada registro trae `sucursales: [sucursal]`. Al crear y editar se envía `"sucursales": [1, 3]` (ids). Al crear es obligatorio (al menos una: `422` en `sucursales`); al editar, si no se envía, las asignaciones no cambian.
+- `GET` acepta `?sucursal=ID` para listar solo lo asignado a esa sucursal.
+- Un usuario con sucursal fija solo lista lo asignado a su sucursal, recibe `404` al editar o borrar lo demás, y solo puede poner o quitar su sucursal: las otras asignaciones se conservan aunque no vengan en la lista; agregar otra sucursal da `422` en `sucursales`. Tampoco puede borrar un registro que usan otras sucursales (`422`).
+- Usar algo no asignado a la sucursal de la operación da `422` en su campo: insumos en recetas (la sucursal del producto), compras, requerimientos, movimientos de stock y guías (`items.N.insumo_id`, `insumos.N.insumo_id` o `insumo_id`); proveedores en compras, gastos, guías, atención de requerimientos y mantenimientos (`proveedor_id`); cupones al cobrar (`cupon`). Los selectores de esas pantallas ya muestran solo lo asignado. Lo registrado antes (compras, kardex, reportes) no cambia.
+- Se asignan solos: los insumos que llegan por una guía con `mover_stock` (al recibirla, al destino) y los de las recetas que se copian con la carta (al destino).
+
+### Insumos
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/insumos` | `insumo.list` | `200`, `{ data: [insumo] }` con `recetas_count` |
+| GET | `/insumos?sucursal=ID` | `insumo.list` | `200`, `{ data: [insumo] }` con `recetas_count` y `sucursales` |
 | POST | `/insumos` | `insumo.create` | `201`, `{ data: insumo }` |
 | PUT | `/insumos/{id}` | `insumo.edit` | `200`, `{ data: insumo }` |
 | DELETE | `/insumos/{id}` | `insumo.delete` | `204`. `422` en `insumo` si está en una receta o tiene movimientos: desactívalo |
 
-Cuerpo: `{ "nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg", "costo": "45.00", "stock_minimo": "2", "activo": true }`.
+Cuerpo: `{ "nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg", "costo": "45.00", "stock_minimo": "2", "activo": true, "sucursales": [1, 2] }`.
 
 - `categoria`: `cocina`, `bebida`, `bar`, `limpieza`, `descartable` u `otro`.
 - `unidad`: `kg`, `g`, `l`, `ml` o `und`.
@@ -408,7 +424,8 @@ Cuerpo: `{ "nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg", "costo"
 
 `PUT /productos/{id}/receta` (`producto.edit`): `{ "insumos": [{ "insumo_id": 1, "cantidad": "0.2" }] }`.
 
-- Reemplaza la receta del producto; una lista vacía la borra.
+- Reemplaza la receta del producto; una lista vacía la borra. Un producto de otra sucursal (usuario con sucursal fija) responde `404`.
+- La receta es del producto, así que es de la carta de su sucursal: solo acepta insumos asignados a ella (`422` en `insumos.N.insumo_id`).
 - `cantidad` es lo que lleva una porción, en la unidad del insumo.
 - Al enviar platos a cocina (`/pedidos/{id}/envios`) se descuenta del stock de la sucursal la receta por cantidad. Queda en el kardex como `venta`.
 - El stock puede quedar negativo.
@@ -417,12 +434,13 @@ Cuerpo: `{ "nombre": "Lomo fino", "categoria": "cocina", "unidad": "kg", "costo"
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/sucursales/{id}/stock` | `stock.list` | `200`, `{ data: [insumo + cantidad + valor] }` |
+| GET | `/sucursales/{id}/stock` | `stock.list` | `200`, `{ data: [insumo + cantidad + valor + asignado] }`: los insumos asignados a la sucursal y, con `asignado: false`, los no asignados que aún tienen stock |
 | GET | `/sucursales/{id}/inventario-movimientos?insumo=ID` | `stock.list` | `200`, `{ data: [movimiento] }` (últimos 300, con `insumo` y `user`) |
 | POST | `/sucursales/{id}/inventario-movimientos` | `stock.movimiento` | `201`, `{ data: movimiento }` |
 
 Registrar: `{ "insumo_id": 1, "tipo": "entrada" | "salida" | "ajuste", "cantidad": "5", "motivo": "Compra", "vence_en": "2026-12-20", "codigo": "L-12", "costo": "11.50" }`.
 
+- El insumo debe estar asignado a la sucursal (`422` en `insumo_id`).
 - `vence_en`, `codigo` y `costo` solo sirven en una `entrada`. Si el insumo es `perecible`, `vence_en` es obligatorio y no puede haber pasado. Si viene `costo`, pasa a ser el costo del insumo.
 
 - `entrada` suma y `salida` resta. En ambas `cantidad` debe ser mayor que 0, y en `salida` el motivo es obligatorio.
@@ -455,7 +473,7 @@ Cada entrada crea un lote. Lo que sale (salida, ajuste a la baja o venta) se gas
 
 Abrir: `{ "categoria": "cocina", "fecha": "2026-12-09", "responsable": "Rosa", "nota": "Cierre de mes" }` (todo opcional).
 
-- Sin `categoria` se cuentan todos los insumos; con ella, solo los de esa categoría (`cocina`, `bebida`, `bar`, `limpieza`, `descartable` u `otro`). Entran los insumos activos y los inactivos que aún tienen stock. Si no hay ninguno: `422` en `categoria`.
+- Sin `categoria` se cuentan todos los insumos; con ella, solo los de esa categoría (`cocina`, `bebida`, `bar`, `limpieza`, `descartable` u `otro`). Entran los insumos asignados a la sucursal: los activos y los inactivos que aún tienen stock. Si no hay ninguno: `422` en `categoria`.
 - `fecha` por defecto hoy; no puede ser futura. `responsable` por defecto el nombre del usuario.
 - Al abrirse guarda una línea por insumo con `stock_sistema` y `costo` de ese momento.
 - Una sucursal tiene a lo más una toma `en_curso`: si ya hay una, `422` en `toma`.
@@ -522,7 +540,8 @@ Filtros del listado (query): `desde` y `hasta` (fecha de traslado, `AAAA-MM-DD`)
 - Motivo `04`: `destino_sucursal_id` (otra sucursal) es obligatorio y el destinatario es la propia empresa (se toma de la facturación: debe estar configurada). En los demás motivos: `destinatario_tipo_doc` (`6` RUC, `1` DNI, `4` carné de extranjería), `destinatario_num_doc`, `destinatario_nombre` y, opcional, `proveedor_id`.
 - Documento relacionado (opcional): `compra_id` (una compra con factura o boleta de un proveedor con RUC; toma su número y RUC) o `doc_tipo` (`01`, `03`, `09`), `doc_numero` (`F001-123`) y `doc_ruc` (sin él, el de la empresa).
 - `items` (1 a 100): un `insumo_id` lleva el nombre del insumo, código `I{id}` y su unidad convertida a SUNAT (kg → `KGM`, g → `GRM`, l → `LTR`, ml → `MLT`, und → `NIU`); sin insumo, `descripcion` y `unidad` (`KGM`, `GRM`, `LTR`, `MLT`, `NIU`, `BX`, `PK`, `ZZ`; por defecto `NIU`). `cantidad` mayor que 0.
-- `mover_stock` (solo motivo `04`, y todos los bienes deben ser insumos): al confirmar la recepción, el stock sale del origen y entra al destino.
+- Los insumos deben estar asignados a la sucursal de origen (`422` en `items.N.insumo_id`); el `proveedor_id`, también (`422` en `proveedor_id`).
+- `mover_stock` (solo motivo `04`, y todos los bienes deben ser insumos): al confirmar la recepción, el stock sale del origen y entra al destino, y los insumos quedan asignados al destino si no lo estaban.
 - `observaciones` hasta 250 caracteres.
 
 **Estados:** `borrador` → `pendiente` (numerada, por enviar) → `enviando` → `enviada` (SUNAT dio ticket y aún no responde) → `aceptada`, `observada` o `rechazada`. `error` es un envío que se puede reintentar (SUNAT caído, credenciales que fallan, error que no es de la guía). `anulada` es solo del sistema. La guía trae `documento` (`T001-7`), `ticket`, `sunat_codigo`, `sunat_mensaje`, `sunat_qr` (el enlace de consulta que SUNAT pone en la constancia, si viene), `tiene_xml` y `tiene_cdr`.
@@ -1033,11 +1052,11 @@ Se registran solos:
 
 ## Proveedores
 
-Comunes a todas las sucursales.
+Un catálogo de la empresa (un proveedor por documento) asignado a las sucursales que le compran: ver [Catálogo de la empresa asignado a sucursales](#catálogo-de-la-empresa-asignado-a-sucursales).
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/proveedores` | `proveedor.list` | `200`, `{ data: [proveedor] }` con `compras_count` |
+| GET | `/proveedores?sucursal=ID` | `proveedor.list` | `200`, `{ data: [proveedor] }` con `compras_count` y `sucursales` |
 | POST | `/proveedores` | `proveedor.create` | `201`, `{ data: proveedor }` |
 | PUT | `/proveedores/{id}` | `proveedor.edit` | `200`, `{ data: proveedor }` |
 | DELETE | `/proveedores/{id}` | `proveedor.delete` | `204` |
@@ -1054,7 +1073,8 @@ Comunes a todas las sucursales.
   "direccion": "Av. Industrial 123",
   "contacto": "Luis",
   "dias_credito": 15,
-  "activo": true
+  "activo": true,
+  "sucursales": [1, 2]
 }
 ```
 
@@ -1101,6 +1121,7 @@ Lo que una sucursal compra. Los insumos entran al stock como lotes (con motivo `
 - `fecha`: por defecto hoy; no puede ser futura.
 - `condicion: "contado"` exige `metodo` (`efectivo`, `tarjeta`, `yape`, `plin` o `transferencia`) y se registra pagada.
 - `desde_caja: true` (solo contado en efectivo) registra el egreso en la caja abierta de la sucursal. Sin caja abierta, `422` en `desde_caja`.
+- `proveedor_id` y los `insumo_id` deben estar asignados a la sucursal (`422` en `proveedor_id` o `items.N.insumo_id`).
 - `condicion: "credito"` exige `proveedor_id`. `vence_en` es opcional: por defecto, la fecha más los `dias_credito` del proveedor.
 - `costo` es por unidad; `subtotal` y `total` los calcula el servidor. Los perecibles exigen `vence_en` futuro.
 
@@ -1252,7 +1273,7 @@ Mover: `{ "estado": "en_camino", "repartidor_id": 7, "zona_id": 2 }`. Se manda s
 ```
 
 - `alcance`: `todo`, `categoria` (pide `categoria_id`) o `producto` (pide `producto_id`). `porcentaje` de 1 a 100.
-- `sucursal_id` null: todas las sucursales. `dias` del 1 (lunes) al 7 (domingo); vacío, todos (se devuelve como texto `"1,2,3"` o `null`).
+- `sucursal_id` null: todas las sucursales (solo con `alcance` `todo`). Con `categoria` o `producto` la sucursal es obligatoria y la categoría o el producto deben ser de su carta (si no, `422`). `dias` del 1 (lunes) al 7 (domingo); vacío, todos (se devuelve como texto `"1,2,3"` o `null`).
 - Horas `HH:MM`; si `hora_desde` > `hora_hasta`, cruza la medianoche. Fechas opcionales.
 - Se aplica sola al cobrar, a los platos **pedidos** dentro de sus días, horas y fechas. A cada plato le toca la mejor promoción vigente; no se suman entre sí.
 
@@ -1260,20 +1281,22 @@ Mover: `{ "estado": "en_camino", "repartidor_id": 7, "zona_id": 2 }`. Se manda s
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/cupones` | `cupon.list` | `200`, `{ data: [cupon] }` |
+| GET | `/cupones?sucursal=ID` | `cupon.list` | `200`, `{ data: [cupon] }` con `sucursales` |
 | POST | `/cupones` | `cupon.create` | `201`, `{ data: cupon }` |
 | PUT | `/cupones/{id}` | `cupon.edit` | `200`, `{ data: cupon }` |
 | DELETE | `/cupones/{id}` | `cupon.delete` | `204` |
 
 ```json
 { "codigo": "BIENVENIDA", "descripcion": null, "tipo": "monto", "valor": "5", "minimo": "30", "usos_max": 100,
-  "desde": null, "hasta": "2026-12-31", "activo": true }
+  "desde": null, "hasta": "2026-12-31", "activo": true, "sucursales": [1, 2] }
 ```
+
+- Un cupón vale solo en las sucursales asignadas (al menos una). Ver [Catálogo de la empresa asignado a sucursales](#catálogo-de-la-empresa-asignado-a-sucursales).
 
 - `codigo`: 3 a 30 letras, números, `-` o `_`; se guarda en mayúsculas y no se repite. Al cobrar no importa si viene en minúsculas.
 - `tipo`: `porcentaje` (hasta 100) o `monto` (nunca descuenta más que la cuenta). `minimo`: la cuenta (ya con promociones) desde la que vale.
 - `usos_max` null: sin límite. `usos` cuenta los cobros que lo usaron.
-- Al cobrar, un cupón que no existe, está apagado, fuera de fechas, agotado o bajo el mínimo da `422` en `cupon` con el motivo.
+- Al cobrar, un cupón que no existe, está apagado, no vale en la sucursal del pedido ("Ese cupón no vale en esta sucursal."), fuera de fechas, agotado o bajo el mínimo da `422` en `cupon` con el motivo.
 - Uno ya usado no se borra (`422` en `cupon`): se desactiva.
 
 ### Puntos de clientes
@@ -1321,7 +1344,7 @@ Cambiar estado: `{ "items": [12, 13], "estado": "listo" }`.
 - Pasos válidos: `enviado` ⇄ `preparando` ⇄ `listo` → `entregado` (de `listo` también se vuelve a `enviado`; se puede entregar desde cualquier estado de cocina).
 - Los platos que ya no están en un estado del que se pueda pasar (otro cocinero los movió) se saltan. Si no queda ninguno: `422` en `items`.
 - Cada plato guarda `preparando_en`, `listo_en` y `entregado_en`.
-- Agrupa los platos por `pedido_id` + `ronda` para mostrar cada comanda; filtra por `estacion_id` para una estación.
+- Agrupa los platos por `pedido_id` + `ronda` para mostrar cada comanda; filtra por `estacion_id` para una estación (las estaciones de la sucursal salen de `GET /sucursales/{id}/estaciones`).
 
 ## Caja y cobro (cajero)
 

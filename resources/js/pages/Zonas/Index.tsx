@@ -2,7 +2,8 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Ban, Clock, Edit, MapPinned, Trash2, Truck } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { soles } from '@/lib/compras';
@@ -160,17 +161,11 @@ export default function ZonasIndex({ sucursal, sucursales, zonas, pedidos }: Pro
                 actions={
                     <div className="flex items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    aria-label="Sucursal"
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/zonas`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/zonas`)}
+                            />
                         )}
                         {puede('zona.create') && <CreateButton onClick={() => abrir(null)}>Nueva zona</CreateButton>}
                     </div>

@@ -2,7 +2,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { AtSign, Building2, Edit, KeyRound, Lock, Mail, Trash2, User as UserIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -284,16 +284,14 @@ export default function Index({
                             Quitarle el PIN (ya no entra por Caja / Salón)
                         </label>
                     )}
-                    <Select
+                    <SearchSelect
                         label="Sucursal"
                         icon={Building2}
+                        placeholder="Toda la cadena"
                         value={form.data.sucursal_id}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) => form.setData('sucursal_id', e.target.value)}
+                        onChange={(id: string) => form.setData('sucursal_id', id)}
                         error={form.errors.sucursal_id}
-                        options={[
-                            { value: '', label: 'Toda la cadena' },
-                            ...sucursales.map((s) => ({ value: String(s.id), label: s.nombre })),
-                        ]}
+                        options={sucursales.map((s) => ({ value: String(s.id), label: s.nombre }))}
                     />
 
                     <div>

@@ -4,6 +4,7 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { ImprimirModal, imprimir, type ComprobanteFlash } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
 import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
@@ -286,18 +287,13 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                 title={`${titulo} · ${sucursal.nombre}`}
                 actions={
                     sucursales.length > 1 && (
-                        <div className="w-48">
-                            <Select
-                                value={sucursal.id}
-                                icon={null}
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                    router.get(
-                                        `/sucursales/${e.target.value}/${vista === 'notas' ? 'notas' : 'comprobantes'}`,
-                                    )
-                                }
-                                options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                            />
-                        </div>
+                        <SucursalDePagina
+                            sucursales={sucursales}
+                            actual={sucursal.id}
+                            onCambiar={(id) =>
+                                router.get(`/sucursales/${id}/${vista === 'notas' ? 'notas' : 'comprobantes'}`)
+                            }
+                        />
                     )
                 }
             />

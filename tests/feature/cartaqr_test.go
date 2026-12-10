@@ -33,8 +33,8 @@ func nuevoSalonQR(t *testing.T, client *laraveltest.Client) salonQR {
 	return salonQR{
 		sucursal: sucursal,
 		mesa:     recargarMesa(t, client, mesa.ID),
-		lomo:     crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado"),
-		gaseosa:  crearProducto(t, client, crearCategoria(t, client, "Bebidas").ID, "Inca Kola"),
+		lomo:     crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Fondos").ID, "Lomo saltado"),
+		gaseosa:  crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Bebidas").ID, "Inca Kola"),
 	}
 }
 

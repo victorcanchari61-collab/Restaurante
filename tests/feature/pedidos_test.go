@@ -16,13 +16,13 @@ func TestMeseroAtiendeUnaMesaDeInicioAFin(t *testing.T) {
 	mesero := userWithRole(t, client, models.RoleMesero, "pedido.list", "pedido.create", "pedido.cuenta")
 	sucursal := client.Create(factories.Sucursal)
 	mesa := crearMesa(t, client, crearArea(t, client, sucursal.ID, "Primer piso").ID, "4")
-	cocina := crearEstacion(t, client, "Cocina caliente")
-	fondos := crearCategoria(t, client, "Fondos")
+	cocina := crearEstacion(t, client, sucursal.ID, "Cocina caliente")
+	fondos := crearCategoria(t, client, sucursal.ID, "Fondos")
 	lomo := crearProducto(t, client, fondos.ID, "Lomo saltado")
 	if err := model.Update(client.Context(), &lomo, db.Values{"estacion_id": cocina.ID, "precio": "38.50"}); err != nil {
 		t.Fatal(err)
 	}
-	gaseosa := crearProducto(t, client, crearCategoria(t, client, "Bebidas").ID, "Inca Kola")
+	gaseosa := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Bebidas").ID, "Inca Kola")
 	api := client.ActingAs(&mesero)
 
 	api.Get("/pos").AssertRedirect("/sucursales/" + itoa(sucursal.ID) + "/pedidos")
@@ -134,7 +134,7 @@ func TestAPIDelMesero(t *testing.T) {
 	mesero := userWithRole(t, client, models.RoleMesero, "pedido.list", "pedido.create", "pedido.cuenta")
 	sucursal := client.Create(factories.Sucursal)
 	mesa := crearMesa(t, client, crearArea(t, client, sucursal.ID, "Salón").ID, "7")
-	ceviche := crearProducto(t, client, crearCategoria(t, client, "Entradas").ID, "Ceviche")
+	ceviche := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Entradas").ID, "Ceviche")
 	api := client.ActingAs(&mesero)
 
 	api.PostJSON("/api/mesas/"+itoa(mesa.ID)+"/pedidos", map[string]any{"personas": 4}).

@@ -18,7 +18,7 @@ func TestPromocionesCuponYPuntosAlCobrar(t *testing.T) {
 		"cupon.list", "cupon.create", "cupon.edit", "cupon.delete", "puntos.list", "puntos.config", "puntos.movimiento",
 		"pedido.list", "pedido.create", "pedido.cuenta", "caja.list", "caja.abrir", "pedido.cobrar")
 	sucursal := client.Create(factories.Sucursal)
-	fondos := crearCategoria(t, client, "Fondos")
+	fondos := crearCategoria(t, client, sucursal.ID, "Fondos")
 	lomo := crearProducto(t, client, fondos.ID, "Lomo saltado")
 	mesa := crearMesa(t, client, crearArea(t, client, sucursal.ID, "Salón").ID, "1")
 	api := client.ActingAs(&admin)
@@ -26,20 +26,24 @@ func TestPromocionesCuponYPuntosAlCobrar(t *testing.T) {
 
 	// Promociones: a cada plato le toca la mejor de las vigentes.
 	api.PostJSON("/api/promociones", map[string]any{"nombre": "", "porcentaje": 0, "alcance": "categoria"}).
-		AssertInvalid("nombre", "porcentaje", "categoria_id")
+		AssertInvalid("nombre", "porcentaje", "categoria_id", "sucursal_id")
 	api.PostJSON("/api/promociones", map[string]any{"nombre": "Fondos al 20%", "porcentaje": "20", "alcance": "categoria",
-		"categoria_id": fondos.ID, "activo": true}).AssertCreated()
+		"categoria_id": fondos.ID, "sucursal_id": sucursal.ID, "activo": true}).AssertCreated()
 	api.PostJSON("/api/promociones", map[string]any{"nombre": "Todo al 10%", "porcentaje": "10", "alcance": "todo", "activo": true}).AssertCreated()
 	api.PostJSON("/api/promociones", map[string]any{"nombre": "Otro día", "porcentaje": "90", "alcance": "todo",
 		"dias": []int{hoy%7 + 1}, "activo": true}).AssertCreated().AssertJSONPath("data.dias", itoa(int64(hoy%7+1)))
 	api.PostJSON("/api/promociones", map[string]any{"nombre": "Apagada", "porcentaje": "50", "alcance": "producto",
-		"producto_id": lomo.ID, "activo": false}).AssertCreated()
+		"producto_id": lomo.ID, "sucursal_id": sucursal.ID, "activo": false}).AssertCreated()
 
 	// Cupón de un solo uso, para cuentas desde S/ 10.
 	api.PostJSON("/api/cupones", map[string]any{"codigo": "mal codigo", "tipo": "porcentaje", "valor": "150"}).
 		AssertInvalid("codigo", "valor")
 	api.PostJSON("/api/cupones", map[string]any{"codigo": " bienvenida ", "tipo": "monto", "valor": "5", "minimo": "10",
-		"usos_max": 1, "activo": true}).AssertCreated().AssertJSONPath("data.codigo", "BIENVENIDA")
+		"usos_max": 1, "activo": true, "sucursales": []int64{sucursal.ID}}).AssertCreated().AssertJSONPath("data.codigo", "BIENVENIDA")
+	// Un cupón de otra sucursal no vale en esta.
+	ajena := client.Create(factories.Sucursal)
+	api.PostJSON("/api/cupones", map[string]any{"codigo": "SOLOOTRA", "tipo": "monto", "valor": "5", "activo": true,
+		"sucursales": []int64{ajena.ID}}).AssertCreated()
 
 	// Puntos: 1 por cada S/ 10, cada punto vale S/ 0.50, se canjea desde 2.
 	api.PutJSON("/api/puntos/programa", map[string]any{"activo": true, "soles_por_punto": "10", "valor_punto": "0.5", "minimo_canje": 2}).
@@ -61,6 +65,8 @@ func TestPromocionesCuponYPuntosAlCobrar(t *testing.T) {
 		AssertJSONPath("data.cliente.puntos", 10)
 	api.GetJSON("/api"+ruta+"/descuentos?cupon=NOEXISTE").AssertOK().
 		AssertJSONPath("data.cupon_error", "Ese cupón no existe o está desactivado.")
+	api.GetJSON("/api"+ruta+"/descuentos?cupon=solootra").AssertOK().
+		AssertJSONPath("data.cupon_error", "Ese cupón no vale en esta sucursal.")
 
 	caja := api.From("/caja")
 	caja.PostJSON("/sucursales/"+itoa(sucursal.ID)+"/caja", map[string]any{"monto_inicial": "0"}).AssertRedirect("/caja")
@@ -71,6 +77,8 @@ func TestPromocionesCuponYPuntosAlCobrar(t *testing.T) {
 		AssertInvalidMessage("puntos", "Se canjea desde 2 puntos.")
 	caja.PostJSON(ruta+"/cobro", map[string]any{"pagos": pago("40"), "cupon": "x1y2z3"}).
 		AssertInvalidMessage("cupon", "Ese cupón no existe o está desactivado.")
+	caja.PostJSON(ruta+"/cobro", map[string]any{"pagos": pago("40"), "cupon": "SOLOOTRA"}).
+		AssertInvalidMessage("cupon", "Ese cupón no vale en esta sucursal.")
 	cobro := map[string]any{"pagos": pago("40"), "cupon": "BIENVENIDA", "puntos": 4, "cliente_id": cliente.ID}
 	caja.PostJSON(ruta+"/cobro", cobro).AssertInvalidMessage("pagos", "Los pagos suman S/ 40.00 y la cuenta es S/ 33.00.")
 	cobro["pagos"] = pago("33")

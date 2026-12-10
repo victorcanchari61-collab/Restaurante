@@ -4,6 +4,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react';
 import FuentePago, { fuente, type CuentaPago } from '@/components/FuentePago';
 import PageHeader from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
 import { DOCS_COMPRA, METODOS, soles } from '@/lib/compras';
@@ -262,18 +263,7 @@ export default function PorPagarIndex({ compras, sucursales, cuentas, cajas_abie
                 title="Cuentas por pagar"
                 actions={
                     sucursales.length > 1 && (
-                        <div className="w-52">
-                            <Select
-                                value={sucursal}
-                                icon={null}
-                                aria-label="Sucursal"
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) => setSucursal(Number(e.target.value))}
-                                options={[
-                                    { value: 0, label: 'Todas las sucursales' },
-                                    ...sucursales.map((s) => ({ value: s.id, label: s.nombre })),
-                                ]}
-                            />
-                        </div>
+                        <SucursalDePagina sucursales={sucursales} actual={sucursal} todas onCambiar={setSucursal} />
                     )
                 }
             />

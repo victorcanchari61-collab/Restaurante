@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/catalogo"
 	"app/handlers/activos"
 	"app/handlers/areas"
 	"app/handlers/bancos"
@@ -284,23 +285,28 @@ func conceptoDePago(ctx context.Context, compra models.Compra) (string, error) {
 	return concepto + " · " + proveedor.RazonSocial, nil
 }
 
-// Lineas valida los ítems contra el catálogo (perecibles con vencimiento futuro) y los convierte.
-func Lineas(ctx context.Context, items []ItemForm, hoy date.Date) ([]Linea, validation.Errors, error) {
-	ids := []any{}
+// Lineas valida los ítems contra el catálogo (insumos asignados a la sucursal, perecibles con
+// vencimiento futuro) y los convierte.
+func Lineas(ctx context.Context, sucursalID int64, items []ItemForm, hoy date.Date) ([]Linea, validation.Errors, error) {
+	ids := []int64{}
 	for _, i := range items {
 		if i.InsumoID != nil {
 			ids = append(ids, *i.InsumoID)
 		}
 	}
-	catalogo := map[int64]models.Insumo{}
+	porID := map[int64]models.Insumo{}
 	if len(ids) > 0 {
 		insumos, err := model.Query[models.Insumo]().WhereIn("id", ids).Get(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
 		for _, i := range insumos {
-			catalogo[i.ID] = i
+			porID[i.ID] = i
 		}
+	}
+	asignados, err := catalogo.Insumos.Asignados(ctx, sucursalID, ids)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	var invalidos validation.Errors
@@ -314,7 +320,10 @@ func Lineas(ctx context.Context, items []ItemForm, hoy date.Date) ([]Linea, vali
 			item.Unidad = *i.Unidad
 		}
 		if i.InsumoID != nil {
-			insumo := catalogo[*i.InsumoID]
+			if !asignados[*i.InsumoID] {
+				invalidos.Add(fmt.Sprintf("items.%d.insumo_id", n), catalogo.Insumos.NoAsignado())
+			}
+			insumo := porID[*i.InsumoID]
 			item.Descripcion = insumo.Nombre
 			item.Unidad = insumo.Unidad
 			if insumo.Perecible && i.VenceEn == nil {
@@ -401,7 +410,11 @@ func Crear(r *web.Request) (models.Compra, *web.Response) {
 		}
 	}
 
-	lineas, invalidos, err := Lineas(r, form.Items, hoy)
+	if fail := catalogo.Proveedores.Revisar(r, sucursal.ID, form.ProveedorID, "proveedor_id"); fail != nil {
+		return compra, fail
+	}
+
+	lineas, invalidos, err := Lineas(r, sucursal.ID, form.Items, hoy)
 	if err != nil {
 		return compra, web.Fail(err)
 	}
@@ -501,11 +514,13 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			proveedores, err = model.Query[models.Proveedor]().WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
+			proveedores, err = model.Query[models.Proveedor]().WhereIn("id", catalogo.Proveedores.De(sucursal.ID)).
+				WhereEq("activo", true).OrderBy("razon_social").Get(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			insumos, err = model.Query[models.Insumo]().WhereEq("activo", true).OrderBy("nombre").Get(ctx)
+			insumos, err = model.Query[models.Insumo]().WhereIn("id", catalogo.Insumos.De(sucursal.ID)).
+				WhereEq("activo", true).OrderBy("nombre").Get(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {

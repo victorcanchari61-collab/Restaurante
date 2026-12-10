@@ -24,7 +24,7 @@ var Catalogo = []Pantalla{
 	{"cliente", "Clientes", "Ventas", []string{"list", "create", "edit", "delete"}},
 	{"reserva", "Reservas", "Ventas", []string{"list", "create", "edit", "delete", "estado"}},
 
-	{"producto", "Productos", "Carta", []string{"list", "create", "edit", "delete"}},
+	{"producto", "Productos", "Carta", []string{"list", "create", "edit", "delete", "copiar"}},
 	{"categoria", "Categorías", "Carta", []string{"create", "edit", "delete"}},
 	{"estacion", "Estaciones", "Carta", []string{"list", "create", "edit", "delete"}},
 	{"foodcost", "Costo por plato", "Carta", []string{"list", "edit"}},
@@ -104,6 +104,7 @@ var Acciones = []struct {
 	{"export", "Exportar"},
 	{"emitir", "Emitir"},
 	{"recibir", "Recibir"},
+	{"copiar", "Copiar carta"},
 }
 
 func Permisos() []string {

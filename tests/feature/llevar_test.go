@@ -16,7 +16,7 @@ func TestPedidoParaLlevarYDeliveryHastaCobrarlo(t *testing.T) {
 	mozo := userWithRole(t, client, models.RoleMesero, "pedido.list", "pedido.create", "pedido.cuenta")
 	cajero := userWithRole(t, client, models.RoleCajero, "caja.list", "caja.abrir", "pedido.cobrar", "venta.list")
 	sucursal := client.Create(factories.Sucursal)
-	lomo := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado")
+	lomo := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Fondos").ID, "Lomo saltado")
 	llevar := "/sucursales/" + itoa(sucursal.ID) + "/llevar"
 
 	salon := client.ActingAs(&mozo).From(llevar)

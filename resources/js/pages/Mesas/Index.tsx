@@ -17,6 +17,7 @@ import {
     type Mesa,
 } from '@/components/Salon';
 import { Button, Input, Modal, Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
@@ -189,17 +190,11 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/mesas`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                    aria-label="Sucursal"
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/mesas`)}
+                            />
                         )}
                         {puede('cartaqr.list') && (
                             <Button

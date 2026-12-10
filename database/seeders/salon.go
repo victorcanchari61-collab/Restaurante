@@ -48,14 +48,31 @@ var pisosDemo = []struct {
 	}},
 }
 
+type platoDemo struct {
+	nombre string
+	precio string
+}
+
+// Una carta corta de ejemplo: cada sucursal tiene la suya, con sus categorías y estaciones.
+var cartaDemo = []struct {
+	categoria string
+	estacion  string
+	platos    []platoDemo
+}{
+	{"Entradas", "Cocina fría", []platoDemo{{"Ceviche clásico", "32.00"}, {"Causa limeña", "18.00"}}},
+	{"Fondos", "Cocina caliente", []platoDemo{{"Lomo saltado", "38.00"}, {"Ají de gallina", "28.00"}}},
+	{"Bebidas", "Bar", []platoDemo{{"Chicha morada", "8.00"}, {"Pisco sour", "22.00"}}},
+}
+
 // Mesas de ejemplo que empiezan reservadas, y un grupo de mesas juntas (la principal primero).
 var (
 	reservadasDemo = []string{"9", "24", "T4"}
 	juntasDemo     = []string{"25", "26"}
 )
 
-// salon llena la primera sucursal con tres pisos de mesas. Se puede correr varias veces:
-// actualiza la ubicación de las mesas que ya existen sin tocar su estado.
+// salon llena la primera sucursal con tres pisos de mesas y una carta corta. Se puede correr varias
+// veces: actualiza la ubicación de las mesas que ya existen sin tocar su estado, y no cambia los
+// platos que ya están en la carta.
 func salon(ctx context.Context) error {
 	sucursal, err := model.Query[models.Sucursal]().OrderBy("id").First(ctx)
 	if err != nil {
@@ -96,6 +113,37 @@ func salon(ctx context.Context) error {
 	for _, numero := range juntasDemo[1:] {
 		if mesa := numeros[numero]; mesa.Estado == models.MesaLibre && principal.Estado == models.MesaLibre {
 			if err := model.Update(ctx, &mesa, db.Values{"unida_a": principal.ID}); err != nil {
+				return err
+			}
+		}
+	}
+
+	return carta(ctx, sucursal.ID)
+}
+
+func carta(ctx context.Context, sucursalID int64) error {
+	for orden, seccion := range cartaDemo {
+		categoria, _, err := model.FirstOrCreate[models.Categoria](ctx,
+			db.Values{"sucursal_id": sucursalID, "nombre": seccion.categoria},
+			db.Values{"orden": orden + 1, "activo": true},
+		)
+		if err != nil {
+			return err
+		}
+		estacion, _, err := model.FirstOrCreate[models.Estacion](ctx,
+			db.Values{"sucursal_id": sucursalID, "nombre": seccion.estacion},
+			db.Values{"activo": true},
+		)
+		if err != nil {
+			return err
+		}
+
+		for _, plato := range seccion.platos {
+			_, _, err := model.FirstOrCreate[models.Producto](ctx,
+				db.Values{"sucursal_id": sucursalID, "nombre": plato.nombre},
+				db.Values{"categoria_id": categoria.ID, "estacion_id": estacion.ID, "precio": plato.precio, "activo": true},
+			)
+			if err != nil {
 				return err
 			}
 		}

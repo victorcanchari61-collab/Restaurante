@@ -18,7 +18,7 @@ func TestReporteSumaVentasComprasYGastosDelPeriodo(t *testing.T) {
 	admin := userWithRole(t, client, models.RoleAdmin, "reporte.list", "gasto.create")
 	sucursal := client.Create(factories.Sucursal)
 	ctx := client.Context()
-	lomo := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado")
+	lomo := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Fondos").ID, "Lomo saltado")
 	ahora := time.Now()
 	caja := models.Caja{SucursalID: sucursal.ID, UserID: admin.ID, Estado: models.CajaAbierta}
 	if err := model.Create(ctx, &caja); err != nil {

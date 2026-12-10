@@ -1,9 +1,9 @@
 import { Head, router } from '@inertiajs/react';
 import { useRespaldo } from '@/hooks/useEnVivo';
 import { BellRing, Check, ChefHat, Clock, Flame, RotateCcw, Undo2, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { nombrePedido } from '@/lib/pedidos';
@@ -197,16 +197,11 @@ export default function CocinaIndex({ sucursal, sucursales, estaciones, items }:
                             {conSonido ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                         </button>
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/cocina`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/cocina`)}
+                            />
                         )}
                     </div>
                 }

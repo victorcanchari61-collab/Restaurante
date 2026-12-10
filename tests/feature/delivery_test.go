@@ -20,7 +20,7 @@ func TestDeliveryConZonaRepartidorYEnvioEnLaCuenta(t *testing.T) {
 		"pedido.list", "pedido.create", "pedido.cuenta", "caja.list", "caja.abrir", "pedido.cobrar", "comprobante.list")
 	sucursal := client.Create(factories.Sucursal)
 	otra := client.Create(factories.Sucursal)
-	lomo := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado")
+	lomo := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Fondos").ID, "Lomo saltado")
 	api := client.ActingAs(&admin)
 	s := "/api/sucursales/" + itoa(sucursal.ID)
 

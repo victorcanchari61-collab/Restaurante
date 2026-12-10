@@ -73,9 +73,9 @@ type Plato struct {
 	Precio      numeric.Decimal `json:"precio"`
 }
 
-// Secciones es la carta en curso, solo con lo que el cliente necesita ver.
-func Secciones(ctx context.Context) ([]Seccion, error) {
-	categorias, err := pedidos.Carta(ctx)
+// Secciones es la carta en curso de la sucursal, solo con lo que el cliente necesita ver.
+func Secciones(ctx context.Context, sucursalID int64) ([]Seccion, error) {
+	categorias, err := pedidos.Carta(ctx, sucursalID)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +99,7 @@ func Show(r *web.Request) *web.Response {
 		return fail
 	}
 
-	secciones, err := Secciones(r)
+	secciones, err := Secciones(r, lugar.Sucursal.ID)
 	if err != nil {
 		return web.Fail(err)
 	}

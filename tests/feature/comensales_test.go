@@ -16,7 +16,7 @@ func TestMesaConNinosYPlatosPorComensal(t *testing.T) {
 	mesero := userWithRole(t, client, models.RoleMesero, "pedido.list", "pedido.create")
 	sucursal := client.Create(factories.Sucursal)
 	mesa := crearMesa(t, client, crearArea(t, client, sucursal.ID, "Salón").ID, "4")
-	papa := crearProducto(t, client, crearCategoria(t, client, "Niños").ID, "Salchipapa")
+	papa := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Niños").ID, "Salchipapa")
 	api := client.ActingAs(&mesero).From("/pos")
 
 	api.PostJSON("/mesas/"+itoa(mesa.ID)+"/pedidos", map[string]any{"personas": 2, "ninos": 3}).

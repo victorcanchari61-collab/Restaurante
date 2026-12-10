@@ -131,7 +131,7 @@ func Calcular(ctx context.Context, sucursales []models.Sucursal, p reportes.Peri
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			cuentas, err = bancos.Listado(ctx)
+			cuentas, err = bancos.Listado(ctx, nil)
 			return err
 		},
 	)
@@ -203,7 +203,8 @@ func Calcular(ctx context.Context, sucursales []models.Sucursal, p reportes.Peri
 		salidas[g.Categoria] = salidas[g.Categoria].Add(g.Monto)
 	}
 	for _, c := range cuentas {
-		if c.Activo {
+		// La bóveda cuenta solo si su sucursal está en el flujo.
+		if c.Activo && (c.SucursalID == nil || porSucursal[*c.SucursalID] != nil) {
 			f.EnCuentas = f.EnCuentas.Add(c.Saldo)
 		}
 	}

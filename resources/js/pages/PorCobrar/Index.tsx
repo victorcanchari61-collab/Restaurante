@@ -3,6 +3,7 @@ import { AlarmClock, Ban, CalendarClock, CircleCheck, Eye, HandCoins, Handshake,
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { Alert, Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -273,18 +274,7 @@ export default function PorCobrarIndex({ cuentas_cobrar, sucursales, cuentas, ca
                 title="Cuentas por cobrar"
                 actions={
                     sucursales.length > 1 && (
-                        <div className="w-52">
-                            <Select
-                                value={sucursal}
-                                icon={null}
-                                aria-label="Sucursal"
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) => setSucursal(Number(e.target.value))}
-                                options={[
-                                    { value: 0, label: 'Todas las sucursales' },
-                                    ...sucursales.map((s) => ({ value: s.id, label: s.nombre })),
-                                ]}
-                            />
-                        </div>
+                        <SucursalDePagina sucursales={sucursales} actual={sucursal} todas onCambiar={setSucursal} />
                     )
                 }
             />

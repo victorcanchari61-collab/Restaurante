@@ -136,8 +136,8 @@ func enCurso(ctx context.Context, sucursalID int64) (*models.TomaInventario, err
 	return &tomas[0], nil
 }
 
-// foto son las líneas de la toma: los insumos de la categoría (o todos) que el stock muestra, con
-// lo que hay de ellos y su costo de ahora.
+// foto son las líneas de la toma: los insumos asignados a la sucursal de la categoría (o todos) que el
+// stock muestra, con lo que hay de ellos y su costo de ahora.
 func foto(ctx context.Context, sucursalID int64, categoria *string) ([]models.TomaLinea, error) {
 	filas, err := stock.DeSucursal(ctx, sucursalID)
 	if err != nil {
@@ -145,7 +145,7 @@ func foto(ctx context.Context, sucursalID int64, categoria *string) ([]models.To
 	}
 
 	lineas := make([]models.TomaLinea, 0, len(filas))
-	for _, f := range filas {
+	for _, f := range stock.Asignadas(filas) {
 		if categoria != nil && f.Categoria != *categoria {
 			continue
 		}

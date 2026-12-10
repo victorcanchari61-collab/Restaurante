@@ -42,20 +42,31 @@ type PromocionForm struct {
 }
 
 func (f *PromocionForm) Rules() validation.Rules {
+	// Las categorías y los productos son de la carta de una sucursal: la promoción también.
+	deCarta := f.Alcance == models.AlcanceCategoria || f.Alcance == models.AlcanceProducto
+	var sucursal any
+	if f.SucursalID != nil {
+		sucursal = *f.SucursalID
+	}
+
 	return validation.For(f,
-		rule.Field(&f.SucursalID, model.Exists[models.Sucursal]().Message("Esa sucursal no existe.")).
-			Label("sucursal").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.SucursalID,
+			rule.When(deCarta, rule.Required.Message("Elige la sucursal de la carta a la que aplica.")),
+			model.Exists[models.Sucursal]().Message("Esa sucursal no existe."),
+		).Label("sucursal").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Nombre, reglas.Requerido, reglas.MaxTexto(100)).Label("nombre"),
 		rule.Field(&f.Porcentaje, reglas.Requerido, reglas.MinNumero(1), reglas.MaxNumero(100)).
 			Label("porcentaje").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Alcance, reglas.Requerido, reglas.Opcion(models.AlcancesPromocion...)).Label("alcance"),
 		rule.Field(&f.CategoriaID,
-			rule.When(f.Alcance == models.AlcanceCategoria, reglas.Requerido),
-			model.Exists[models.Categoria]().Message("Esa categoría no existe."),
+			rule.When(f.Alcance == models.AlcanceCategoria, reglas.Requerido,
+				model.Exists[models.Categoria]().Where("sucursal_id", sucursal).
+					Message("Esa categoría no es de la carta de la sucursal elegida.")),
 		).Label("categoría").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.ProductoID,
-			rule.When(f.Alcance == models.AlcanceProducto, reglas.Requerido),
-			model.Exists[models.Producto]().Message("Ese producto no existe."),
+			rule.When(f.Alcance == models.AlcanceProducto, reglas.Requerido,
+				model.Exists[models.Producto]().Where("sucursal_id", sucursal).
+					Message("Ese producto no es de la carta de la sucursal elegida.")),
 		).Label("producto").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.HoraDesde, reglas.Formato(formatoHora, "Escribe la hora como 17:00.")).Label("hora desde"),
 		rule.Field(&f.HoraHasta, reglas.Formato(formatoHora, "Escribe la hora como 19:00.")).Label("hora hasta"),
@@ -119,6 +130,9 @@ func guardar(r *web.Request, promocion *models.Promocion, crear bool) *web.Respo
 	if fail := form.revisar(); fail != nil {
 		return fail
 	}
+	if form.SucursalID != nil && !models.CurrentUser(r).EnSucursal(*form.SucursalID) {
+		return web.Invalid("sucursal_id", "No puedes crear promociones para esa sucursal.")
+	}
 
 	form.Fill(promocion)
 	if crear {
@@ -177,27 +191,31 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	sucursales, err := sucursalactiva.Disponibles(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ids := make([]any, len(sucursales))
+	for i, s := range sucursales {
+		ids[i] = s.ID
+	}
+
 	var (
 		promociones []models.Promocion
 		categorias  []models.Categoria
 		productos   []models.Producto
-		sucursales  []models.Sucursal
 	)
-	err := task.Run(r,
+	err = task.Run(r,
 		func(ctx context.Context) (err error) {
 			promociones, err = Listado(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			categorias, err = model.Query[models.Categoria]().OrderBy("nombre").Get(ctx)
+			categorias, err = model.Query[models.Categoria]().WhereIn("sucursal_id", ids).OrderBy("nombre").Get(ctx)
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			productos, err = model.Query[models.Producto]().OrderBy("nombre").Get(ctx)
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			sucursales, err = sucursalactiva.Disponibles(r)
+			productos, err = model.Query[models.Producto]().WhereIn("sucursal_id", ids).OrderBy("nombre").Get(ctx)
 			return err
 		},
 	)

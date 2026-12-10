@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/handlers/bancos"
@@ -21,7 +20,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	cuentas, err := bancos.Listado(r)
+	cuentas, err := bancos.Listado(r, models.CurrentUser(r))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -61,11 +60,11 @@ func Movimientos(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	cuenta, err := model.FromRoute[models.Cuenta](r, "cuenta")
-	if err != nil {
-		return web.Fail(err)
+	cuenta, fail := bancos.DeRuta(r)
+	if fail != nil {
+		return fail
 	}
-	lista, err := bancos.Movimientos(r, cuenta.ID)
+	lista, err := bancos.Movimientos(r, models.CurrentUser(r), cuenta.ID)
 	if err != nil {
 		return web.Fail(err)
 	}

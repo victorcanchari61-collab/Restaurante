@@ -2,6 +2,15 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Ban, Edit, Ticket, TicketCheck, TicketPercent, TicketX, Trash2 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
+import {
+    FiltroSucursal,
+    SucursalesCampo,
+    SucursalesChips,
+    filtrarPorSucursal,
+    nombresSucursales,
+    sucursalesIniciales,
+    type SucursalCatalogo,
+} from '@/components/SucursalesCatalogo';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import AppLayout from '@/layouts/AppLayout';
@@ -20,19 +29,23 @@ interface Cupon {
     desde: string | null;
     hasta: string | null;
     activo: boolean;
+    sucursales?: SucursalCatalogo[];
 }
 
 interface Props {
     cupones: Cupon[];
     tipos: string[];
     hoy: string;
+    sucursales: SucursalCatalogo[];
+    sucursal_activa: number;
+    filtros: { sucursal: number };
 }
 
 const COLORES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7c3aed', '#e11d48', '#0891b2', '#94a3b8'];
 const corta = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 const valorDe = (c: Cupon) => (c.tipo === 'porcentaje' ? `${Number(c.valor)}%` : soles(c.valor));
 
-export default function CuponesIndex({ cupones, hoy }: Props) {
+export default function CuponesIndex({ cupones, hoy, sucursales, sucursal_activa, filtros }: Props) {
     const puede = usePermisos();
     const [abierto, setAbierto] = useState(false);
     const [editando, setEditando] = useState<Cupon | null>(null);
@@ -48,6 +61,7 @@ export default function CuponesIndex({ cupones, hoy }: Props) {
         desde: '',
         hasta: '',
         activo: true,
+        sucursales: [] as number[],
     };
     const form = useForm(vacia);
     const d = form.data;
@@ -71,8 +85,9 @@ export default function CuponesIndex({ cupones, hoy }: Props) {
                       desde: c.desde?.slice(0, 10) ?? '',
                       hasta: c.hasta?.slice(0, 10) ?? '',
                       activo: c.activo,
+                      sucursales: sucursalesIniciales(c, sucursal_activa),
                   }
-                : vacia,
+                : { ...vacia, sucursales: sucursalesIniciales(null, sucursal_activa) },
         );
         setAbierto(true);
     }
@@ -157,6 +172,12 @@ export default function CuponesIndex({ cupones, hoy }: Props) {
                 ),
         },
         {
+            key: 'sucursales',
+            label: 'Sucursales',
+            getSearchValue: (c: Cupon) => nombresSucursales(c.sucursales),
+            render: (c: Cupon) => <SucursalesChips sucursales={c.sucursales} />,
+        },
+        {
             key: 'estado',
             label: 'Estado',
             render: (c: Cupon) =>
@@ -216,7 +237,18 @@ export default function CuponesIndex({ cupones, hoy }: Props) {
             />
 
             <ConResumen cifras={cifras}>
-                <DataTable columns={columnas} rows={cupones} searchPlaceholder="Buscar cupón..." />
+                <DataTable
+                    columns={columnas}
+                    rows={cupones}
+                    searchPlaceholder="Buscar cupón..."
+                    filtrosExtraActivos={filtros.sucursal ? 1 : 0}
+                    onRestablecerFiltrosExtra={() => filtrarPorSucursal('/cupones', 0)}
+                    filtrosExtra={
+                        sucursales.length > 1 ? (
+                            <FiltroSucursal ruta="/cupones" sucursales={sucursales} valor={filtros.sucursal} />
+                        ) : null
+                    }
+                />
             </ConResumen>
 
             <Modal
@@ -310,6 +342,14 @@ export default function CuponesIndex({ cupones, hoy }: Props) {
                         onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('hasta', e.target.value)}
                         error={form.errors.hasta}
                     />
+                    <div className="col-span-2">
+                        <SucursalesCampo
+                            sucursales={sucursales}
+                            value={d.sucursales}
+                            onChange={(ids) => form.setData('sucursales', ids)}
+                            error={form.errors.sucursales}
+                        />
+                    </div>
                     <label className="col-span-2 flex items-center gap-2 text-sm text-gray-700">
                         <input
                             type="checkbox"

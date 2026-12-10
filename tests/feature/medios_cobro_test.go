@@ -45,7 +45,7 @@ func TestLasVentasDigitalesEntranALaCuentaDeSuMedio(t *testing.T) {
 
 	// Una cuenta de S/ 50: efectivo, Yape (con su N° de operación) y Plin, que no tiene medio.
 	mesa := crearMesa(t, client, crearArea(t, client, sucursal.ID, "Salón").ID, "1")
-	lomo := crearProducto(t, client, crearCategoria(t, client, "Fondos").ID, "Lomo saltado")
+	lomo := crearProducto(t, client, crearCategoria(t, client, sucursal.ID, "Fondos").ID, "Lomo saltado")
 	web := client.ActingAs(&admin).From("/caja")
 	web.PostJSON("/mesas/"+itoa(mesa.ID)+"/pedidos", map[string]any{"personas": 2}).AssertRedirectContains("/pedidos/")
 	pedido, err := model.Query[models.Pedido]().WhereEq("mesa_id", mesa.ID).First(ctx)
