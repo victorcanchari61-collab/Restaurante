@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Clock, Fingerprint, LogIn, LogOut, Pencil, UserX, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, LogIn, LogOut, Pencil, UserX, Users } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal } from '@/components/ui';
@@ -53,6 +53,10 @@ export default function AsistenciaIndex({ sucursal, sucursales, asistencias, emp
     const filas: Fila[] = empleados
         .map((e) => ({ ...e, marca: asistencias.find((a) => a.empleado_id === e.id) }))
         .filter((f) => f.activo || f.marca);
+
+    function irA(dia?: string) {
+        router.get(base, dia ? { fecha: dia } : {}, { preserveState: true, preserveScroll: true });
+    }
 
     function marcar(f: Fila) {
         router.post(base, { empleado_id: f.id }, { preserveScroll: true });
@@ -169,46 +173,47 @@ export default function AsistenciaIndex({ sucursal, sucursales, asistencias, emp
                 }
             />
 
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-                <Button
-                    variant="secondary"
-                    aria-label="Día anterior"
-                    onClick={() => router.get(base, { fecha: mover(dia, -1) })}
-                >
-                    <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <div className="w-44">
-                    <Input
-                        type="date"
-                        aria-label="Fecha"
-                        max={hoy}
-                        value={dia}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                            e.target.value && router.get(base, { fecha: e.target.value })
-                        }
-                    />
-                </div>
-                <Button
-                    variant="secondary"
-                    aria-label="Día siguiente"
-                    disabled={esHoy}
-                    onClick={() => router.get(base, { fecha: mover(dia, 1) })}
-                >
-                    <ChevronRight className="h-4 w-4" />
-                </Button>
-                {esHoy ? (
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-warm-800">
-                        <Fingerprint className="h-4 w-4" /> Hoy
-                    </span>
-                ) : (
-                    <Button variant="secondary" onClick={() => router.get(base)}>
-                        Ir a hoy
-                    </Button>
-                )}
-            </div>
-
             <ConResumen cifras={cifras}>
-                <DataTable columns={columnas} rows={filas} searchPlaceholder="Buscar empleado..." />
+                <DataTable
+                    columns={columnas}
+                    rows={filas}
+                    searchPlaceholder="Buscar empleado..."
+                    filtrosExtraActivos={esHoy ? 0 : 1}
+                    onRestablecerFiltrosExtra={() => !esHoy && irA()}
+                    filtrosExtra={
+                        <div className="flex items-end gap-2">
+                            <Button
+                                variant="secondary"
+                                aria-label="Día anterior"
+                                onClick={() => irA(mover(dia, -1))}
+                            >
+                                <ChevronLeft className="h-4 w-4" />
+                            </Button>
+                            <div className="flex-1">
+                                <Input
+                                    label="Fecha"
+                                    type="date"
+                                    max={hoy}
+                                    value={dia}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                        e.target.value && irA(e.target.value)
+                                    }
+                                />
+                            </div>
+                            <Button
+                                variant="secondary"
+                                aria-label="Día siguiente"
+                                disabled={esHoy}
+                                onClick={() => irA(mover(dia, 1))}
+                            >
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                            <Button variant="secondary" disabled={esHoy} onClick={() => irA()}>
+                                Hoy
+                            </Button>
+                        </div>
+                    }
+                />
             </ConResumen>
 
             <Modal

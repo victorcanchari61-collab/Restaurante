@@ -56,6 +56,7 @@ export function SucursalesCampo({ sucursales, value, onChange, error }: CampoPro
 export function SucursalesChips({ sucursales }: { sucursales?: SucursalCatalogo[] }) {
     const total = (usePage().props.sucursales as SucursalCatalogo[] | undefined)?.length ?? 0;
     const [abierto, setAbierto] = useState<DOMRect | null>(null);
+    const [activo, setActivo] = useState(0);
     const ref = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
@@ -86,6 +87,7 @@ export function SucursalesChips({ sucursales }: { sucursales?: SucursalCatalogo[
                 type="button"
                 onClick={(e) => {
                     e.stopPropagation();
+                    setActivo(0);
                     setAbierto(abierto ? null : e.currentTarget.getBoundingClientRect());
                 }}
                 aria-expanded={!!abierto}
@@ -100,9 +102,19 @@ export function SucursalesChips({ sucursales }: { sucursales?: SucursalCatalogo[
                         style={{ top: abierto.bottom + 6, left: abierto.left }}
                         className="fixed z-[60] max-h-64 min-w-48 overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-[0_18px_45px_-18px_rgb(15_23_42/0.25)]"
                     >
-                        {sucursales.map((s) => (
-                            <li key={s.id} className="flex items-center gap-2 px-3 py-1.5 text-sm text-slate-700">
-                                <Store size={14} className="shrink-0 text-slate-400" />
+                        {sucursales.map((s, i) => (
+                            <li
+                                key={s.id}
+                                onMouseEnter={() => setActivo(i)}
+                                className={cn(
+                                    'mx-1 flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm',
+                                    i === activo ? 'bg-primary-600 text-white' : 'text-slate-700',
+                                )}
+                            >
+                                <Store
+                                    size={14}
+                                    className={cn('shrink-0', i === activo ? 'text-white' : 'text-slate-400')}
+                                />
                                 {s.nombre}
                             </li>
                         ))}
