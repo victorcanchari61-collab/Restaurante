@@ -1640,8 +1640,8 @@ function CierreModal({
 }) {
     const r = turno.resumen;
     const esperado = cent(r.efectivo_esperado);
-    const [contarlo, setContarlo] = useState(false);
-    const [tipoArqueo, setTipoArqueo] = useState<'billetes' | 'monedas'>('billetes');
+    const [modo, setModo] = useState<'total' | 'billetes' | 'monedas'>('total');
+    const contarlo = modo !== 'total';
     const [cantidades, setCantidades] = useState<Record<string, string>>({});
     const [escrito, setEscrito] = useState('');
     const [fondoEscrito, setFondoEscrito] = useState<string | null>(null);
@@ -1719,27 +1719,20 @@ function CierreModal({
                 </div>
 
                 <Tabs
-                    value={contarlo ? 'denominacion' : 'total'}
-                    onChange={(k: string) => setContarlo(k === 'denominacion')}
+                    value={modo}
+                    onChange={(k: 'total' | 'billetes' | 'monedas') => setModo(k)}
                     items={[
-                        { key: 'total', label: 'Monto total', icon: Banknote },
-                        { key: 'denominacion', label: 'Por denominación', icon: Coins },
+                        { key: 'total', label: 'Monto total', icon: Wallet },
+                        { key: 'billetes', label: `Billetes · ${soles(subtotal(true))}`, icon: Banknote },
+                        { key: 'monedas', label: `Monedas · ${soles(subtotal(false))}`, icon: Coins },
                     ]}
                 />
 
                 {contarlo ? (
-                    <div className="rounded-xl border border-slate-200 px-3 py-2">
-                        <Tabs
-                            value={tipoArqueo}
-                            onChange={(k: 'billetes' | 'monedas') => setTipoArqueo(k)}
-                            items={[
-                                { key: 'billetes', label: `Billetes · ${soles(subtotal(true))}`, icon: Banknote },
-                                { key: 'monedas', label: `Monedas · ${soles(subtotal(false))}`, icon: Coins },
-                            ]}
-                        />
-                        <div className="mt-2 divide-y divide-slate-100">
+                    <div>
+                        <div className="divide-y divide-slate-100">
                             {denominaciones
-                                .filter((d) => esBillete(d) === (tipoArqueo === 'billetes'))
+                                .filter((d) => esBillete(d) === (modo === 'billetes'))
                                 .map((d) => (
                                     <label key={d} className="flex items-center gap-3 py-1.5 text-sm">
                                         <span className="min-w-0 flex-1 whitespace-nowrap">
