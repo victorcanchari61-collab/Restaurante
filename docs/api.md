@@ -1387,7 +1387,7 @@ Cerrar caja:
 
 - El servidor calcula `monto_esperado` = fondo inicial + ventas en efectivo + ingresos − egresos.
 - `arqueo` (opcional): el conteo por billetes y monedas, cada denominación una vez (otra o repetida: `422` en `arqueo.N.denominacion`). Su total debe ser `monto_contado`; si no, `422` en `monto_contado` ("El conteo por billetes y monedas suma S/ …"). Se guarda sin las de cantidad 0; sin conteo, `arqueo` es `null`.
-- `fondo` (opcional): lo que se deja en la caja para el siguiente turno, entre 0 y `monto_contado` (`422` en `fondo`). Sin él, el `monto_inicial` de esta caja (o todo lo contado, si es menos). Se guarda como `fondo_siguiente`.
+- `fondo` (opcional): lo que se deja en la caja para el siguiente turno, entre 0 y `monto_contado` (`422` en `fondo`). Sin él, `0`: todo lo contado va a la bóveda. Se guarda como `fondo_siguiente`.
 - Lo demás (`monto_contado` − `fondo`) entra a la bóveda de la sucursal como ingreso de origen `cierre` con `caja_id` y concepto "Cierre de caja #id". La bóveda se crea con el primer cierre que le deja efectivo.
 
 Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cobrar`):

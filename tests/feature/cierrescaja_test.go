@@ -71,7 +71,7 @@ func TestCierresDeCajaListaFiltraDetallaEImprime(t *testing.T) {
 	conBeto := client.ActingAs(&beto)
 	conBeto.PostJSON(abrir, map[string]any{"monto_inicial": "50"}).AssertCreated()
 	segunda := ultimaCaja(t, client, centro.ID)
-	conBeto.PostJSON("/api/cajas/"+itoa(segunda.ID)+"/cierre", map[string]any{"monto_contado": "50"}).AssertOK()
+	conBeto.PostJSON("/api/cajas/"+itoa(segunda.ID)+"/cierre", map[string]any{"monto_contado": "50", "fondo": "50"}).AssertOK()
 	conAna.PostJSON(abrir, map[string]any{"monto_inicial": "50"}).AssertCreated()
 	abierta := ultimaCaja(t, client, centro.ID)
 

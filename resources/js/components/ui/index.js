@@ -11,6 +11,7 @@ export { default as Modal } from './Modal';
 export { default as LineCards } from './LineCards';
 export { default as DetalleSheet } from './DetalleSheet';
 export { default as Tabs } from './Tabs';
+export { default as PestanasModal } from './PestanasModal';
 export { default as Seccion } from './Seccion';
 export { default as ConResumen, TarjetaResumen } from './ConResumen';
 export { default as Reparto } from './Reparto';

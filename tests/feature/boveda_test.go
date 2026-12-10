@@ -140,13 +140,13 @@ func TestAperturaYCierreConBovedaPorApi(t *testing.T) {
 	api.PostJSON(cierre, map[string]any{"monto_contado": "70", "arqueo": []map[string]any{{"denominacion": "50", "cantidad": 1}}}).
 		AssertInvalidMessage("monto_contado", "El conteo por billetes y monedas suma S/ 50.00.")
 	api.PostJSON(cierre, map[string]any{"monto_contado": "70", "fondo": "70.10"}).AssertInvalid("fondo")
-	// Sin fondo, queda en caja lo mismo con que se abrió: 50, y 20 van a la bóveda.
+	// Sin fondo, no queda nada en caja: los 70 van a la bóveda.
 	api.PostJSON(cierre, map[string]any{"monto_contado": "70", "arqueo": []map[string]any{
 		{"denominacion": "50", "cantidad": 1}, {"denominacion": "10", "cantidad": 2},
-	}}).AssertOK().AssertJSONPath("data.fondo_siguiente", "50.00").AssertJSONPath("data.arqueo.0.cantidad", 1)
+	}}).AssertOK().AssertJSONPath("data.fondo_siguiente", "0.00").AssertJSONPath("data.arqueo.0.cantidad", 1)
 
 	api.GetJSON(caja).AssertOK().
-		AssertJSONPath("apertura.fondo_anterior", "50.00").AssertJSONPath("apertura.boveda", "20.00")
+		AssertJSONPath("apertura.fondo_anterior", "0.00").AssertJSONPath("apertura.boveda", "70.00")
 	api.PostJSON(caja, map[string]any{"monto_inicial": "40"}).AssertInvalid("nota")
 	api.PostJSON(caja, map[string]any{"monto_inicial": "40", "desde_boveda": "20", "nota": "Faltaba sencillo"}).
 		AssertCreated().AssertJSONPath("data.monto_inicial", "60.00").AssertJSONPath("data.nota_apertura", "Faltaba sencillo")
@@ -154,7 +154,7 @@ func TestAperturaYCierreConBovedaPorApi(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saldo := saldoDe(t, client, boveda); saldo != "0.00" {
+	if saldo := saldoDe(t, client, boveda); saldo != "50.00" {
 		t.Fatalf("saldo de la bóveda: %s", saldo)
 	}
 }

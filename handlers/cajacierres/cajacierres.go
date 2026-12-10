@@ -108,11 +108,9 @@ func Cerrar(r *web.Request) (models.Caja, *web.Response) {
 	if len(form.Arqueo) > 0 && total.Cmp(contado) != 0 {
 		return caja, web.Invalid("monto_contado", "El conteo por billetes y monedas suma S/ "+total.String()+".")
 	}
-	fondo := caja.MontoInicial
+	fondo := numeric.Decimal{}
 	if form.Fondo != nil {
 		fondo = form.Fondo.Round(2)
-	} else if fondo.Cmp(contado) > 0 {
-		fondo = contado
 	}
 	if fondo.Cmp(contado) > 0 {
 		return caja, web.Invalid("fondo", "No puede quedar en caja más de lo contado (S/ "+contado.String()+").")

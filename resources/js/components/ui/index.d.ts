@@ -54,6 +54,7 @@ export const Modal: ComponentType<{
 export const LineCards: ComponentType<Record<string, unknown>>;
 export const DetalleSheet: ComponentType<Record<string, unknown>>;
 export const Tabs: ComponentType<Record<string, unknown>>;
+export const PestanasModal: ComponentType<Record<string, unknown>>;
 export const Seccion: ComponentType<Children & Record<string, unknown>>;
 export const ConResumen: ComponentType<Record<string, unknown>>;
 export const TarjetaResumen: ComponentType<Record<string, unknown>>;
