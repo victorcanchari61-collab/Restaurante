@@ -91,9 +91,10 @@ export default function ReservasIndex({ sucursal, sucursales, reservas, mesas, f
     };
     const form = useForm(vacio);
     const base = `/sucursales/${sucursal.id}/reservas`;
+    const dia = fecha.slice(0, 10);
 
     function ir(f: string) {
-        router.get(base, { fecha: f }, { preserveScroll: true });
+        router.get(base, { fecha: f }, { preserveState: true, preserveScroll: true });
     }
 
     function abrir(r: Reserva | null) {
@@ -289,36 +290,36 @@ export default function ReservasIndex({ sucursal, sucursales, reservas, mesas, f
                 }
             />
 
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-                <Button variant="secondary" aria-label="Día anterior" onClick={() => ir(mover(fecha, -1))}>
-                    <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <div className="w-44">
-                    <Input
-                        type="date"
-                        aria-label="Fecha"
-                        value={fecha.slice(0, 10)}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => e.target.value && ir(e.target.value)}
-                    />
-                </div>
-                <Button variant="secondary" aria-label="Día siguiente" onClick={() => ir(mover(fecha, 1))}>
-                    <ChevronRight className="h-4 w-4" />
-                </Button>
-                <span className="text-sm font-semibold text-warm-800 capitalize">
-                    {nombreDia(fecha.slice(0, 10), hoy)}
-                </span>
-                {fecha.slice(0, 10) !== hoy && (
-                    <Button variant="secondary" onClick={() => ir(hoy)}>
-                        Ir a hoy
-                    </Button>
-                )}
-            </div>
-
             <ConResumen cifras={cifras}>
                 <DataTable
                     columns={columnas}
                     rows={reservas}
                     searchPlaceholder="Buscar por nombre, teléfono o mesa..."
+                    filtrosExtraActivos={dia === hoy ? 0 : 1}
+                    onRestablecerFiltrosExtra={() => dia !== hoy && ir(hoy)}
+                    filtrosExtra={
+                        <div className="flex items-end gap-2">
+                            <Button variant="secondary" aria-label="Día anterior" onClick={() => ir(mover(dia, -1))}>
+                                <ChevronLeft className="h-4 w-4" />
+                            </Button>
+                            <div className="flex-1">
+                                <Input
+                                    label="Fecha"
+                                    type="date"
+                                    value={dia}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                        e.target.value && ir(e.target.value)
+                                    }
+                                />
+                            </div>
+                            <Button variant="secondary" aria-label="Día siguiente" onClick={() => ir(mover(dia, 1))}>
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                            <Button variant="secondary" disabled={dia === hoy} onClick={() => ir(hoy)}>
+                                Hoy
+                            </Button>
+                        </div>
+                    }
                 />
             </ConResumen>
 

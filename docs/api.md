@@ -824,6 +824,7 @@ Solo las cuentas llevan saldo. Yape, Plin, el POS de tarjetas y la transferencia
 ```
 
 - `tipo`: `banco` u `otro`. `cci` tiene 20 dígitos.
+- La **bóveda** de cada sucursal es una cuenta más, de `tipo` `boveda` con su `sucursal_id` (una por sucursal), llamada "Bóveda – sucursal". Se crea sola con el primer [cierre de caja](#caja-y-cobro-cajero) que le deja efectivo; no se crea, edita ni elimina por aquí (`422` en `nombre` o `cuenta`). Su saldo nunca queda en negativo: una salida, transferencia o anulación que lo haría, `422` ("La bóveda no tiene ese efectivo."). Quien tiene sucursal fija solo ve (en el listado, los movimientos y las transferencias) la bóveda de su sucursal; la de otra responde `404`. No sirve para pagar compras ni gastos (el efectivo sale de la caja) ni como cuenta de un medio de cobro.
 - `saldo` = `saldo_inicial` + entradas − salidas, sin lo anulado.
 - Con movimientos no se borra (`422` en `cuenta`): se desactiva.
 
@@ -840,13 +841,14 @@ Solo las cuentas llevan saldo. Yape, Plin, el POS de tarjetas y la transferencia
 
 **Movimientos**
 
-Todos llevan `operacion`, el N° de operación del banco (hasta 40 caracteres; se guarda sin espacios y en mayúsculas). Falta: `422` en `operacion` con "Escribe el número de operación.". Si ya está en la misma cuenta (sin anular): `422` en `operacion`.
+Todos llevan `operacion`, el N° de operación del banco (hasta 40 caracteres; se guarda sin espacios y en mayúsculas). Falta: `422` en `operacion` con "Escribe el número de operación.". Si ya está en la misma cuenta (sin anular): `422` en `operacion`. En la bóveda es opcional (una transferencia de la bóveda al banco lo pide por el lado del banco).
 
 - A mano: `{ "tipo": "ingreso" | "egreso", "monto": "15", "fecha": "2026-12-08", "concepto": "Comisión", "operacion": "001234" }`. `fecha` por defecto hoy, no futura.
 - Transferencia: `{ "origen_id": 1, "destino_id": 2, "monto": "200", "fecha": null, "concepto": null, "operacion": "001235" }`. Crea la salida y la entrada, unidas por `pareja_id`, con el mismo N° de operación.
-- Depósito de caja: `{ "sucursal_id": 1, "monto": "300", "concepto": null, "operacion": "001236" }`. Saca el efectivo de la caja abierta de esa sucursal y lo pone en la cuenta. Sin caja abierta, `422` en `sucursal_id`.
-- `origen`: `manual`, `transferencia`, `deposito`, `venta` (cobro por un medio; trae `pago_id`), `nota` (devolución o cobro de una nota de crédito o débito), `compra` o `gasto`.
-- Anular (sin cuerpo): todos menos `compra` y `gasto`, que se anulan al anular la compra o el gasto. Una `transferencia` anula sus dos lados; un `deposito` devuelve el efectivo a la caja si sigue abierta.
+- Depósito de caja: `{ "sucursal_id": 1, "monto": "300", "concepto": null, "operacion": "001236" }`. Saca el efectivo de la caja abierta de esa sucursal y lo pone en la cuenta. Sin caja abierta, `422` en `sucursal_id`. A una bóveda solo desde la caja de su sucursal (`422` en `sucursal_id`).
+- Depositar la bóveda al banco es una transferencia de la bóveda a la cuenta del banco, con su N° de operación.
+- `origen`: `manual`, `transferencia`, `deposito`, `venta` (cobro por un medio; trae `pago_id`), `nota` (devolución o cobro de una nota de crédito o débito), `compra`, `gasto`, `cierre` o `apertura` (efectivo de un cierre o una apertura de caja que entra o sale de la bóveda; trae `caja_id`).
+- Anular (sin cuerpo): todos menos `compra` y `gasto`, que se anulan al anular la compra o el gasto, y `cierre` y `apertura`, que no se anulan. Una `transferencia` anula sus dos lados; un `deposito` devuelve el efectivo a la caja si sigue abierta.
 
 **Pagar desde una cuenta**
 
@@ -1352,19 +1354,41 @@ Cada sucursal tiene como máximo **una caja abierta** (un turno). Las cuentas se
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/sucursales/{id}/caja` | `caja.list` | `200`, `{ data: turno }`, o `{ data: null }` si la caja está cerrada |
+| GET | `/sucursales/{id}/caja` | `caja.list` | `200`, `{ data: turno, apertura, denominaciones }`; `data` es `null` si la caja está cerrada |
 | POST | `/sucursales/{id}/caja` | `caja.abrir` | `201`, `{ data: caja }`. `422` si ya hay una abierta |
 | POST | `/cajas/{id}/movimientos` | `caja.movimiento` | `201`, `{ data: movimiento }` |
-| POST | `/cajas/{id}/cierre` | `caja.cerrar` | `200`, `{ data: caja }` con `monto_esperado` y `monto_contado` |
+| POST | `/cajas/{id}/cierre` | `caja.cerrar` | `200`, `{ data: caja }` con `monto_esperado`, `monto_contado`, `arqueo` y `fondo_siguiente` |
 | POST | `/pedidos/{id}/cobro` | `pedido.cobrar` | `200`, `{ data: pedido }` con sus `pagos`. El pedido pasa a `pagado` y la mesa queda `libre` |
 
 Los montos van como texto con punto decimal (`"25.50"`); también se aceptan números. Las respuestas los devuelven como texto.
 
-Abrir caja: `{ "monto_inicial": "100.00" }`, el sencillo que hay en el cajón.
+Abrir caja:
+
+```json
+{ "monto_inicial": "80.00", "desde_boveda": "50.00", "nota": null }
+```
+
+- `monto_inicial`: el sencillo que hay en el cajón. Debería ser el fondo que dejó el cierre anterior (`apertura.fondo_anterior`); si es otro monto, `nota` es obligatoria (`422` en `nota`: "En el cierre anterior quedaron S/ 80.00 de fondo: explica la diferencia."). Se guarda como `nota_apertura`.
+- `desde_boveda` (opcional): lo que se trae de la [bóveda](#bancos-y-medios-de-cobro) de la sucursal. Sale de ella (egreso de origen `apertura`, con `caja_id`) y se suma: la caja empieza con `monto_inicial` = fondo + `desde_boveda`, y guarda `desde_boveda`. Si la bóveda no lo tiene, `422` en `desde_boveda`.
+- `apertura` (en el `GET`): `{ "fondo_anterior": "80.00" | null, "boveda": "121.50" }`, el fondo del último cierre y el saldo de la bóveda. `denominaciones`: `["200", "100", "50", "20", "10", "5", "2", "1", "0.50", "0.20", "0.10"]`.
 
 Ingreso o egreso de efectivo: `{ "tipo": "egreso", "monto": "12.00", "concepto": "Compra de hielo" }`. `tipo` es `ingreso` o `egreso`.
 
-Cerrar caja: `{ "monto_contado": "118.00", "nota": "opcional" }`. El servidor calcula `monto_esperado` = fondo inicial + ventas en efectivo + ingresos − egresos.
+Cerrar caja:
+
+```json
+{
+  "monto_contado": "201.50",
+  "arqueo": [{ "denominacion": "200", "cantidad": 1 }, { "denominacion": "0.50", "cantidad": 3 }],
+  "fondo": "80.00",
+  "nota": "opcional"
+}
+```
+
+- El servidor calcula `monto_esperado` = fondo inicial + ventas en efectivo + ingresos − egresos.
+- `arqueo` (opcional): el conteo por billetes y monedas, cada denominación una vez (otra o repetida: `422` en `arqueo.N.denominacion`). Su total debe ser `monto_contado`; si no, `422` en `monto_contado` ("El conteo por billetes y monedas suma S/ …"). Se guarda sin las de cantidad 0; sin conteo, `arqueo` es `null`.
+- `fondo` (opcional): lo que se deja en la caja para el siguiente turno, entre 0 y `monto_contado` (`422` en `fondo`). Sin él, el `monto_inicial` de esta caja (o todo lo contado, si es menos). Se guarda como `fondo_siguiente`.
+- Lo demás (`monto_contado` − `fondo`) entra a la bóveda de la sucursal como ingreso de origen `cierre` con `caja_id` y concepto "Cierre de caja #id". La bóveda se crea con el primer cierre que le deja efectivo.
 
 Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cobrar`):
 

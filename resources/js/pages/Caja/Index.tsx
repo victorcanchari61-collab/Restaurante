@@ -5,6 +5,8 @@ import {
     ArrowUpCircle,
     Banknote,
     CheckCircle2,
+    ChevronDown,
+    Coins,
     CreditCard,
     Gift,
     HandCoins,
@@ -21,12 +23,14 @@ import {
     Ticket,
     Trash2,
     Users,
+    Vault,
     Wallet,
     type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import BotonesImprimir, { ImprimirModal, type ComprobanteFlash } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
+import SucursalDePagina from '@/components/SucursalDePagina';
 import { Alert, Button, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -88,14 +92,30 @@ interface Movimiento {
     user?: { name: string };
 }
 
+interface Conteo {
+    denominacion: string;
+    cantidad: number;
+}
+
 interface Caja {
     id: number;
     monto_inicial: string;
+    desde_boveda: string;
+    nota_apertura: string | null;
     monto_esperado: string | null;
     monto_contado: string | null;
+    arqueo: Conteo[] | null;
+    fondo_siguiente: string | null;
+    nota: string | null;
     created_at: string;
     cerrada_en: string | null;
     user?: { name: string };
+}
+
+/** Lo que se sabe antes de abrir: el fondo que dejó el último cierre y lo que hay en la bóveda. */
+interface Apertura {
+    fondo_anterior: string | null;
+    boveda: string;
 }
 
 interface Turno {
@@ -120,6 +140,8 @@ interface Props {
     sucursales: { id: number; nombre: string }[];
     turno: Turno | null;
     ultima: Caja | null;
+    apertura: Apertura;
+    denominaciones: string[];
     pendientes: Pedido[];
     metodos: Metodo[];
     facturacion: Facturacion;
@@ -222,6 +244,8 @@ export default function CajaIndex({
     sucursales,
     turno,
     ultima,
+    apertura,
+    denominaciones,
     pendientes,
     metodos,
     facturacion,
@@ -263,16 +287,11 @@ export default function CajaIndex({
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         {sucursales.length > 1 && (
-                            <div className="w-48">
-                                <Select
-                                    value={sucursal.id}
-                                    icon={null}
-                                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                        router.get(`/sucursales/${e.target.value}/caja`)
-                                    }
-                                    options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
-                                />
-                            </div>
+                            <SucursalDePagina
+                                sucursales={sucursales}
+                                actual={sucursal.id}
+                                onCambiar={(id) => router.get(`/sucursales/${id}/caja`)}
+                            />
                         )}
                         {turno && puede('caja.movimiento') && (
                             <Button variant="secondary" onClick={() => setMovimiento(true)}>
@@ -321,7 +340,12 @@ export default function CajaIndex({
                     </div>
                 </>
             ) : (
-                <CajaCerrada sucursalId={sucursal.id} ultima={ultima} puedeAbrir={puede('caja.abrir')} />
+                <CajaCerrada
+                    sucursalId={sucursal.id}
+                    ultima={ultima}
+                    apertura={apertura}
+                    puedeAbrir={puede('caja.abrir')}
+                />
             )}
 
             {cobrando && turno && (
@@ -337,7 +361,12 @@ export default function CajaIndex({
             {emitido && <ImprimirModal comprobante={emitido} onClose={() => setEmitido(null)} />}
             {movimiento && turno && <MovimientoModal cajaId={turno.caja.id} onClose={() => setMovimiento(false)} />}
             {cerrando && turno && (
-                <CierreModal turno={turno} pendientes={porCobrar.length} onClose={() => setCerrando(false)} />
+                <CierreModal
+                    turno={turno}
+                    pendientes={porCobrar.length}
+                    denominaciones={denominaciones}
+                    onClose={() => setCerrando(false)}
+                />
             )}
         </AppLayout>
     );
@@ -584,31 +613,37 @@ function Movimientos({ movimientos }: { movimientos: Movimiento[] }) {
 function CajaCerrada({
     sucursalId,
     ultima,
+    apertura,
     puedeAbrir,
 }: {
     sucursalId: number;
     ultima: Caja | null;
+    apertura: Apertura;
     puedeAbrir: boolean;
 }) {
-    const [monto, setMonto] = useState('');
-    const [error, setError] = useState<string>();
+    const fondoAnterior = apertura.fondo_anterior;
+    const enBoveda = cent(apertura.boveda);
+    const [monto, setMonto] = useState(fondoAnterior ? aTexto(cent(fondoAnterior)) : '');
+    const [desdeBoveda, setDesdeBoveda] = useState('');
+    const [nota, setNota] = useState('');
+    const [errores, setErrores] = useState<Record<string, string>>({});
     const [enviando, setEnviando] = useState(false);
+    const distinto = fondoAnterior !== null && cent(monto) !== cent(fondoAnterior);
+    const total = cent(monto) + cent(desdeBoveda);
 
     const abrir = (e: FormEvent) => {
         e.preventDefault();
         router.post(
             `/sucursales/${sucursalId}/caja`,
-            { monto_inicial: monto || '0' },
+            { monto_inicial: monto || '0', desde_boveda: desdeBoveda || '0', nota: nota || null },
             {
                 preserveScroll: true,
                 onStart: () => setEnviando(true),
                 onFinish: () => setEnviando(false),
-                onError: (errors) => setError(errors.monto_inicial),
+                onError: setErrores,
             },
         );
     };
-
-    const diferencia = ultima ? cent(ultima.monto_contado) - cent(ultima.monto_esperado) : 0;
 
     return (
         <div className="mx-auto mt-6 max-w-md space-y-4">
@@ -622,8 +657,14 @@ function CajaCerrada({
                 </p>
                 {puedeAbrir ? (
                     <div className="mt-5 space-y-3 text-left">
+                        {fondoAnterior !== null && (
+                            <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                                Fondo dejado en el cierre anterior:{' '}
+                                <span className="font-bold text-slate-800">{soles(cent(fondoAnterior))}</span>
+                            </p>
+                        )}
                         <Input
-                            label="Fondo inicial (S/)"
+                            label="Fondo en el cajón (S/)"
                             icon={Banknote}
                             type="number"
                             min="0"
@@ -631,10 +672,36 @@ function CajaCerrada({
                             inputMode="decimal"
                             placeholder="0.00"
                             value={monto}
-                            error={error}
+                            error={errores.monto_inicial}
                             autoFocus
                             onChange={(e) => setMonto(e.target.value)}
                         />
+                        {enBoveda > 0 && (
+                            <Input
+                                label={`Traer de bóveda (hay ${soles(enBoveda)})`}
+                                icon={Vault}
+                                type="number"
+                                min="0"
+                                step="0.10"
+                                inputMode="decimal"
+                                placeholder="0.00"
+                                opcional
+                                value={desdeBoveda}
+                                error={errores.desde_boveda}
+                                onChange={(e) => setDesdeBoveda(e.target.value)}
+                            />
+                        )}
+                        {(distinto || errores.nota) && (
+                            <Input
+                                label="Motivo de la diferencia"
+                                icon={Receipt}
+                                placeholder="Ej. se retiró sencillo para el banco"
+                                value={nota}
+                                error={errores.nota}
+                                onChange={(e) => setNota(e.target.value)}
+                            />
+                        )}
+                        {cent(desdeBoveda) > 0 && <Linea etiqueta="La caja empieza con" valor={soles(total)} fuerte />}
                         <Button type="submit" className="w-full" loading={enviando}>
                             <Wallet className="h-4 w-4" /> Abrir caja
                         </Button>
@@ -646,24 +713,51 @@ function CajaCerrada({
                 )}
             </form>
 
-            {ultima && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
-                    <p className="mb-2 font-semibold text-slate-800">Último cierre</p>
-                    <Linea
-                        etiqueta="Cerrada"
-                        valor={ultima.cerrada_en ? new Date(ultima.cerrada_en).toLocaleString('es-PE') : ''}
-                    />
-                    <Linea etiqueta="Efectivo esperado" valor={soles(cent(ultima.monto_esperado))} />
-                    <Linea etiqueta="Efectivo contado" valor={soles(cent(ultima.monto_contado))} />
-                    <Linea
-                        etiqueta="Diferencia"
-                        valor={
-                            diferencia === 0
-                                ? 'Cuadra'
-                                : `${diferencia > 0 ? 'Sobran' : 'Faltan'} ${soles(Math.abs(diferencia))}`
-                        }
-                        tono={diferencia === 0 ? 'text-emerald-700' : diferencia > 0 ? 'text-sky-700' : 'text-red-600'}
-                    />
+            {ultima && <UltimoCierre caja={ultima} />}
+        </div>
+    );
+}
+
+function UltimoCierre({ caja }: { caja: Caja }) {
+    const contado = cent(caja.monto_contado);
+    const diferencia = contado - cent(caja.monto_esperado);
+    const fondo = caja.fondo_siguiente === null ? null : cent(caja.fondo_siguiente);
+
+    return (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+            <p className="mb-2 font-semibold text-slate-800">Último cierre</p>
+            <Linea
+                etiqueta="Cerrada"
+                valor={caja.cerrada_en ? new Date(caja.cerrada_en).toLocaleString('es-PE') : ''}
+            />
+            <Linea etiqueta="Efectivo esperado" valor={soles(cent(caja.monto_esperado))} />
+            <Linea etiqueta="Efectivo contado" valor={soles(contado)} />
+            <Linea
+                etiqueta="Diferencia"
+                valor={
+                    diferencia === 0
+                        ? 'Cuadra'
+                        : `${diferencia > 0 ? 'Sobran' : 'Faltan'} ${soles(Math.abs(diferencia))}`
+                }
+                tono={diferencia === 0 ? 'text-emerald-700' : diferencia > 0 ? 'text-sky-700' : 'text-red-600'}
+            />
+            {fondo !== null && (
+                <>
+                    <Linea etiqueta="Quedó de fondo" valor={soles(fondo)} />
+                    <Linea etiqueta="A la bóveda" valor={soles(contado - fondo)} />
+                </>
+            )}
+            {caja.nota && <Linea etiqueta="Nota" valor={caja.nota} />}
+            {caja.arqueo && caja.arqueo.length > 0 && (
+                <div className="mt-2 border-t border-slate-200 pt-2">
+                    <p className="mb-1 font-semibold text-slate-800">Conteo por denominación</p>
+                    {caja.arqueo.map((c) => (
+                        <Linea
+                            key={c.denominacion}
+                            etiqueta={`${c.cantidad} × ${soles(cent(c.denominacion))}`}
+                            valor={soles(cent(c.denominacion) * c.cantidad)}
+                        />
+                    ))}
                 </div>
             )}
         </div>
@@ -1531,20 +1625,51 @@ function MovimientoModal({ cajaId, onClose }: { cajaId: number; onClose: () => v
     );
 }
 
-function CierreModal({ turno, pendientes, onClose }: { turno: Turno; pendientes: number; onClose: () => void }) {
+function CierreModal({
+    turno,
+    pendientes,
+    denominaciones,
+    onClose,
+}: {
+    turno: Turno;
+    pendientes: number;
+    denominaciones: string[];
+    onClose: () => void;
+}) {
     const r = turno.resumen;
     const esperado = cent(r.efectivo_esperado);
-    const [contado, setContado] = useState('');
+    const [contarlo, setContarlo] = useState(false);
+    const [cantidades, setCantidades] = useState<Record<string, string>>({});
+    const [escrito, setEscrito] = useState('');
+    const [fondoEscrito, setFondoEscrito] = useState<string | null>(null);
     const [nota, setNota] = useState('');
     const [errores, setErrores] = useState<Record<string, string>>({});
     const [enviando, setEnviando] = useState(false);
-    const diferencia = contado === '' ? null : cent(contado) - esperado;
+
+    const cantidad = (d: string) => Math.max(0, Math.floor(Number(cantidades[d] || 0)));
+    const totalArqueo = denominaciones.reduce((t, d) => t + cent(d) * cantidad(d), 0);
+    const contado = contarlo ? aTexto(totalArqueo) : escrito;
+    const hayContado = contarlo ? totalArqueo > 0 : escrito !== '';
+    // Por defecto queda en caja lo mismo con que se abrió, sin pasar de lo contado.
+    const fondo = fondoEscrito ?? aTexto(Math.min(cent(turno.caja.monto_inicial), cent(contado)));
+    const aBoveda = cent(contado) - cent(fondo);
+    const diferencia = hayContado ? cent(contado) - esperado : null;
+    const errorArqueo = Object.entries(errores).find(([k]) => k.startsWith('arqueo'))?.[1];
 
     const cerrar = (e: FormEvent) => {
         e.preventDefault();
         router.post(
             `/cajas/${turno.caja.id}/cierre`,
-            { monto_contado: contado, nota: nota || null },
+            {
+                monto_contado: contado,
+                arqueo: contarlo
+                    ? denominaciones
+                          .filter((d) => cantidad(d) > 0)
+                          .map((d) => ({ denominacion: d, cantidad: cantidad(d) }))
+                    : [],
+                fondo: fondo || '0',
+                nota: nota || null,
+            },
             {
                 preserveScroll: true,
                 onStart: () => setEnviando(true),
@@ -1566,7 +1691,7 @@ function CierreModal({ turno, pendientes, onClose }: { turno: Turno; pendientes:
                     <Button variant="secondary" onClick={onClose}>
                         Cancelar
                     </Button>
-                    <Button type="submit" form="cierre" loading={enviando} disabled={contado === ''}>
+                    <Button type="submit" form="cierre" loading={enviando} disabled={!hayContado}>
                         <Lock className="h-4 w-4" /> Cerrar caja
                     </Button>
                 </>
@@ -1586,17 +1711,68 @@ function CierreModal({ turno, pendientes, onClose }: { turno: Turno; pendientes:
                     <Linea etiqueta="Egresos" valor={`− ${soles(cent(r.egresos))}`} />
                     <Linea etiqueta="Debe haber en el cajón" valor={soles(esperado)} fuerte />
                 </div>
+
+                <div className="rounded-xl border border-slate-200">
+                    <button
+                        type="button"
+                        onClick={() => setContarlo(!contarlo)}
+                        aria-expanded={contarlo}
+                        className="flex w-full cursor-pointer items-center justify-between px-3 py-2.5 text-sm font-semibold text-slate-800"
+                    >
+                        <span className="flex items-center gap-2">
+                            <Coins className="h-4 w-4 text-primary-600" /> Contar por denominación
+                        </span>
+                        <ChevronDown className={cn('h-4 w-4 text-slate-400 transition', contarlo && 'rotate-180')} />
+                    </button>
+                    {contarlo && (
+                        <div className="border-t border-slate-200 px-3 py-2">
+                            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                                {denominaciones.map((d) => (
+                                    <label key={d} className="flex items-center gap-2 py-1 text-sm">
+                                        <span className="w-28 shrink-0">
+                                            <span className="font-semibold text-slate-700">
+                                                S/ {Number(d) < 1 ? aTexto(cent(d)) : Number(d)}
+                                            </span>{' '}
+                                            <span className="text-xs text-slate-400">
+                                                {cent(d) >= 1000 ? 'billete' : 'moneda'}
+                                            </span>
+                                        </span>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            inputMode="numeric"
+                                            placeholder="0"
+                                            aria-label={`Cantidad de S/ ${d}`}
+                                            value={cantidades[d] ?? ''}
+                                            onChange={(e) => setCantidades({ ...cantidades, [d]: e.target.value })}
+                                            className="h-9 w-16 rounded-lg border border-slate-300 px-2 text-right text-sm focus:border-primary-500 focus:ring-primary-500"
+                                        />
+                                        <span className="ml-auto text-right text-slate-500 tabular-nums">
+                                            {soles(cent(d) * cantidad(d))}
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                            <Linea etiqueta="Total contado" valor={soles(totalArqueo)} fuerte />
+                            {errorArqueo && <p className="mt-1 text-xs text-red-600">{errorArqueo}</p>}
+                        </div>
+                    )}
+                </div>
+
                 <Input
                     label="Efectivo contado (S/)"
                     icon={Banknote}
                     type="number"
                     min="0"
                     step="0.10"
+                    inputMode="decimal"
                     placeholder="0.00"
                     autoFocus
+                    readOnly={contarlo}
                     value={contado}
                     error={errores.monto_contado}
-                    onChange={(e) => setContado(e.target.value)}
+                    onChange={(e) => setEscrito(e.target.value)}
                 />
                 {diferencia !== null && (
                     <p
@@ -1613,6 +1789,27 @@ function CierreModal({ turno, pendientes, onClose }: { turno: Turno; pendientes:
                             ? 'Cuadra exacto'
                             : `${diferencia > 0 ? 'Sobran' : 'Faltan'} ${soles(Math.abs(diferencia))}`}
                     </p>
+                )}
+                {hayContado && (
+                    <div className="grid grid-cols-2 gap-3">
+                        <Input
+                            label="Dejar en caja (S/)"
+                            icon={Wallet}
+                            type="number"
+                            min="0"
+                            step="0.10"
+                            inputMode="decimal"
+                            value={fondo}
+                            error={errores.fondo ?? (aBoveda < 0 ? 'No puede quedar más de lo contado.' : undefined)}
+                            onChange={(e) => setFondoEscrito(e.target.value)}
+                        />
+                        <div>
+                            <p className="mb-1.5 text-sm font-semibold text-gray-800">A bóveda</p>
+                            <p className="flex h-9 items-center gap-2 rounded-lg bg-slate-50 px-3 text-sm font-bold text-slate-800">
+                                <Vault className="h-4 w-4 text-primary-600" /> {soles(Math.max(0, aBoveda))}
+                            </p>
+                        </div>
+                    </div>
                 )}
                 <Input
                     label="Nota"

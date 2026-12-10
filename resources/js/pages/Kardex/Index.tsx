@@ -167,30 +167,35 @@ export default function KardexIndex({ sucursal, sucursales, movimientos, insumos
             <PageHeader
                 title={`Kardex · ${sucursal.nombre}`}
                 actions={
-                    <div className="flex items-center gap-2">
-                        <div className="w-64">
-                            <SearchSelect
-                                value={filtro.insumo || ''}
-                                onChange={(id: number) => ir(sucursal.id, Number(id) || 0)}
-                                placeholder="Todos los insumos"
-                                options={[
-                                    { value: 0, label: 'Todos los insumos' },
-                                    ...insumos.map((i) => ({ value: i.id, label: i.nombre, detalle: i.unidad })),
-                                ]}
-                            />
-                        </div>
-                        {sucursales.length > 1 && (
-                            <SucursalDePagina
-                                sucursales={sucursales}
-                                actual={sucursal.id}
-                                onCambiar={(id) => ir(id, filtro.insumo)}
-                            />
-                        )}
-                    </div>
+                    sucursales.length > 1 && (
+                        <SucursalDePagina
+                            sucursales={sucursales}
+                            actual={sucursal.id}
+                            onCambiar={(id) => ir(id, filtro.insumo)}
+                        />
+                    )
                 }
             />
             <ConResumen cifras={cifras}>
-                <DataTable columns={columnas} rows={movimientos} searchPlaceholder="Buscar en el kardex..." />
+                <DataTable
+                    columns={columnas}
+                    rows={movimientos}
+                    searchPlaceholder="Buscar en el kardex..."
+                    filtrosExtraActivos={filtro.insumo ? 1 : 0}
+                    onRestablecerFiltrosExtra={() => filtro.insumo && ir(sucursal.id, 0)}
+                    filtrosExtra={
+                        <SearchSelect
+                            label="Insumo"
+                            value={filtro.insumo || ''}
+                            onChange={(id: number) => ir(sucursal.id, Number(id) || 0)}
+                            placeholder="Todos los insumos"
+                            options={[
+                                { value: 0, label: 'Todos los insumos' },
+                                ...insumos.map((i) => ({ value: i.id, label: i.nombre, detalle: i.unidad })),
+                            ]}
+                        />
+                    }
+                />
             </ConResumen>
         </AppLayout>
     );

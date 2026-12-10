@@ -10,11 +10,12 @@ import {
     Plus,
     Smartphone,
     Trash2,
+    Vault,
     Wallet,
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
-import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -67,7 +68,7 @@ interface Props {
     hoy: string;
 }
 
-const TIPOS: Record<string, string> = { banco: 'Banco', otro: 'Otro' };
+const TIPOS: Record<string, string> = { banco: 'Banco', otro: 'Otro', boveda: 'Bóveda' };
 const METODOS: Record<string, string> = {
     yape: 'Yape',
     plin: 'Plin',
@@ -83,6 +84,8 @@ const ORIGENES: Record<string, string> = {
     compra: 'Pago de compra',
     gasto: 'Gasto',
     detraccion: 'Detracción',
+    cierre: 'Cierre de caja',
+    apertura: 'Apertura de caja',
 };
 const COLORES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7c3aed', '#94a3b8'];
 const corta = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
@@ -279,7 +282,8 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, medios, 
     };
 
     const nombreCuenta = (id: number) => cuentas.find((c) => c.id === id)?.nombre ?? '—';
-    const anulable = (m: Movimiento) => m.estado === 'vigente' && !['compra', 'gasto', 'detraccion'].includes(m.origen);
+    const anulable = (m: Movimiento) =>
+        m.estado === 'vigente' && !['compra', 'gasto', 'detraccion', 'cierre', 'apertura'].includes(m.origen);
     const mediosDe = (cuentaId: number) => medios.filter((m) => m.cuenta_id === cuentaId && m.activo);
     const columnas = [
         {
@@ -350,14 +354,25 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, medios, 
         },
     ];
 
-    const selCuenta = (value: number | '', onChange: (v: number | '') => void, label: string, error?: string) => (
+    const selCuenta = (
+        value: number | '',
+        onChange: (v: number | '') => void,
+        label: string,
+        error?: string,
+        conBovedas = true,
+    ) => (
         <Select
             label={label}
             icon={null}
             value={value}
             error={error}
             onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange(e.target.value ? Number(e.target.value) : '')}
-            options={[{ value: '', label: 'Elige…' }, ...activas.map((c) => ({ value: c.id, label: c.nombre }))]}
+            options={[
+                { value: '', label: 'Elige…' },
+                ...activas
+                    .filter((c) => conBovedas || c.tipo !== 'boveda')
+                    .map((c) => ({ value: c.id, label: c.nombre })),
+            ]}
         />
     );
 
@@ -424,7 +439,12 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, medios, 
                             className="block cursor-pointer px-4 py-2.5 pr-16 text-left"
                         >
                             <p className="flex items-center gap-1.5 font-semibold text-warm-900">
-                                <Landmark className="h-3.5 w-3.5 text-warm-500" /> {c.nombre}
+                                {c.tipo === 'boveda' ? (
+                                    <Vault className="h-3.5 w-3.5 text-warm-500" />
+                                ) : (
+                                    <Landmark className="h-3.5 w-3.5 text-warm-500" />
+                                )}{' '}
+                                {c.nombre}
                             </p>
                             <p className="text-xs text-warm-500">
                                 {c.banco ?? TIPOS[c.tipo]} {c.numero && `· ${c.numero}`}
@@ -438,7 +458,7 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, medios, 
                             )}
                         </button>
                         <div className="absolute top-2 right-2 flex gap-1">
-                            {puede('cuenta.edit') && (
+                            {puede('cuenta.edit') && c.tipo !== 'boveda' && (
                                 <button
                                     aria-label="Editar"
                                     title="Editar"
@@ -448,7 +468,7 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, medios, 
                                     <Edit className="h-3.5 w-3.5" />
                                 </button>
                             )}
-                            {puede('cuenta.delete') && (
+                            {puede('cuenta.delete') && c.tipo !== 'boveda' && (
                                 <button
                                     aria-label="Eliminar"
                                     title="Eliminar"
@@ -718,13 +738,12 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, medios, 
                     }}
                     className="grid grid-cols-2 gap-3"
                 >
-                    <Select
+                    <SearchSelect
                         label="De la caja de"
                         icon={null}
+                        clearable={false}
                         value={dep.data.sucursal_id}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                            dep.setData('sucursal_id', Number(e.target.value))
-                        }
+                        onChange={(id: number) => dep.setData('sucursal_id', id)}
                         error={dep.errors.sucursal_id}
                         options={sucursales.map((s) => ({ value: s.id, label: s.nombre }))}
                     />
@@ -871,6 +890,7 @@ export default function BancosIndex({ cuentas, movimientos, sucursales, medios, 
                         (v) => medio.setData('cuenta_id', v),
                         'Cae en la cuenta',
                         medio.errors.cuenta_id,
+                        false,
                     )}
                     <label className="flex items-center gap-2 text-sm text-gray-700">
                         <input

@@ -38,7 +38,7 @@ func TestCierreRepartePorBovedaYLaAperturaTraeElFondo(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	cajero := userWithRole(t, client, models.RoleCajero,
-		"caja.list", "caja.abrir", "caja.cerrar", "cuenta.list", "cuenta.create", "cuenta.movimiento")
+		"caja.list", "caja.abrir", "caja.cerrar", "cuenta.list", "cuenta.create", "cuenta.edit", "cuenta.movimiento")
 	sucursal := client.Create(factories.Sucursal)
 	web := client.ActingAs(&cajero).From("/caja")
 	abrir := "/sucursales/" + itoa(sucursal.ID) + "/caja"

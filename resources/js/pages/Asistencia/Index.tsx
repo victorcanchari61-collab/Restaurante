@@ -182,11 +182,7 @@ export default function AsistenciaIndex({ sucursal, sucursales, asistencias, emp
                     onRestablecerFiltrosExtra={() => !esHoy && irA()}
                     filtrosExtra={
                         <div className="flex items-end gap-2">
-                            <Button
-                                variant="secondary"
-                                aria-label="Día anterior"
-                                onClick={() => irA(mover(dia, -1))}
-                            >
+                            <Button variant="secondary" aria-label="Día anterior" onClick={() => irA(mover(dia, -1))}>
                                 <ChevronLeft className="h-4 w-4" />
                             </Button>
                             <div className="flex-1">

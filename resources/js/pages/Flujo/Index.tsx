@@ -2,7 +2,8 @@ import { Head, router } from '@inertiajs/react';
 import { ArrowDownLeft, ArrowUpRight, PiggyBank, Scale } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Button, Card, Input, Reparto, Select, TarjetaResumen } from '@/components/ui';
+import SucursalDePagina from '@/components/SucursalDePagina';
+import { Button, Card, Input, Reparto, TarjetaResumen } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { CATEGORIAS_GASTO, METODOS, soles } from '@/lib/compras';
@@ -84,20 +85,12 @@ export default function FlujoIndex({ flujo, sucursales, hoy }: Props) {
                 title="Flujo de caja"
                 actions={
                     sucursales.length > 1 && (
-                        <div className="w-52">
-                            <Select
-                                value={flujo.sucursal_id}
-                                icon={null}
-                                aria-label="Sucursal"
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                                    ver(desde, hasta, Number(e.target.value))
-                                }
-                                options={[
-                                    { value: 0, label: 'Todas las sucursales' },
-                                    ...sucursales.map((s) => ({ value: s.id, label: s.nombre })),
-                                ]}
-                            />
-                        </div>
+                        <SucursalDePagina
+                            sucursales={sucursales}
+                            actual={flujo.sucursal_id}
+                            onCambiar={(id) => ver(desde, hasta, id)}
+                            todas
+                        />
                     )
                 }
             />

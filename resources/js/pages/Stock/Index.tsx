@@ -2,7 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { ArrowDownToLine, ArrowUpFromLine, History, MessageSquare, Scale } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Badge, Button, ConResumen, DataTable, Input, Modal, Select } from '@/components/ui';
+import { Badge, Button, ConResumen, DataTable, Input, Modal } from '@/components/ui';
 import SucursalDePagina from '@/components/SucursalDePagina';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
@@ -205,32 +205,31 @@ export default function StockIndex({ sucursal, sucursales, insumos, hoy }: Props
             <PageHeader
                 title={`Stock · ${sucursal.nombre}`}
                 actions={
-                    <div className="flex items-center gap-2">
-                        <div className="w-44">
-                            <Select
-                                value={categoria}
-                                icon={null}
-                                aria-label="Categoría"
-                                onChange={(e: ChangeEvent<HTMLSelectElement>) => setCategoria(e.target.value)}
-                                options={[
-                                    { value: '', label: 'Todas las categorías' },
-                                    ...Object.entries(CATEGORIAS_INSUMO).map(([value, label]) => ({ value, label })),
-                                ]}
-                            />
-                        </div>
-                        {sucursales.length > 1 && (
-                            <SucursalDePagina
-                                sucursales={sucursales}
-                                actual={sucursal.id}
-                                onCambiar={(id) => router.get(`/sucursales/${id}/stock`)}
-                            />
-                        )}
-                    </div>
+                    sucursales.length > 1 && (
+                        <SucursalDePagina
+                            sucursales={sucursales}
+                            actual={sucursal.id}
+                            onCambiar={(id) => router.get(`/sucursales/${id}/stock`)}
+                        />
+                    )
                 }
             />
 
             <ConResumen cifras={cifrasDe.stock(visibles)}>
-                <DataTable columns={columnas} rows={visibles} searchPlaceholder="Buscar insumos..." />
+                <DataTable
+                    columns={columnas}
+                    rows={visibles}
+                    searchPlaceholder="Buscar insumos..."
+                    filtros={[
+                        {
+                            key: 'categoria',
+                            label: 'Categoría',
+                            opciones: Object.entries(CATEGORIAS_INSUMO).map(([value, label]) => ({ value, label })),
+                            coincide: (f: Fila, v: string) => f.categoria === v,
+                        },
+                    ]}
+                    onFiltrosChange={(valores: Record<string, string>) => setCategoria(valores.categoria ?? '')}
+                />
             </ConResumen>
 
             <Modal
