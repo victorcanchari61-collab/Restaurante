@@ -5,7 +5,6 @@ import {
     ArrowUpCircle,
     Banknote,
     CheckCircle2,
-    ChevronDown,
     Coins,
     CreditCard,
     Gift,
@@ -31,7 +30,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode }
 import BotonesImprimir, { ImprimirModal, type ComprobanteFlash } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
 import SucursalDePagina from '@/components/SucursalDePagina';
-import { Alert, Button, Input, Modal, SearchSelect, Select } from '@/components/ui';
+import { Alert, Button, Input, Modal, SearchSelect, Select, Tabs } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { nombreComensal } from '@/lib/comensales';
@@ -1642,6 +1641,7 @@ function CierreModal({
     const r = turno.resumen;
     const esperado = cent(r.efectivo_esperado);
     const [contarlo, setContarlo] = useState(false);
+    const [tipoArqueo, setTipoArqueo] = useState<'billetes' | 'monedas'>('billetes');
     const [cantidades, setCantidades] = useState<Record<string, string>>({});
     const [escrito, setEscrito] = useState('');
     const [fondoEscrito, setFondoEscrito] = useState<string | null>(null);
@@ -1651,6 +1651,9 @@ function CierreModal({
 
     const cantidad = (d: string) => Math.max(0, Math.floor(Number(cantidades[d] || 0)));
     const totalArqueo = denominaciones.reduce((t, d) => t + cent(d) * cantidad(d), 0);
+    const esBillete = (d: string) => cent(d) >= 1000;
+    const subtotal = (billete: boolean) =>
+        denominaciones.filter((d) => esBillete(d) === billete).reduce((t, d) => t + cent(d) * cantidad(d), 0);
     const contado = contarlo ? aTexto(totalArqueo) : escrito;
     const hayContado = contarlo ? totalArqueo > 0 : escrito !== '';
     // Por defecto queda en caja lo mismo con que se abrió, sin pasar de lo contado.
@@ -1715,29 +1718,36 @@ function CierreModal({
                     <Linea etiqueta="Debe haber en el cajón" valor={soles(esperado)} fuerte />
                 </div>
 
-                <div className="rounded-xl border border-slate-200">
-                    <button
-                        type="button"
-                        onClick={() => setContarlo(!contarlo)}
-                        aria-expanded={contarlo}
-                        className="flex w-full cursor-pointer items-center justify-between px-3 py-2.5 text-sm font-semibold text-slate-800"
-                    >
-                        <span className="flex items-center gap-2">
-                            <Coins className="h-4 w-4 text-primary-600" /> Contar por denominación
-                        </span>
-                        <ChevronDown className={cn('h-4 w-4 text-slate-400 transition', contarlo && 'rotate-180')} />
-                    </button>
-                    {contarlo && (
-                        <div className="border-t border-slate-200 px-3 py-2">
-                            <div className="divide-y divide-slate-100">
-                                {denominaciones.map((d) => (
+                <Tabs
+                    value={contarlo ? 'denominacion' : 'total'}
+                    onChange={(k: string) => setContarlo(k === 'denominacion')}
+                    items={[
+                        { key: 'total', label: 'Monto total', icon: Banknote },
+                        { key: 'denominacion', label: 'Por denominación', icon: Coins },
+                    ]}
+                />
+
+                {contarlo ? (
+                    <div className="rounded-xl border border-slate-200 px-3 py-2">
+                        <Tabs
+                            value={tipoArqueo}
+                            onChange={(k: 'billetes' | 'monedas') => setTipoArqueo(k)}
+                            items={[
+                                { key: 'billetes', label: `Billetes · ${soles(subtotal(true))}`, icon: Banknote },
+                                { key: 'monedas', label: `Monedas · ${soles(subtotal(false))}`, icon: Coins },
+                            ]}
+                        />
+                        <div className="mt-2 divide-y divide-slate-100">
+                            {denominaciones
+                                .filter((d) => esBillete(d) === (tipoArqueo === 'billetes'))
+                                .map((d) => (
                                     <label key={d} className="flex items-center gap-3 py-1.5 text-sm">
                                         <span className="min-w-0 flex-1 whitespace-nowrap">
                                             <span className="font-semibold text-slate-700">
                                                 S/ {Number(d) < 1 ? aTexto(cent(d)) : Number(d)}
                                             </span>{' '}
                                             <span className="text-xs text-slate-400">
-                                                {cent(d) >= 1000 ? 'billete' : 'moneda'}
+                                                {esBillete(d) ? 'billete' : 'moneda'}
                                             </span>
                                         </span>
                                         <input
@@ -1756,27 +1766,27 @@ function CierreModal({
                                         </span>
                                     </label>
                                 ))}
-                            </div>
-                            <Linea etiqueta="Total contado" valor={soles(totalArqueo)} fuerte />
-                            {errorArqueo && <p className="mt-1 text-xs text-red-600">{errorArqueo}</p>}
                         </div>
-                    )}
-                </div>
-
-                <Input
-                    label="Efectivo contado (S/)"
-                    icon={Banknote}
-                    type="number"
-                    min="0"
-                    step="0.10"
-                    inputMode="decimal"
-                    placeholder="0.00"
-                    autoFocus
-                    readOnly={contarlo}
-                    value={contado}
-                    error={errores.monto_contado}
-                    onChange={(e) => setEscrito(e.target.value)}
-                />
+                        <Linea etiqueta="Total contado" valor={soles(totalArqueo)} fuerte />
+                        {(errorArqueo ?? errores.monto_contado) && (
+                            <p className="mt-1 text-xs text-red-600">{errorArqueo ?? errores.monto_contado}</p>
+                        )}
+                    </div>
+                ) : (
+                    <Input
+                        label="Efectivo contado (S/)"
+                        icon={Banknote}
+                        type="number"
+                        min="0"
+                        step="0.10"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        autoFocus
+                        value={contado}
+                        error={errores.monto_contado}
+                        onChange={(e) => setEscrito(e.target.value)}
+                    />
+                )}
                 {diferencia !== null && (
                     <p
                         className={cn(
