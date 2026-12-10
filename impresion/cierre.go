@@ -24,7 +24,6 @@ type CierreCaja struct {
 	Ingresos    numeric.Decimal
 	Egresos     numeric.Decimal
 	Movimientos []models.CajaMovimiento
-	Boveda      []models.CuentaMovimiento
 	ImpresoEn   time.Time
 }
 
@@ -174,18 +173,7 @@ func (c CierreCaja) bloques() []bloque {
 			renglon{izquierda: "Fondo para el siguiente turno", derecha: soles(*caja.FondoSiguiente)})
 	}
 	if a := caja.ABoveda(); a != nil {
-		destino.renglones = append(destino.renglones, renglon{izquierda: "A la bóveda", derecha: soles(*a)})
-	}
-	for _, m := range c.Boveda {
-		texto := "Bóveda: " + m.Concepto
-		if m.Estado == models.MovimientoAnulado {
-			texto += " (anulado)"
-		}
-		monto := mas(m.Monto)
-		if m.Tipo == models.CuentaEgreso {
-			monto = menos(m.Monto)
-		}
-		destino.renglones = append(destino.renglones, renglon{izquierda: texto, derecha: monto})
+		destino.renglones = append(destino.renglones, renglon{izquierda: "Enviado a la bóveda", derecha: soles(*a)})
 	}
 	if len(destino.renglones) > 0 {
 		bloques = append(bloques, destino)
@@ -374,7 +362,7 @@ func cierreA4(c CierreCaja) *fpdf.Fpdf {
 		pdf.SetFillColor(31, 41, 55)
 		pdf.SetTextColor(255, 255, 255)
 		pdf.SetFont("Helvetica", "B", 9)
-		pdf.CellFormat(ancho, 6.5, tr(" "+b.titulo), "", 1, "L", true, 0, "")
+		pdf.CellFormat(ancho, 6, tr(" "+b.titulo), "", 1, "L", true, 0, "")
 		pdf.SetTextColor(31, 41, 55)
 		for _, r := range b.renglones {
 			estilo := ""
@@ -382,13 +370,17 @@ func cierreA4(c CierreCaja) *fpdf.Fpdf {
 				estilo = "B"
 			}
 			pdf.SetFont("Helvetica", estilo, 9)
-			pdf.CellFormat(ancho-40, 5.5, tr(" "+r.izquierda), "B", 0, "L", false, 0, "")
-			pdf.CellFormat(40, 5.5, tr(r.derecha+" "), "B", 1, "R", false, 0, "")
+			pdf.CellFormat(ancho-40, 5, tr(" "+r.izquierda), "B", 0, "L", false, 0, "")
+			pdf.CellFormat(40, 5, tr(r.derecha+" "), "B", 1, "R", false, 0, "")
 		}
-		pdf.Ln(4)
+		pdf.Ln(3)
 	}
 
-	pdf.Ln(18)
+	// Las firmas y el pie van juntos: si no caben al final de la hoja, pasan a otra.
+	if pdf.GetY() > 297-20-35 {
+		pdf.AddPage()
+	}
+	pdf.Ln(14)
 	yFirma := pdf.GetY()
 	pdf.SetDrawColor(31, 41, 55)
 	pdf.SetFont("Helvetica", "", 9)

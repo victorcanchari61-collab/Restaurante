@@ -49,6 +49,7 @@ import {
     Route,
     UserRound,
     Users,
+    Vault,
     Wallet,
     Warehouse,
     Wrench,
@@ -86,6 +87,13 @@ export const navigation = [
                 to: '/caja',
                 permiso: 'caja.list',
                 coincide: /^\/caja$|^\/sucursales\/\d+\/caja$/,
+            },
+            {
+                label: 'Cierres de caja',
+                icon: Vault,
+                to: '/cierres-caja',
+                permiso: 'caja.list',
+                coincide: /^\/cierres-caja$|^\/sucursales\/\d+\/cierres-caja$/,
             },
             {
                 label: 'Cocina (KDS)',

@@ -1423,6 +1423,39 @@ El turno (`GET /sucursales/{id}/caja`) trae:
 - `movimientos`: los ingresos y egresos, del más reciente al más antiguo.
 - `cobrados`: los pedidos cobrados, con su `mesa` y sus `pagos`.
 
+### Cierres de caja (historial)
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/cierres-caja` | `caja.list` | `200`, `{ data: [cierre], resumen, por_dia, filtros, cajeros }` |
+| GET | `/cajas/{id}/cierre` | `caja.list` | `200`, `{ data: detalle }`. Una caja aún abierta: `404` |
+| GET | `/cajas/{id}/cierre/archivos/{formato}` | `caja.list` | El cierre impreso en PDF (`application/pdf`): `formato` es `ticket` (80 mm) o `a4`. Caja abierta u otro formato: `404` |
+
+Filtros en la URL, todos opcionales:
+
+- `desde` y `hasta` (`AAAA-MM-DD`, hora de Perú), por la fecha de apertura del turno. Por defecto, los últimos 7 días (hoy y los 6 anteriores).
+- `cajero`: id del usuario que abrió la caja (`cajeros` trae `[{ id, nombre }]`: quienes abrieron alguna caja en la sucursal).
+- `diferencia=true`: solo los turnos cerrados en los que lo contado no fue lo esperado.
+
+Cada `cierre` (hasta 500, del más reciente al más antiguo) es la caja con `user` (quien la abrió) y `cerrador` (quien la cerró), más:
+
+- `ventas`: lo cobrado en el turno (todos sus pagos, con la parte al crédito).
+- `diferencia`: `monto_contado` − `monto_esperado` (negativa si faltó, `"0.00"` si cuadró).
+- `a_boveda`: `monto_contado` − `fondo_siguiente`, lo que el cierre mandó a la bóveda.
+
+La caja que sigue abierta también sale (con `estado: "abierta"`), con `diferencia` y `a_boveda` en `null`.
+
+`resumen` y cada día de `por_dia` (`fecha`, del más reciente al más antiguo) traen `turnos`, `ventas`, `esperado`, `contado`, `faltantes` y `sobrantes` (la suma de lo que faltó y de lo que sobró, ambos en positivo) y `a_boveda`. Lo esperado, contado, faltantes, sobrantes y bóveda son solo de los turnos cerrados.
+
+El `detalle` trae:
+
+- `caja`: con `user`, `cerrador`, `sucursal`, `arqueo` (`[{ denominacion, cantidad }]` o `null`), `fondo_siguiente`, `nota_apertura` y `nota`.
+- `resumen`: el mismo del turno (`por_metodo`, `ventas`, `cuentas`, `ingresos`, `egresos`, `efectivo_esperado`…).
+- `movimientos`: los ingresos y egresos de efectivo, con su `concepto` y `user`.
+- `boveda`: los movimientos de la bóveda del turno (`origen` `apertura` si se trajo efectivo al abrir, `cierre` si se mandó al cerrar).
+
+Quien tiene sucursal fija solo ve los cierres de su sucursal: los de otra responden `404`.
+
 ## Comprobantes y facturación electrónica
 
 Al cobrar se puede emitir una **nota de venta** (`NV`, interna), una **boleta** (`03`) o una **factura** (`01`). Boletas y facturas se firman y se envían a SUNAT en el mismo cobro. Si SUNAT no responde, la cuenta igual queda cobrada y el comprobante queda en `error` para reenviarlo.

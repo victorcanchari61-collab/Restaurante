@@ -4,21 +4,24 @@ import { cn } from '@/components/ui/cn';
 
 export type Formato = 'ticket' | 'a4';
 
-/** Abre el PDF del comprobante en otra pestaña, donde el navegador lo deja listo para imprimir. */
-export const imprimir = (id: number, formato: Formato) =>
-    window.open(`/comprobantes/${id}/archivos/${formato}`, '_blank', 'noopener');
+/**
+ * Abre el PDF en otra pestaña, donde el navegador lo deja listo para imprimir. Por defecto, el del
+ * comprobante; `ruta` es la de los archivos de otro documento (p. ej. `/cajas/3/cierre/archivos`).
+ */
+export const imprimir = (id: number, formato: Formato, ruta = `/comprobantes/${id}/archivos`) =>
+    window.open(`${ruta}/${formato}`, '_blank', 'noopener');
 
 /** Los dos botones de impresión: ticket de 80 mm y A4. */
-export default function BotonesImprimir({ id, className }: { id: number; className?: string }) {
+export default function BotonesImprimir({ id, ruta, className }: { id: number; ruta?: string; className?: string }) {
     const boton =
         'inline-flex cursor-pointer items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200 hover:text-slate-900';
 
     return (
         <span className={cn('inline-flex gap-1', className)}>
-            <button type="button" title="Ticket 80 mm" className={boton} onClick={() => imprimir(id, 'ticket')}>
+            <button type="button" title="Ticket 80 mm" className={boton} onClick={() => imprimir(id, 'ticket', ruta)}>
                 <Printer className="h-3.5 w-3.5" /> Ticket
             </button>
-            <button type="button" title="Hoja A4" className={boton} onClick={() => imprimir(id, 'a4')}>
+            <button type="button" title="Hoja A4" className={boton} onClick={() => imprimir(id, 'a4', ruta)}>
                 <FileText className="h-3.5 w-3.5" /> A4
             </button>
         </span>

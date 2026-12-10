@@ -29,7 +29,7 @@ func Impreso(ctx context.Context, caja models.Caja, formato string) ([]byte, err
 	r := detalle.Resumen
 	return impresion.PDFCierre(impresion.CierreCaja{
 		Caja: detalle.Caja, Emisor: emisor, PorMetodo: r.PorMetodo, Ventas: r.Ventas, Cuentas: r.Cuentas,
-		Ingresos: r.Ingresos, Egresos: r.Egresos, Movimientos: detalle.Movimientos, Boveda: detalle.Boveda,
+		Ingresos: r.Ingresos, Egresos: r.Egresos, Movimientos: detalle.Movimientos,
 		ImpresoEn: models.Ahora(),
 	}, formato)
 }

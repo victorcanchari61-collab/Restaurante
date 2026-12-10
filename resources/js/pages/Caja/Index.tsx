@@ -725,7 +725,10 @@ function UltimoCierre({ caja }: { caja: Caja }) {
 
     return (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
-            <p className="mb-2 font-semibold text-slate-800">Último cierre</p>
+            <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="font-semibold text-slate-800">Último cierre</p>
+                <BotonesImprimir id={caja.id} ruta={`/cajas/${caja.id}/cierre/archivos`} />
+            </div>
             <Linea
                 etiqueta="Cerrada"
                 valor={caja.cerrada_en ? new Date(caja.cerrada_en).toLocaleString('es-PE') : ''}
@@ -1726,10 +1729,10 @@ function CierreModal({
                     </button>
                     {contarlo && (
                         <div className="border-t border-slate-200 px-3 py-2">
-                            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+                            <div className="divide-y divide-slate-100">
                                 {denominaciones.map((d) => (
-                                    <label key={d} className="flex items-center gap-2 py-1 text-sm">
-                                        <span className="w-28 shrink-0">
+                                    <label key={d} className="flex items-center gap-3 py-1.5 text-sm">
+                                        <span className="min-w-0 flex-1 whitespace-nowrap">
                                             <span className="font-semibold text-slate-700">
                                                 S/ {Number(d) < 1 ? aTexto(cent(d)) : Number(d)}
                                             </span>{' '}
@@ -1746,9 +1749,9 @@ function CierreModal({
                                             aria-label={`Cantidad de S/ ${d}`}
                                             value={cantidades[d] ?? ''}
                                             onChange={(e) => setCantidades({ ...cantidades, [d]: e.target.value })}
-                                            className="h-9 w-16 rounded-lg border border-slate-300 px-2 text-right text-sm focus:border-primary-500 focus:ring-primary-500"
+                                            className="h-9 w-20 shrink-0 rounded-lg border border-slate-300 px-2 text-right text-sm focus:border-primary-500 focus:ring-primary-500"
                                         />
-                                        <span className="ml-auto text-right text-slate-500 tabular-nums">
+                                        <span className="w-24 shrink-0 whitespace-nowrap text-right text-slate-500 tabular-nums">
                                             {soles(cent(d) * cantidad(d))}
                                         </span>
                                     </label>

@@ -116,6 +116,7 @@ func Buscar(r *web.Request, sucursalID int64) (Historial, *web.Response) {
 		WhereGe("created_at", desde).
 		WhereLt("created_at", hasta.AddDate(0, 0, 1)).
 		With("user", "cerrador").
+		OrderByDesc("created_at").
 		OrderByDesc("id").
 		Limit(Limite)
 	if f.Cajero != 0 {
