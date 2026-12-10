@@ -26,6 +26,7 @@ import (
 	"app/handlers/api/cartaqr"
 	"app/handlers/api/categorias"
 	"app/handlers/api/certificados"
+	"app/handlers/api/cierrescaja"
 	"app/handlers/api/clientes"
 	"app/handlers/api/cobros"
 	"app/handlers/api/cocina"
@@ -112,6 +113,7 @@ import (
 	"app/handlers/api/ventas"
 	"app/handlers/api/zonas"
 	"app/handlers/apitokens"
+	"app/handlers/cierrearchivos"
 	"app/handlers/comprobantearchivos"
 	"app/handlers/descuentos"
 	"app/handlers/guiaarchivos"
@@ -342,6 +344,9 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/caja", cajas.Store).Name("api.cajas.store")
 		route.Post("/cajas/{caja}/movimientos", cajamovimientos.Store).Name("api.cajamovimientos.store")
 		route.Post("/cajas/{caja}/cierre", cajacierres.Store).Name("api.cajacierres.store")
+		route.Get("/cajas/{caja}/cierre", cajacierres.Show).Name("api.cajacierres.show")
+		route.Get("/cajas/{caja}/cierre/archivos/{archivo}", cierrearchivos.Show).Name("api.cierre-archivos.show")
+		route.Get("/sucursales/{sucursal}/cierres-caja", cierrescaja.Index).Name("api.cierres-caja.index")
 
 		route.Get("/sucursales/{sucursal}/comprobantes", comprobantes.Index).Name("api.comprobantes.index")
 		route.Get("/comprobantes/{comprobante}", comprobantes.Show).Name("api.comprobantes.show")

@@ -29,6 +29,8 @@ import (
 	"app/handlers/cartaqr"
 	"app/handlers/categorias"
 	"app/handlers/certificados"
+	"app/handlers/cierrearchivos"
+	"app/handlers/cierrescaja"
 	"app/handlers/clientes"
 	"app/handlers/cobros"
 	"app/handlers/cocina"
@@ -381,6 +383,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/caja", cajas.Store).Name("cajas.store")
 		route.Post("/cajas/{caja}/movimientos", cajamovimientos.Store).Name("cajamovimientos.store")
 		route.Post("/cajas/{caja}/cierre", cajacierres.Store).Name("cajacierres.store")
+		route.Get("/cajas/{caja}/cierre", cajacierres.Show).Name("cajacierres.show")
+		route.Get("/cajas/{caja}/cierre/archivos/{archivo}", cierrearchivos.Show).Name("cierre-archivos.show")
+		route.Get("/cierres-caja", cierrescaja.Index).Name("cierres-caja")
+		route.Get("/sucursales/{sucursal}/cierres-caja", cierrescaja.Show).Name("cierres-caja.show")
 
 		route.Get("/comprobantes", comprobantes.Index).Name("comprobantes")
 		route.Get("/sucursales/{sucursal}/comprobantes", comprobantes.Show).Name("comprobantes.show")

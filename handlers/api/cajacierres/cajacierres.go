@@ -14,3 +14,8 @@ func Store(r *web.Request) *web.Response {
 
 	return web.JSON(map[string]any{"data": caja})
 }
+
+// Show devuelve el detalle del cierre de una caja: sus cifras, movimientos, arqueo y bóveda.
+func Show(r *web.Request) *web.Response {
+	return cajacierres.Show(r)
+}

@@ -60,7 +60,29 @@ type Caja struct {
 	CreatedAt      time.Time          `json:"created_at"`
 	UpdatedAt      time.Time          `json:"updated_at"`
 
-	User *User `json:"user,omitzero" model:"belongs_to"`
+	User     *User     `json:"user,omitzero" model:"belongs_to"`
+	Cerrador *User     `json:"cerrador,omitzero" model:"belongs_to,foreign_key=cerrada_por"`
+	Sucursal *Sucursal `json:"sucursal,omitzero" model:"belongs_to"`
+}
+
+// Diferencia es lo contado menos lo esperado al cerrar (negativa si faltó); nil si sigue abierta.
+func (c Caja) Diferencia() *numeric.Decimal {
+	if c.MontoContado == nil || c.MontoEsperado == nil {
+		return nil
+	}
+	d := c.MontoContado.Sub(*c.MontoEsperado)
+
+	return &d
+}
+
+// ABoveda es lo que el cierre mandó a la bóveda: lo contado menos el fondo que quedó; nil si sigue abierta.
+func (c Caja) ABoveda() *numeric.Decimal {
+	if c.MontoContado == nil || c.FondoSiguiente == nil {
+		return nil
+	}
+	a := c.MontoContado.Sub(*c.FondoSiguiente)
+
+	return &a
 }
 
 func (Caja) TableName() string {
