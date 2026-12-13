@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronsUpDown, GripVertical, Inbox, Search, X } from 'lucide-react';
 import useDebounce from '../../hooks/useDebounce';
 import { cn } from './cn';
@@ -16,8 +16,10 @@ const ANCHO_ACCIONES = 120;
 const ANCHO_MINIMO_ACCIONES = 100;
 /** Lo mínimo que mide una columna sin ancho propio. */
 const MINIMO_COLUMNA = 130;
-/** Filas por página en todo el sistema. */
+/** Filas por página hasta medir cuántas entran en el alto de la tabla. */
 const FILAS_POR_PAGINA = 20;
+/** Aunque la pantalla sea baja, una página no trae menos que esto. */
+const MINIMO_FILAS = 5;
 
 /** Las columnas de número que declara una vista: la tabla pone la suya en su lugar. */
 const esColumnaId = (col) => col.label === '#' || (col.key === 'id' && col.label === 'ID');
@@ -62,7 +64,8 @@ export default function DataTable({
     numbered,
     /** Pagina en el cliente. Por defecto sí, salvo en tablas de alto fijo. */
     paginated,
-    pageSize = FILAS_POR_PAGINA,
+    /** Filas por página; sin él, las que entran en el alto de la tabla, sin barra de scroll. */
+    pageSize,
 }) {
     /** El filtro de la tarjeta elegida al costado de la tabla, si la hay. */
     const tarjeta = useContext(FiltroTarjetaContexto);
@@ -79,6 +82,7 @@ export default function DataTable({
     const [arrastrada, setArrastrada] = useState(null);
     const [destino, setDestino] = useState(null);
     const [page, setPage] = useState(1);
+    const [caben, setCaben] = useState(FILAS_POR_PAGINA);
 
     const paginado = paginated ?? !height;
     const conFiltros = filterable && (searchable || filtros.length > 0 || filtrosExtra !== null);
@@ -162,11 +166,12 @@ export default function DataTable({
         return [...filtradas].sort((a, b) => factor * comparar(valorDeOrden(a, col), valorDeOrden(b, col)));
     }, [filtradas, orden, columns]);
 
+    const porPagina = pageSize ?? caben;
     const total = ordenadas.length;
-    const totalPaginas = Math.max(1, Math.ceil(total / pageSize));
+    const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
     const paginaActual = Math.min(page, totalPaginas);
-    const desde = paginado ? (paginaActual - 1) * pageSize : 0;
-    const filas = paginado ? ordenadas.slice(desde, desde + pageSize) : ordenadas;
+    const desde = paginado ? (paginaActual - 1) * porPagina : 0;
+    const filas = paginado ? ordenadas.slice(desde, desde + porPagina) : ordenadas;
 
     /** El Id del registro; si la fila no lo tiene numérico, su posición. */
     const numeroDe = (fila, i) => (typeof fila[keyField] === 'number' ? fila[keyField] : desde + i + 1);
@@ -216,6 +221,15 @@ export default function DataTable({
         pie: pieRef,
         filas: filas.length,
         paginas: totalPaginas,
+    });
+
+    // La página trae las filas que entran en el alto de la tabla, así no aparece la barra de scroll.
+    useLayoutEffect(() => {
+        const el = cuerpoRef.current;
+        const fila = el?.querySelector('tr[data-fila]');
+        if (pageSize || !alturaFija || !alto || !fila) return;
+        const entran = Math.max(MINIMO_FILAS, Math.floor(el.clientHeight / fila.offsetHeight));
+        if (entran !== caben) setCaben(entran);
     });
 
     // La cabecera va fuera del área con scroll: se le descuenta el ancho de la barra.
@@ -617,7 +631,7 @@ export default function DataTable({
                         medirSombra(e.currentTarget);
                     }}
                     onWheel={alRodar}
-                    className={cn('overflow-auto', alturaFija && 'min-h-[140px] [scrollbar-gutter:stable]')}
+                    className={cn('overflow-auto', alturaFija && 'min-h-[140px]')}
                     style={
                         alturaFija
                             ? { height: alto ?? undefined, maxHeight: alto === null ? '55vh' : undefined }
@@ -656,6 +670,7 @@ export default function DataTable({
                                 filas.map((fila, i) => (
                                     <tr
                                         key={fila[keyField] ?? i}
+                                        data-fila
                                         onClick={onRowClick ? (e) => alTocarFila(e, fila) : undefined}
                                         className={cn(
                                             'group/fila border-b border-slate-100 transition-colors last:border-b-0',
