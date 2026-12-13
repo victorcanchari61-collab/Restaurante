@@ -27,6 +27,7 @@ var (
 	Insumos     = Catalogo{"insumo_sucursal", "insumo_id", "Ese insumo no está asignado a esta sucursal."}
 	Proveedores = Catalogo{"proveedor_sucursal", "proveedor_id", "Ese proveedor no está asignado a esta sucursal."}
 	Cupones     = Catalogo{"cupon_sucursal", "cupon_id", "Ese cupón no vale en esta sucursal."}
+	Checklists  = Catalogo{"checklist_sucursal", "checklist_id", "Ese checklist no está asignado a esta sucursal."}
 )
 
 // NoAsignado es el mensaje para un registro que la sucursal no tiene asignado.

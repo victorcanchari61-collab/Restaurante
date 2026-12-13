@@ -20,6 +20,7 @@ import {
     FileText,
     IdCard,
     KeyRound,
+    SlidersHorizontal,
     Tags,
     Users,
     UtensilsCrossed,
@@ -131,6 +132,18 @@ export const cifrasDe = {
             grupo('No van a cocina', productos, (p) => !p.estacion_id, CookingPot, 'ambar'),
         ],
         reparto: porGrupo('Productos por categoría', productos, (p) => nombreCategoria(p.categoria_id)),
+    }),
+
+    modificadores: (grupos) => ({
+        tarjetas: [
+            todas('Grupos', grupos.length, SlidersHorizontal),
+            grupo('Obligatorios', grupos, (g) => g.obligatorio, CircleCheck, 'verde'),
+            grupo('Sin productos', grupos, (g) => !g.productos_count, UtensilsCrossed, 'ambar'),
+        ],
+        reparto: reparto('Obligatorios y opcionales', [
+            ['Obligatorios', cuantos(grupos, (g) => g.obligatorio), SERIES[0]],
+            ['Opcionales', cuantos(grupos, (g) => !g.obligatorio), SERIES[1]],
+        ]),
     }),
 
     categorias: (categorias) => ({

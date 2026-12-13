@@ -13,6 +13,10 @@ const (
 	MovAjuste  = "ajuste"
 	MovVenta   = "venta"
 	MovMerma   = "merma"
+	// Lo que sale de una sucursal o entra a otra por un traslado entre ellas.
+	MovTraslado = "traslado"
+	// Lo que una producción gasta de ingredientes y lo que suma del preparado.
+	MovProduccion = "produccion"
 
 	// Días antes del vencimiento en que un lote empieza a avisar.
 	DiasPorVencer = 3

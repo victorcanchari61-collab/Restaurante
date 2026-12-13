@@ -46,6 +46,7 @@ const (
 	PedidosQR              = "pedidos_qr"
 	GuiasPendientes        = "guias_pendientes"
 	GuiasRechazadas        = "guias_rechazadas"
+	EncuestasBajas         = "encuestas_bajas"
 )
 
 const (
@@ -55,6 +56,8 @@ const (
 	DiasCertificado = 30
 	// Un rechazo de SUNAT no se "resuelve" en el sistema (se emite otro comprobante): avisa solo unos días.
 	DiasRechazados = 7
+	// Una mala calificación no se "resuelve": avisa unos días para que alguien la lea.
+	DiasEncuestasBajas = 3
 )
 
 // Alerta es algo que espera al usuario en una sucursal (o en toda la empresa, sin sucursal).
@@ -108,6 +111,9 @@ func Para(ctx context.Context, permisos []string, sucursales []models.Sucursal) 
 	}
 	if puede("pedido.create") {
 		reglas = append(reglas, c.pedidosQR)
+	}
+	if puede("encuesta.list") {
+		reglas = append(reglas, c.encuestasBajas)
 	}
 
 	resultados := make([][]Alerta, len(reglas))
@@ -175,6 +181,8 @@ var vistaDelMenu = map[string]string{
 	MantenimientoPorVencer: "/mantenimiento",
 
 	PedidosQR: "/pos",
+
+	EncuestasBajas: "/encuestas",
 
 	GuiasPendientes: "/guias",
 	GuiasRechazadas: "/guias",
@@ -524,6 +532,21 @@ func (c consulta) pedidosQR(ctx context.Context) ([]Alerta, error) {
 		Alerta{Tipo: PedidosQR, Severidad: Advertencia, Titulo: "Pedidos QR por confirmar"},
 		"/sucursales/%d/pedidos",
 		func(n int) string { return plural(n, "pedido espera", "pedidos esperan") + " confirmación del mozo" },
+	), err
+}
+
+// encuestasBajas: clientes que calificaron mal su visita (PuntajeBajo o menos) en los últimos días.
+func (c consulta) encuestasBajas(ctx context.Context) ([]Alerta, error) {
+	q := db.Table("encuestas").WhereLe("puntaje", models.PuntajeBajo).
+		WhereGe("created_at", c.ahora.AddDate(0, 0, -DiasEncuestasBajas))
+	conteos, err := c.porSucursal(ctx, q, "sucursal_id")
+
+	return c.alertas(conteos,
+		Alerta{Tipo: EncuestasBajas, Severidad: Advertencia, Titulo: "Clientes insatisfechos"},
+		fmt.Sprintf("/sucursales/%%d/encuestas?puntaje=bajas&desde=%s", c.enDias(-DiasEncuestasBajas)),
+		func(n int) string {
+			return fmt.Sprintf("%s en los últimos %d días", plural(n, "visita mal calificada", "visitas mal calificadas"), DiasEncuestasBajas)
+		},
 	), err
 }
 

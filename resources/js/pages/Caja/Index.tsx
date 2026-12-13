@@ -4,8 +4,8 @@ import {
     ArrowDownCircle,
     ArrowUpCircle,
     Banknote,
+    CalendarCheck,
     CheckCircle2,
-    Coins,
     CreditCard,
     Gift,
     HandCoins,
@@ -30,19 +30,21 @@ import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode }
 import BotonesImprimir, { ImprimirModal, type ComprobanteFlash } from '@/components/Imprimir';
 import PageHeader from '@/components/PageHeader';
 import SucursalDePagina from '@/components/SucursalDePagina';
-import { Alert, Button, Input, Modal, PestanasModal, SearchSelect, Select } from '@/components/ui';
+import { Alert, Button, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { nombreComensal } from '@/lib/comensales';
+import { detalleElecciones, type Eleccion } from '@/lib/modificadores';
 import { nombrePedido } from '@/lib/pedidos';
 import { usePermisos } from '@/lib/permisos';
 
-type Metodo = 'efectivo' | 'tarjeta' | 'yape' | 'plin' | 'transferencia' | 'credito';
+type Metodo = 'efectivo' | 'tarjeta' | 'yape' | 'plin' | 'transferencia' | 'credito' | 'adelanto';
 
 interface Item {
     id: number;
     nombre: string;
     precio: string;
+    opciones: Eleccion[] | null;
     cantidad: number;
     comensal: number | null;
     estado: 'enviado' | 'preparando' | 'listo' | 'entregado' | 'anulado';
@@ -173,6 +175,8 @@ interface Descuentos {
     credito?: { limite: string; disponible: string; dias: number };
     cupon_descuento?: string;
     cupon_error?: string;
+    /** El adelanto que el cliente dejó al reservar: se descuenta de lo que queda por pagar. */
+    adelanto?: { reserva_id: number; nombre: string; monto: string } | null;
 }
 
 /** Pregunta al servidor qué promociones tocan a la cuenta, cuánto da un cupón y los puntos del cliente. */
@@ -214,10 +218,14 @@ const METODOS: Record<Metodo, { label: string; icono: LucideIcon; tono: string }
     plin: { label: 'Plin', icono: Smartphone, tono: 'bg-cyan-50 text-cyan-700 ring-cyan-200' },
     transferencia: { label: 'Transf.', icono: Landmark, tono: 'bg-slate-100 text-slate-700 ring-slate-200' },
     credito: { label: 'Crédito', icono: Handshake, tono: 'bg-orange-50 text-orange-700 ring-orange-200' },
+    adelanto: { label: 'Adelanto', icono: CalendarCheck, tono: 'bg-rose-50 text-rose-700 ring-rose-200' },
 };
 
-/** Con estos métodos no hay N° de operación ni medio de cobro: el efectivo va a la caja y el crédito lo debe el cliente. */
-const sinOperacion = (m: Metodo) => m === 'efectivo' || m === 'credito';
+/**
+ * Con estos métodos no hay N° de operación ni medio de cobro: el efectivo va a la caja, el crédito lo
+ * debe el cliente y el adelanto de la reserva ya entró al reservar.
+ */
+const sinOperacion = (m: Metodo) => m === 'efectivo' || m === 'credito' || m === 'adelanto';
 
 /** El dinero se calcula en céntimos: así 0.1 + 0.2 no da 0.30000000000000004. */
 const cent = (v: string | number | null | undefined) => Math.round(Number(v || 0) * 100);
@@ -864,7 +872,9 @@ function CobroModal({
         detraccion_codigo: '',
     });
 
-    const porPagar = Math.max(0, total - descTotal + envio + cent(propina));
+    const cuenta = Math.max(0, total - descTotal + envio + cent(propina));
+    const adelanto = Math.min(cent(info?.adelanto?.monto ?? '0'), cuenta);
+    const porPagar = cuenta - adelanto;
 
     // Cada vez que cambia la forma de dividir o el monto, se vuelven a calcular las partes (los métodos se conservan).
     useEffect(() => {
@@ -891,6 +901,8 @@ function CobroModal({
         } else {
             nuevas = [{ etiqueta: 'Pago', monto: porPagar }];
         }
+        // Si el adelanto cubre la cuenta, no hay nada más que cobrar.
+        if (porPagar === 0) nuevas = [];
         setPartes((antes) =>
             nuevas.map((n, i) => ({
                 etiqueta: n.etiqueta,
@@ -987,7 +999,11 @@ function CobroModal({
                         <Button variant="secondary" onClick={onClose}>
                             Cancelar
                         </Button>
-                        <Button onClick={cobrar} loading={enviando} disabled={falta !== 0 || partes.length === 0}>
+                        <Button
+                            onClick={cobrar}
+                            loading={enviando}
+                            disabled={falta !== 0 || (partes.length === 0 && porPagar > 0)}
+                        >
                             <Wallet className="h-4 w-4" /> Cobrar {soles(porPagar)}
                         </Button>
                     </div>
@@ -1003,6 +1019,11 @@ function CobroModal({
                                 <li key={i.id} className="flex items-start justify-between gap-2 px-3 py-1.5">
                                     <span className="min-w-0 text-slate-700">
                                         {i.cantidad}× {i.nombre}
+                                        {i.opciones && i.opciones.length > 0 && (
+                                            <span className="block text-xs text-slate-500">
+                                                {detalleElecciones(i.opciones)}
+                                            </span>
+                                        )}
                                         {i.comensal !== null && (
                                             <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] font-semibold text-slate-500">
                                                 {nombreComensal(i.comensal, pedido.personas, pedido.ninos)}
@@ -1157,6 +1178,12 @@ function CobroModal({
                         {cent(descuento) > 0 && <Linea etiqueta="Descuento" valor={`− ${soles(cent(descuento))}`} />}
                         {envio > 0 && <Linea etiqueta="Delivery" valor={`+ ${soles(envio)}`} />}
                         {cent(propina) > 0 && <Linea etiqueta="Propina" valor={`+ ${soles(cent(propina))}`} />}
+                        {adelanto > 0 && (
+                            <Linea
+                                etiqueta={`Adelanto · ${info?.adelanto?.nombre ?? 'reserva'}`}
+                                valor={`− ${soles(adelanto)}`}
+                            />
+                        )}
                         <Linea etiqueta="A pagar" valor={soles(porPagar)} fuerte />
                     </div>
                 </div>
@@ -1640,7 +1667,6 @@ function CierreModal({
 }) {
     const r = turno.resumen;
     const esperado = cent(r.efectivo_esperado);
-    const [pestana, setPestana] = useState<'cierre' | 'conteo'>('cierre');
     const [cantidades, setCantidades] = useState<Record<string, string>>({});
     const [escrito, setEscrito] = useState('');
     const [fondoEscrito, setFondoEscrito] = useState<string | null>(null);
@@ -1692,7 +1718,7 @@ function CierreModal({
             open
             onClose={onClose}
             title="Cerrar caja"
-            size="lg"
+            size="2xl"
             footer={
                 <>
                     <Button variant="secondary" onClick={onClose}>
@@ -1704,146 +1730,133 @@ function CierreModal({
                 </>
             }
         >
-            <form id="cierre" onSubmit={cerrar} className="space-y-4">
-                <PestanasModal
-                    value={pestana}
-                    onChange={(k: 'cierre' | 'conteo') => setPestana(k)}
-                    items={[
-                        { key: 'cierre', label: 'Cierre', icon: Lock },
-                        {
-                            key: 'conteo',
-                            label: 'Billetes y monedas',
-                            icon: Coins,
-                            badge: totalArqueo > 0 ? soles(totalArqueo) : null,
-                        },
-                    ]}
-                />
-
-                {pestana === 'cierre' ? (
-                    <>
-                        {pendientes > 0 && (
-                            <Alert variant="warning">
-                                Quedan {pendientes} {pendientes === 1 ? 'cuenta' : 'cuentas'} por cobrar: se cobrarán en
-                                la siguiente caja.
-                            </Alert>
-                        )}
-                        <div className="rounded-xl bg-slate-50 p-3 text-sm">
-                            <Linea etiqueta="Fondo inicial" valor={soles(cent(r.inicial))} />
-                            <Linea etiqueta="Ventas en efectivo" valor={`+ ${soles(cent(r.por_metodo.efectivo))}`} />
-                            <Linea etiqueta="Ingresos" valor={`+ ${soles(cent(r.ingresos))}`} />
-                            <Linea etiqueta="Egresos" valor={`− ${soles(cent(r.egresos))}`} />
-                            <Linea etiqueta="Debe haber en el cajón" valor={soles(esperado)} fuerte />
-                        </div>
-                        <Input
-                            label="Efectivo contado (S/)"
-                            icon={Banknote}
-                            type="number"
-                            min="0"
-                            step="0.10"
-                            inputMode="decimal"
-                            placeholder="0.00"
-                            autoFocus
-                            readOnly={contarlo}
-                            value={contado}
-                            error={errorArqueo ?? errores.monto_contado}
-                            onChange={(e) => setEscrito(e.target.value)}
-                        />
-                        {contarlo && (
-                            <p className="-mt-2 text-xs text-slate-500">Sale del conteo de billetes y monedas.</p>
-                        )}
-                        {diferencia !== null && (
-                            <p
-                                className={cn(
-                                    'rounded-xl px-3 py-2 text-center text-sm font-bold',
-                                    diferencia === 0
-                                        ? 'bg-emerald-50 text-emerald-700'
-                                        : diferencia > 0
-                                          ? 'bg-sky-50 text-sky-700'
-                                          : 'bg-red-50 text-red-600',
-                                )}
-                            >
-                                {diferencia === 0
-                                    ? 'Cuadra exacto'
-                                    : `${diferencia > 0 ? 'Sobran' : 'Faltan'} ${soles(Math.abs(diferencia))}`}
-                            </p>
-                        )}
-                        {hayContado && (
-                            <div className="grid grid-cols-2 gap-3">
-                                <Input
-                                    label="Dejar en caja (S/)"
-                                    icon={Wallet}
-                                    type="number"
-                                    min="0"
-                                    step="0.10"
-                                    inputMode="decimal"
-                                    value={fondo}
-                                    error={
-                                        errores.fondo ??
-                                        (aBoveda < 0 ? 'No puede quedar más de lo contado.' : undefined)
-                                    }
-                                    onChange={(e) => setFondoEscrito(e.target.value)}
-                                />
-                                <div>
-                                    <p className="mb-1.5 text-sm font-semibold text-gray-800">A bóveda</p>
-                                    <p className="flex h-9 items-center gap-2 rounded-lg bg-slate-50 px-3 text-sm font-bold text-slate-800">
-                                        <Vault className="h-4 w-4 text-primary-600" /> {soles(Math.max(0, aBoveda))}
-                                    </p>
-                                </div>
-                            </div>
-                        )}
-                        <Input
-                            label="Nota"
-                            icon={Receipt}
-                            opcional
-                            placeholder="Ej. faltante por vuelto mal dado"
-                            value={nota}
-                            error={errores.nota}
-                            onChange={(e) => setNota(e.target.value)}
-                        />
-                    </>
-                ) : (
-                    <div className="overflow-hidden rounded-xl border border-slate-200">
-                        <table className="w-full text-sm">
-                            <tbody className="divide-y divide-slate-100">
-                                {denominaciones.map((d, i) => (
-                                    <tr key={d} className={i % 2 ? 'bg-slate-50' : undefined}>
-                                        <td className="w-10 px-3 py-1.5 text-slate-400 tabular-nums">{i + 1}</td>
-                                        <td className="px-2 py-1.5 whitespace-nowrap text-slate-700">
-                                            {esBillete(d) ? 'Billete' : 'Moneda'} {soles(cent(d))}
-                                        </td>
-                                        <td className="px-2 py-1.5">
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                inputMode="numeric"
-                                                placeholder="0"
-                                                aria-label={`Cantidad de S/ ${d}`}
-                                                value={cantidades[d] ?? ''}
-                                                onChange={(e) => setCantidades({ ...cantidades, [d]: e.target.value })}
-                                                className="h-8 w-24 rounded-lg border border-slate-300 px-2 text-center text-sm focus:border-primary-500 focus:ring-primary-500"
-                                            />
-                                        </td>
-                                        <td className="px-3 py-1.5 text-right font-semibold whitespace-nowrap text-slate-800 tabular-nums">
-                                            {soles(cent(d) * cantidad(d))}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                        <div className="space-y-0.5 border-t border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                            <Linea etiqueta="Billetes" valor={soles(subtotal(true))} />
-                            <Linea etiqueta="Monedas" valor={soles(subtotal(false))} />
-                            <Linea etiqueta="Total contado" valor={soles(totalArqueo)} fuerte />
-                            {diferencia !== null && (
-                                <Linea
-                                    etiqueta={diferencia === 0 ? 'Cuadra exacto' : diferencia > 0 ? 'Sobran' : 'Faltan'}
-                                    valor={soles(Math.abs(diferencia))}
-                                />
-                            )}
-                        </div>
+            <form id="cierre" onSubmit={cerrar} className="grid gap-5 md:grid-cols-2">
+                <div className="self-start overflow-hidden rounded-xl border border-slate-200">
+                    <table className="w-full text-sm">
+                        <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
+                            <tr>
+                                <th className="px-3 py-2 text-left">Billetes y monedas</th>
+                                <th className="px-2 py-2 text-center">Cantidad</th>
+                                <th className="px-3 py-2 text-right">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                            {denominaciones.map((d) => (
+                                <tr key={d}>
+                                    <td className="px-3 py-1.5 whitespace-nowrap text-slate-700">
+                                        {esBillete(d) ? 'Billete' : 'Moneda'} {soles(cent(d))}
+                                    </td>
+                                    <td className="px-2 py-1.5 text-center">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            inputMode="numeric"
+                                            placeholder="0"
+                                            aria-label={`Cantidad de S/ ${d}`}
+                                            value={cantidades[d] ?? ''}
+                                            onChange={(e) => setCantidades({ ...cantidades, [d]: e.target.value })}
+                                            className="h-8 w-20 rounded-lg border border-slate-300 px-2 text-center text-sm focus:border-primary-500 focus:ring-primary-500"
+                                        />
+                                    </td>
+                                    <td className="px-3 py-1.5 text-right font-semibold whitespace-nowrap text-slate-800 tabular-nums">
+                                        {soles(cent(d) * cantidad(d))}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                    <div className="space-y-0.5 border-t border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                        <Linea etiqueta="Billetes" valor={soles(subtotal(true))} />
+                        <Linea etiqueta="Monedas" valor={soles(subtotal(false))} />
+                        <Linea etiqueta="Total contado" valor={soles(totalArqueo)} fuerte />
                     </div>
-                )}
+                </div>
+
+                <div className="space-y-4">
+                    {pendientes > 0 && (
+                        <Alert variant="warning">
+                            Quedan {pendientes} {pendientes === 1 ? 'cuenta' : 'cuentas'} por cobrar: se cobrarán en la
+                            siguiente caja.
+                        </Alert>
+                    )}
+                    <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                        <Linea etiqueta="Fondo inicial" valor={soles(cent(r.inicial))} />
+                        <Linea etiqueta="Ventas en efectivo" valor={`+ ${soles(cent(r.por_metodo.efectivo))}`} />
+                        <Linea etiqueta="Ingresos" valor={`+ ${soles(cent(r.ingresos))}`} />
+                        <Linea etiqueta="Egresos" valor={`− ${soles(cent(r.egresos))}`} />
+                        <Linea etiqueta="Debe haber en el cajón" valor={soles(esperado)} fuerte />
+                    </div>
+                    <Input
+                        label="Efectivo contado (S/)"
+                        icon={Banknote}
+                        type="number"
+                        min="0"
+                        step="0.10"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        autoFocus
+                        readOnly={contarlo}
+                        value={contado}
+                        error={errorArqueo ?? errores.monto_contado}
+                        onChange={(e) => setEscrito(e.target.value)}
+                    />
+                    <div
+                        className={cn(
+                            'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-bold',
+                            diferencia === null
+                                ? 'bg-slate-50 text-slate-600'
+                                : diferencia === 0
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : diferencia > 0
+                                    ? 'bg-sky-50 text-sky-700'
+                                    : 'bg-red-50 text-red-600',
+                        )}
+                    >
+                        <span>
+                            {diferencia === null
+                                ? 'Diferencia'
+                                : diferencia === 0
+                                  ? 'Cuadra exacto'
+                                  : diferencia > 0
+                                    ? 'Sobran'
+                                    : 'Faltan'}
+                        </span>
+                        <span className="tabular-nums">{diferencia === null ? '—' : soles(Math.abs(diferencia))}</span>
+                    </div>
+                    {hayContado && (
+                        <div className="grid grid-cols-2 gap-3">
+                            <Input
+                                label="Dejar en caja (S/)"
+                                icon={Wallet}
+                                type="number"
+                                min="0"
+                                step="0.10"
+                                inputMode="decimal"
+                                value={fondo}
+                                error={
+                                    errores.fondo ?? (aBoveda < 0 ? 'No puede quedar más de lo contado.' : undefined)
+                                }
+                                onChange={(e) => setFondoEscrito(e.target.value)}
+                            />
+                            <div>
+                                <p className="mb-1.5 text-sm font-semibold text-gray-800">A bóveda</p>
+                                <p className="flex h-9 items-center gap-2 rounded-lg bg-slate-50 px-3 text-sm font-bold text-slate-800">
+                                    <Vault className="h-4 w-4 text-primary-600" /> {soles(Math.max(0, aBoveda))}
+                                </p>
+                            </div>
+                        </div>
+                    )}
+                    <Input
+                        label="Nota"
+                        icon={Receipt}
+                        opcional
+                        placeholder="Ej. faltante por vuelto mal dado"
+                        value={nota}
+                        error={errores.nota}
+                        onChange={(e) => setNota(e.target.value)}
+                    />
+                </div>
             </form>
         </Modal>
     );

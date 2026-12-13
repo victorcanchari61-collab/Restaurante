@@ -371,50 +371,16 @@ func Crear(r *web.Request) (models.Compra, *web.Response) {
 		return compra, web.Fail(err)
 	}
 
-	hoy := date.Of(models.Ahora())
-	fecha := hoy
-	if form.Fecha != nil {
-		fecha = *form.Fecha
-	}
-	if hoy.Before(fecha) {
-		return compra, web.Invalid("fecha", "La fecha no puede ser futura.")
-	}
-	if (form.DesdeCaja || form.CuentaID != nil) && (form.Condicion != models.CompraContado || form.Metodo == nil) {
-		return compra, web.Invalid("desde_caja", "Solo el pago al contado sale de la caja o de una cuenta.")
-	}
-	if len(form.Pagos) > 0 && form.Condicion != models.CompraContado {
-		return compra, web.Invalid("pagos", "Solo el pago al contado se divide en partes.")
-	}
-	var contado []Pago
-	if form.Condicion == models.CompraContado {
-		unica := Pago{DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID, Operacion: form.Operacion}
-		if form.Metodo != nil {
-			unica.Metodo = *form.Metodo
-		}
-		var fail *web.Response
-		if contado, fail = bancos.Partes(r, form.Pagos, unica); fail != nil {
-			return compra, fail
-		}
-	}
-
-	numero := activos.Limpio(form.Numero)
-	if numero != nil && form.ProveedorID != nil {
-		repetida, err := model.Query[models.Compra]().
-			WhereEq("proveedor_id", *form.ProveedorID).WhereEq("tipo_doc", form.TipoDoc).
-			WhereEq("numero", strings.ToUpper(*numero)).WhereEq("estado", models.CompraRegistrada).Exists(r)
-		if err != nil {
-			return compra, web.Fail(err)
-		}
-		if repetida {
-			return compra, web.Invalid("numero", "Ese comprobante de este proveedor ya está registrado.")
-		}
+	fecha, contado, fail := Documento(r, form)
+	if fail != nil {
+		return compra, fail
 	}
 
 	if fail := catalogo.Proveedores.Revisar(r, sucursal.ID, form.ProveedorID, "proveedor_id"); fail != nil {
 		return compra, fail
 	}
 
-	lineas, invalidos, err := Lineas(r, sucursal.ID, form.Items, hoy)
+	lineas, invalidos, err := Lineas(r, sucursal.ID, form.Items, date.Of(models.Ahora()))
 	if err != nil {
 		return compra, web.Fail(err)
 	}
@@ -422,20 +388,9 @@ func Crear(r *web.Request) (models.Compra, *web.Response) {
 		return compra, web.InvalidErrors(invalidos)
 	}
 
-	compra = models.CompraDe(sucursal.ID, form.ProveedorID, form.TipoDoc, numero, fecha, form.Condicion, activos.Limpio(form.Nota))
-	compra.Total = Totalizar(lineas)
-	if fail, err := Tributos(r, &compra, form); err != nil || fail != nil {
-		if err != nil {
-			return compra, web.Fail(err)
-		}
+	compra, fail = Nueva(r, sucursal.ID, form, fecha, lineas)
+	if fail != nil {
 		return compra, fail
-	}
-	if form.Condicion == models.CompraCredito {
-		vence, err := venceCredito(r, form.VenceEn, form.ProveedorID, fecha)
-		if err != nil {
-			return compra, web.Fail(err)
-		}
-		compra.VenceEn = vence
 	}
 	userID := models.CurrentUser(r).ID
 	err = db.Transaction(r, func(ctx context.Context) error {
@@ -446,6 +401,75 @@ func Crear(r *web.Request) (models.Compra, *web.Response) {
 	}
 	if err != nil {
 		return compra, web.Fail(err)
+	}
+
+	return compra, nil
+}
+
+// Documento revisa el comprobante y el pago de una compra (fecha no futura, de dónde sale lo que se
+// paga al contado, número no repetido para el proveedor) y devuelve su fecha y las partes de contado.
+// Lo usan también las recepciones de una orden de compra.
+func Documento(r *web.Request, form CompraForm) (date.Date, []Pago, *web.Response) {
+	hoy := date.Of(models.Ahora())
+	fecha := hoy
+	if form.Fecha != nil {
+		fecha = *form.Fecha
+	}
+	if hoy.Before(fecha) {
+		return fecha, nil, web.Invalid("fecha", "La fecha no puede ser futura.")
+	}
+	if (form.DesdeCaja || form.CuentaID != nil) && (form.Condicion != models.CompraContado || form.Metodo == nil) {
+		return fecha, nil, web.Invalid("desde_caja", "Solo el pago al contado sale de la caja o de una cuenta.")
+	}
+	if len(form.Pagos) > 0 && form.Condicion != models.CompraContado {
+		return fecha, nil, web.Invalid("pagos", "Solo el pago al contado se divide en partes.")
+	}
+	var contado []Pago
+	if form.Condicion == models.CompraContado {
+		unica := Pago{DesdeCaja: form.DesdeCaja, CuentaID: form.CuentaID, Operacion: form.Operacion}
+		if form.Metodo != nil {
+			unica.Metodo = *form.Metodo
+		}
+		var fail *web.Response
+		if contado, fail = bancos.Partes(r, form.Pagos, unica); fail != nil {
+			return fecha, nil, fail
+		}
+	}
+
+	numero := activos.Limpio(form.Numero)
+	if numero != nil && form.ProveedorID != nil {
+		repetida, err := model.Query[models.Compra]().
+			WhereEq("proveedor_id", *form.ProveedorID).WhereEq("tipo_doc", form.TipoDoc).
+			WhereEq("numero", strings.ToUpper(*numero)).WhereEq("estado", models.CompraRegistrada).Exists(r)
+		if err != nil {
+			return fecha, nil, web.Fail(err)
+		}
+		if repetida {
+			return fecha, nil, web.Invalid("numero", "Ese comprobante de este proveedor ya está registrado.")
+		}
+	}
+
+	return fecha, contado, nil
+}
+
+// Nueva arma la compra de la sucursal con sus líneas ya revisadas: total, IGV, detracción, retención y,
+// a crédito, cuándo vence. Aún no la guarda: eso lo hace Registrar.
+func Nueva(ctx context.Context, sucursalID int64, form CompraForm, fecha date.Date, lineas []Linea) (models.Compra, *web.Response) {
+	compra := models.CompraDe(sucursalID, form.ProveedorID, form.TipoDoc, activos.Limpio(form.Numero), fecha, form.Condicion,
+		activos.Limpio(form.Nota))
+	compra.Total = Totalizar(lineas)
+	if fail, err := Tributos(ctx, &compra, form); err != nil || fail != nil {
+		if err != nil {
+			return compra, web.Fail(err)
+		}
+		return compra, fail
+	}
+	if form.Condicion == models.CompraCredito {
+		vence, err := venceCredito(ctx, form.VenceEn, form.ProveedorID, fecha)
+		if err != nil {
+			return compra, web.Fail(err)
+		}
+		compra.VenceEn = vence
 	}
 
 	return compra, nil
@@ -466,6 +490,23 @@ func venceCredito(ctx context.Context, dada *date.Date, proveedorID *int64, fech
 	vence := fecha.AddDays(proveedor.DiasCredito)
 
 	return &vence, nil
+}
+
+// Totales es lo comprado (registrado, no anulado) entre esas fechas en cada una de esas sucursales.
+func Totales(ctx context.Context, ids []int64, desde, hasta string) (map[int64]numeric.Decimal, error) {
+	type suma struct {
+		SucursalID int64
+		Total      numeric.Decimal
+	}
+	sumas, err := db.Table("compras").Select("sucursal_id").SelectRaw("sum(total) as total").
+		WhereIn("sucursal_id", ids).WhereEq("estado", models.CompraRegistrada).
+		WhereGe("fecha", desde).WhereLe("fecha", hasta).GroupBy("sucursal_id").Get[suma](ctx)
+	totales := make(map[int64]numeric.Decimal, len(sumas))
+	for _, s := range sumas {
+		totales[s.SucursalID] = s.Total.Round(2)
+	}
+
+	return totales, err
 }
 
 func Listado(ctx context.Context, sucursalID int64) ([]models.Compra, error) {

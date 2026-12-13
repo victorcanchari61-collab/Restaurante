@@ -1,5 +1,14 @@
 import { Head, router } from '@inertiajs/react';
-import { ArrowDownToLine, ArrowUpFromLine, History, PackageX, Scale, UtensilsCrossed } from 'lucide-react';
+import {
+    ArrowDownToLine,
+    ArrowRightLeft,
+    ArrowUpFromLine,
+    History,
+    PackageX,
+    Scale,
+    Soup,
+    UtensilsCrossed,
+} from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import { Badge, ConResumen, DataTable, SearchSelect } from '@/components/ui';
 import SucursalDePagina from '@/components/SucursalDePagina';
@@ -11,7 +20,7 @@ interface Movimiento {
     id: number;
     insumo_id: number;
     pedido_id: number | null;
-    tipo: 'entrada' | 'salida' | 'ajuste' | 'venta' | 'merma';
+    tipo: 'entrada' | 'salida' | 'ajuste' | 'venta' | 'merma' | 'traslado' | 'produccion';
     cantidad: string;
     saldo: string;
     motivo: string | null;
@@ -65,6 +74,22 @@ const TIPOS: Record<
     },
     ajuste: { label: 'Ajuste', plural: 'Ajustes', variant: 'blue', icono: Scale, tono: 'neutro', color: '#7c3aed' },
     merma: { label: 'Merma', plural: 'Mermas', variant: 'red', icono: PackageX, tono: 'rojo', color: '#d03b3b' },
+    traslado: {
+        label: 'Traslado',
+        plural: 'Traslados',
+        variant: 'blue',
+        icono: ArrowRightLeft,
+        tono: 'neutro',
+        color: '#0891b2',
+    },
+    produccion: {
+        label: 'Producción',
+        plural: 'Producciones',
+        variant: 'amber',
+        icono: Soup,
+        tono: 'ambar',
+        color: '#c2410c',
+    },
 };
 
 const fecha = (s: string) =>

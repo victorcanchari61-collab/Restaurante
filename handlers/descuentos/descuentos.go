@@ -5,7 +5,6 @@ package descuentos
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -19,7 +18,9 @@ import (
 	"app/catalogo"
 	"app/handlers/pedidos"
 	"app/handlers/porcobrar"
+	"app/handlers/reservas"
 	"app/models"
+	"app/promos"
 )
 
 var cien = numeric.FromInt(100)
@@ -29,78 +30,36 @@ type Aplicada struct {
 	Monto  numeric.Decimal `json:"monto"`
 }
 
-// Vigente dice si la promoción toca a un plato pedido en ese momento, en esa sucursal.
-func Vigente(p models.Promocion, sucursalID int64, cuando models.PedidoItem) bool {
-	t := cuando.CreatedAt.In(models.Lima)
-	dia := date.Of(t)
-	switch {
-	case !p.Activo, p.SucursalID != nil && *p.SucursalID != sucursalID:
-		return false
-	case p.Desde != nil && dia.Before(*p.Desde), p.Hasta != nil && dia.After(*p.Hasta):
-		return false
-	}
-	if p.Dias != nil && *p.Dias != "" {
-		hoy := strconv.Itoa((int(t.Weekday())+6)%7 + 1)
-		if !slices.Contains(strings.Split(*p.Dias, ","), hoy) {
-			return false
-		}
+// Promociones suma, por promoción, lo que rebajan a los platos de la cuenta (ver promos).
+func Promociones(ctx context.Context, pedido models.Pedido, items []models.PedidoItem) ([]Aplicada, numeric.Decimal, error) {
+	rebajas, err := promos.Calcular(ctx, pedido, items)
+	if err != nil {
+		return nil, numeric.Decimal{}, err
 	}
 
-	return models.EnHorario(p.HoraDesde, p.HoraHasta, t.Format("15:04"))
+	return Sumar(rebajas), promos.Total(rebajas), nil
 }
 
-// Promociones descuenta a cada plato la mejor promoción que le toca (no se suman entre sí).
-func Promociones(ctx context.Context, pedido models.Pedido, items []models.PedidoItem) ([]Aplicada, numeric.Decimal, error) {
-	var total numeric.Decimal
-	promos, err := model.Query[models.Promocion]().WhereEq("activo", true).Get(ctx)
-	if err != nil || len(promos) == 0 {
-		return nil, total, err
-	}
-
-	ids := make([]int64, 0, len(items))
-	for _, i := range items {
-		ids = append(ids, i.ProductoID)
-	}
-	categoria := map[int64]int64{}
-	if len(ids) > 0 {
-		productos, err := model.Query[models.Producto]().WhereIn("id", ids).Get(ctx)
-		if err != nil {
-			return nil, total, err
-		}
-		for _, p := range productos {
-			categoria[p.ID] = p.CategoriaID
-		}
-	}
-
+// Sumar junta las rebajas de los platos por promoción, en el orden en que aparecen.
+func Sumar(rebajas []promos.Rebaja) []Aplicada {
 	montos := map[string]numeric.Decimal{}
 	var orden []string
-	for _, item := range items {
-		var mejor *models.Promocion
-		for k, p := range promos {
-			toca := p.Alcance == models.AlcanceTodo ||
-				(p.Alcance == models.AlcanceCategoria && p.CategoriaID != nil && *p.CategoriaID == categoria[item.ProductoID]) ||
-				(p.Alcance == models.AlcanceProducto && p.ProductoID != nil && *p.ProductoID == item.ProductoID)
-			if toca && Vigente(p, pedido.SucursalID, item) && (mejor == nil || p.Porcentaje.Cmp(mejor.Porcentaje) > 0) {
-				mejor = &promos[k]
-			}
-		}
-		if mejor == nil {
+	for _, r := range rebajas {
+		if r.Promocion == nil || r.Descuento.Sign() <= 0 {
 			continue
 		}
-		monto := item.Subtotal().Mul(mejor.Porcentaje).Div(cien, 2)
-		if _, ya := montos[mejor.Nombre]; !ya {
-			orden = append(orden, mejor.Nombre)
+		if _, ya := montos[*r.Promocion]; !ya {
+			orden = append(orden, *r.Promocion)
 		}
-		montos[mejor.Nombre] = montos[mejor.Nombre].Add(monto)
-		total = total.Add(monto)
+		montos[*r.Promocion] = montos[*r.Promocion].Add(r.Descuento)
 	}
 
 	aplicadas := make([]Aplicada, 0, len(orden))
 	for _, n := range orden {
-		aplicadas = append(aplicadas, Aplicada{Nombre: n, Monto: montos[n]})
+		aplicadas = append(aplicadas, Aplicada{Nombre: n, Monto: montos[n].Round(2)})
 	}
 
-	return aplicadas, total, nil
+	return aplicadas
 }
 
 // Cupon busca el cupón por su código y calcula lo que descuenta de la base (la cuenta ya con promociones)
@@ -217,7 +176,7 @@ type Filtro struct {
 }
 
 // Show dice a la caja, antes de cobrar, qué promociones tocan a la cuenta, cuánto descuenta un
-// cupón y cuántos puntos tiene el cliente.
+// cupón, cuántos puntos tiene el cliente y el adelanto de la reserva que se aplicará.
 func Show(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.Can("pedido.cobrar")); err != nil {
 		return web.Fail(err)
@@ -249,6 +208,14 @@ func Show(r *web.Request) *web.Response {
 		"promocion":   promocion.Round(2),
 		"programa":    programa,
 		"cliente":     nil,
+		"adelanto":    nil,
+	}
+	reserva, err := reservas.AdelantoDe(r, pedido)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if reserva != nil {
+		datos["adelanto"] = map[string]any{"reserva_id": reserva.ID, "nombre": reserva.Nombre, "monto": reserva.Adelanto}
 	}
 	if filtro.Cupon != "" {
 		_, monto, motivo, err := Cupon(r, filtro.Cupon, pedido.SucursalID, pedido.Total.Sub(promocion))

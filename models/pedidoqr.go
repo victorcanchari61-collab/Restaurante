@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/numeric"
 )
 
@@ -57,15 +58,16 @@ func (PedidoQr) TableName() string {
 }
 
 type PedidoQrItem struct {
-	ID         int64           `json:"id"`
-	PedidoQrID int64           `json:"pedido_qr_id"`
-	ProductoID int64           `json:"producto_id"`
-	Nombre     string          `json:"nombre"`
-	Precio     numeric.Decimal `json:"precio"`
-	Cantidad   int             `json:"cantidad"`
-	Nota       *string         `json:"nota"`
-	CreatedAt  time.Time       `json:"created_at"`
-	UpdatedAt  time.Time       `json:"updated_at"`
+	ID         int64                `json:"id"`
+	PedidoQrID int64                `json:"pedido_qr_id"`
+	ProductoID int64                `json:"producto_id"`
+	Nombre     string               `json:"nombre"`
+	Precio     numeric.Decimal      `json:"precio"`
+	Opciones   *db.JSON[[]Eleccion] `json:"opciones"`
+	Cantidad   int                  `json:"cantidad"`
+	Nota       *string              `json:"nota"`
+	CreatedAt  time.Time            `json:"created_at"`
+	UpdatedAt  time.Time            `json:"updated_at"`
 }
 
 func (PedidoQrItem) TableName() string {
@@ -74,6 +76,14 @@ func (PedidoQrItem) TableName() string {
 
 func (i PedidoQrItem) Subtotal() numeric.Decimal {
 	return i.Precio.Mul(numeric.FromInt(int64(i.Cantidad)))
+}
+
+func (i PedidoQrItem) Elecciones() []Eleccion {
+	if i.Opciones == nil {
+		return nil
+	}
+
+	return i.Opciones.V
 }
 
 // Seguimiento dice cómo va un pedido QR confirmado, a partir de los platos de su ronda (sin los

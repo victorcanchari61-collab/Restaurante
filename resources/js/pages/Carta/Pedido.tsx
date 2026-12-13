@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { cn } from '@/components/ui/cn';
 import CartaLayout from '@/layouts/CartaLayout';
 import { leerUltimoPedido, soles } from '@/lib/cartaQr';
+import { detalleElecciones, type Eleccion } from '@/lib/modificadores';
 
 type Estado = 'pendiente' | 'confirmado' | 'preparando' | 'listo' | 'servido' | 'rechazado' | 'anulado';
 
@@ -17,7 +18,14 @@ interface Props {
         total: string;
         motivo: string | null;
         created_at: string;
-        items: { id: number; nombre: string; cantidad: number; nota: string | null; precio: string }[];
+        items: {
+            id: number;
+            nombre: string;
+            cantidad: number;
+            nota: string | null;
+            precio: string;
+            opciones: Eleccion[] | null;
+        }[];
     };
 }
 
@@ -131,6 +139,9 @@ export default function Pedido({ sucursal, mesa, pedido }: Props) {
                                     <p className="font-medium">
                                         {i.cantidad} × {i.nombre}
                                     </p>
+                                    {i.opciones && i.opciones.length > 0 && (
+                                        <p className="text-xs text-slate-600">{detalleElecciones(i.opciones)}</p>
+                                    )}
                                     {i.nota && <p className="text-xs text-slate-500">{i.nota}</p>}
                                 </div>
                                 <span className="shrink-0 font-semibold">{soles(Number(i.precio) * i.cantidad)}</span>

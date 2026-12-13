@@ -23,9 +23,11 @@ var Catalogo = []Pantalla{
 	{"cocina", "Cocina (KDS)", "Ventas", []string{"list", "preparar"}},
 	{"cliente", "Clientes", "Ventas", []string{"list", "create", "edit", "delete"}},
 	{"reserva", "Reservas", "Ventas", []string{"list", "create", "edit", "delete", "estado"}},
+	{"reservacategoria", "Categorías de reserva", "Ventas", []string{"create", "edit", "delete"}},
 
 	{"producto", "Productos", "Carta", []string{"list", "create", "edit", "delete", "copiar"}},
 	{"categoria", "Categorías", "Carta", []string{"create", "edit", "delete"}},
+	{"modificador", "Modificadores", "Carta", []string{"list", "create", "edit", "delete"}},
 	{"estacion", "Estaciones", "Carta", []string{"list", "create", "edit", "delete"}},
 	{"foodcost", "Costo por plato", "Carta", []string{"list", "edit"}},
 	{"cartaqr", "Carta QR", "Carta", []string{"list", "edit"}},
@@ -37,9 +39,13 @@ var Catalogo = []Pantalla{
 	{"mantenimiento", "Mantenimiento", "Inventario", []string{"list", "create", "edit", "delete", "registrar"}},
 	{"requerimiento", "Requerimientos", "Inventario", []string{"list", "create", "revisar", "aprobar", "atender"}},
 	{"guia", "Guías de remisión", "Inventario", []string{"list", "create", "emitir", "anular", "recibir"}},
+	{"traslado", "Traslados entre sucursales", "Inventario", []string{"list", "create", "recibir", "anular"}},
+	{"produccion", "Producción y preparados", "Inventario", []string{"list", "create", "edit"}},
+	{"merma", "Mermas", "Inventario", []string{"list", "create"}},
 
 	{"proveedor", "Proveedores", "Compras", []string{"list", "create", "edit", "delete"}},
 	{"compra", "Compras", "Compras", []string{"list", "create", "pagar", "anular"}},
+	{"ordencompra", "Órdenes de compra", "Compras", []string{"list", "create", "edit", "delete", "aprobar", "recibir", "anular"}},
 	{"gasto", "Gastos", "Compras", []string{"list", "create", "anular"}},
 
 	{"porpagar", "Cuentas por pagar", "Tesorería", []string{"list"}},
@@ -53,12 +59,19 @@ var Catalogo = []Pantalla{
 	{"empleado", "Empleados", "Personal", []string{"list", "create", "edit", "delete"}},
 	{"asistencia", "Asistencia", "Personal", []string{"list", "marcar"}},
 	{"planilla", "Pagos al personal", "Personal", []string{"list", "pagar", "anular"}},
+	{"turno", "Turnos y horario", "Personal", []string{"list", "create", "edit", "delete", "asignar"}},
+
+	{"auditoria", "Checklists", "Calidad", []string{"list", "registrar"}},
+	{"checklist", "Plantillas de checklist", "Calidad", []string{"list", "create", "edit", "delete"}},
+	{"encuesta", "Encuestas de clientes", "Calidad", []string{"list"}},
 
 	{"promocion", "Promociones", "Marketing", []string{"list", "create", "edit", "delete"}},
 	{"cupon", "Cupones", "Marketing", []string{"list", "create", "edit", "delete"}},
 	{"puntos", "Puntos de clientes", "Marketing", []string{"list", "config", "movimiento"}},
 
+	{"cadena", "Panel de la cadena", "Reportes", []string{"list"}},
 	{"reporte", "Reportes", "Reportes", []string{"list"}},
+	{"meta", "Metas de venta", "Reportes", []string{"list", "create", "edit", "delete"}},
 
 	{"ple", "Libros electrónicos", "Contabilidad", []string{"export"}},
 
@@ -105,6 +118,7 @@ var Acciones = []struct {
 	{"emitir", "Emitir"},
 	{"recibir", "Recibir"},
 	{"copiar", "Copiar carta"},
+	{"asignar", "Asignar"},
 }
 
 func Permisos() []string {

@@ -112,7 +112,7 @@ func (c CierreCaja) bloques() []bloque {
 	caja := c.Caja
 
 	ventas := bloque{titulo: "Ventas por método de pago"}
-	for _, m := range models.MetodosCobro {
+	for _, m := range append(models.MetodosCobro, models.PagoAdelantoReserva) {
 		if monto, ok := c.PorMetodo[m]; ok {
 			ventas.renglones = append(ventas.renglones, renglon{izquierda: nombreMetodo(m), derecha: soles(monto)})
 		}

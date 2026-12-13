@@ -18,6 +18,7 @@ import {
     Truck,
 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { imprimir } from '@/components/Imprimir';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import {
     Alert,
@@ -361,26 +362,24 @@ export default function GuiasIndex(props: Props) {
                             <PackageCheck className="h-4 w-4" />
                         </button>
                     )}
-                    <a
-                        href={`/guias/${g.id}/archivos/a4`}
-                        target="_blank"
-                        rel="noreferrer"
+                    <button
+                        type="button"
+                        onClick={() => imprimir(g.id, 'a4', `/guias/${g.id}/archivos`, `Guía ${g.documento}`)}
                         aria-label="Imprimir A4"
                         title="Hoja A4"
                         className={claseAccion('documento')}
                     >
                         <FileText className="h-4 w-4" />
-                    </a>
-                    <a
-                        href={`/guias/${g.id}/archivos/ticket`}
-                        target="_blank"
-                        rel="noreferrer"
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => imprimir(g.id, 'ticket', `/guias/${g.id}/archivos`, `Guía ${g.documento}`)}
                         aria-label="Imprimir ticket"
                         title="Ticket 80 mm"
                         className={claseAccion('imprimir')}
                     >
                         <Printer className="h-4 w-4" />
-                    </a>
+                    </button>
                     {g.tiene_xml && (
                         <a
                             href={`/guias/${g.id}/archivos/xml`}

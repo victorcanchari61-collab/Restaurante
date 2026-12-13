@@ -19,19 +19,31 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Contador from '@/components/Contador';
+import ElegirOpciones from '@/components/ElegirOpciones';
 import { CuentaEnCabecera } from '@/components/PageHeader';
 import { Alert, Badge, Button, Input, Modal } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
 import { COMPARTIDO, nombreComensal } from '@/lib/comensales';
 import { usePermisos } from '@/lib/permisos';
+import {
+    claveElegido,
+    detalleElecciones,
+    elegibleDe,
+    eleccionesDe,
+    elegidoInicial,
+    faltaPorElegir,
+    precioConExtras,
+    tieneOpciones,
+    type Eleccion,
+    type Elegido,
+    type PlatoElegible,
+    type ProductoConOpciones,
+} from '@/lib/modificadores';
 import { nombrePedido, type TipoPedido } from '@/lib/pedidos';
 
-interface Producto {
-    id: number;
-    nombre: string;
+interface Producto extends ProductoConOpciones {
     descripcion: string | null;
-    precio: string;
     estacion_id: number | null;
 }
 
@@ -45,6 +57,10 @@ interface Item {
     id: number;
     nombre: string;
     precio: string;
+    opciones: Eleccion[] | null;
+    /** La promoción (happy hour) que le toca y lo que rebaja del subtotal. */
+    promocion: string | null;
+    promocion_descuento: string;
     cantidad: number;
     nota: string | null;
     comensal: number | null;
@@ -78,6 +94,9 @@ interface Linea {
     nota: string;
     /** Para quién es: 1..personas; null es para la mesa o para compartir. */
     comensal: number | null;
+    /** Lo elegido de sus modificadores o del combo; el precio ya suma los extras. */
+    elegido: Elegido;
+    elecciones: Eleccion[];
 }
 
 const soles = (n: number) => `S/ ${n.toFixed(2)}`;
@@ -118,7 +137,12 @@ function useRonda(pedidoId: number) {
     const [ronda, setRonda] = useState<Linea[]>(() => {
         try {
             const guardada: Linea[] = JSON.parse(localStorage.getItem(clave) ?? '[]');
-            return guardada.map((l) => ({ ...l, comensal: l.comensal ?? null }));
+            return guardada.map((l) => ({
+                ...l,
+                comensal: l.comensal ?? null,
+                elegido: l.elegido ?? { opciones: [], componentes: [] },
+                elecciones: l.elecciones ?? [],
+            }));
         } catch {
             return [];
         }
@@ -159,6 +183,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
     const [enviando, setEnviando] = useState(false);
     const [confirmar, setConfirmar] = useState<'cuenta' | 'cancelar' | null>(null);
     const [comensales, setComensales] = useState<{ adultos: number; ninos: number } | null>(null);
+    const [eligiendo, setEligiendo] = useState<{ plato: PlatoElegible; elegido: Elegido } | null>(null);
 
     const abierto = pedido.estado === 'abierto';
     const items = pedido.items ?? [];
@@ -181,6 +206,9 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
         );
     const rondas = [...new Set(items.map((i) => i.ronda))];
     const totalRonda = ronda.reduce((t, l) => t + l.precio * l.cantidad, 0);
+    const rebajado = items
+        .filter((i) => i.estado !== 'anulado')
+        .reduce((t, i) => t + Number(i.promocion_descuento ?? 0), 0);
     const enMesa = pedido.tipo === 'mesa';
     const titulo = nombrePedido(pedido);
     const salon = `/sucursales/${pedido.sucursal_id}/${enMesa ? 'pedidos' : 'llevar'}`;
@@ -204,24 +232,41 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
         if (para !== null && para > pedido.personas) setPara(null);
     }, [para, pedido.personas]);
 
-    function agregar(p: Producto) {
+    function tocar(p: Producto) {
+        const plato = elegibleDe(p);
+        if (tieneOpciones(plato)) setEligiendo({ plato, elegido: elegidoInicial(plato) });
+        else agregar(plato, { opciones: [], componentes: [] });
+    }
+
+    function agregar(plato: PlatoElegible, elegido: Elegido) {
         setError(null);
+        const clave = claveElegido(elegido);
         setRonda((actual) => {
-            const i = actual.findIndex((l) => l.producto_id === p.id && l.nota === '' && l.comensal === para);
+            const i = actual.findIndex(
+                (l) =>
+                    l.producto_id === plato.id &&
+                    l.nota === '' &&
+                    l.comensal === para &&
+                    claveElegido(l.elegido) === clave,
+            );
             if (i >= 0) return actual.map((l, j) => (j === i ? { ...l, cantidad: Math.min(99, l.cantidad + 1) } : l));
             return [
                 ...actual,
                 {
-                    producto_id: p.id,
-                    nombre: p.nombre,
-                    precio: Number(p.precio),
+                    producto_id: plato.id,
+                    nombre: plato.nombre,
+                    precio: precioConExtras(plato, elegido),
                     cantidad: 1,
                     nota: '',
                     comensal: para,
+                    elegido,
+                    elecciones: eleccionesDe(plato, elegido),
                 },
             ];
         });
     }
+
+    const falta = eligiendo ? faltaPorElegir(eligiendo.plato, eligiendo.elegido) : null;
 
     const cambiar = (i: number, cambios: Partial<Linea>) =>
         setRonda((actual) => actual.map((l, j) => (j === i ? { ...l, ...cambios } : l)));
@@ -236,6 +281,8 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                     cantidad: l.cantidad,
                     nota: l.nota.trim() || null,
                     comensal: l.comensal,
+                    opciones: l.elegido.opciones,
+                    componentes: l.elegido.componentes,
                 })),
             },
             {
@@ -434,7 +481,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                     <button
                                         key={p.id}
                                         type="button"
-                                        onClick={() => agregar(p)}
+                                        onClick={() => tocar(p)}
                                         className={cn(
                                             'group relative flex min-h-24 cursor-pointer gap-3 rounded-2xl border bg-white p-3 pr-12 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98]',
                                             cantidad > 0
@@ -456,7 +503,11 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                             </span>
                                             <span className="line-clamp-2 text-xs text-warm-500">
                                                 {p.descripcion ??
-                                                    (p.estacion_id ? 'Se prepara en cocina' : 'Se sirve al momento')}
+                                                    (p.tipo === 'combo'
+                                                        ? 'Combo: elige sus platos'
+                                                        : p.estacion_id
+                                                          ? 'Se prepara en cocina'
+                                                          : 'Se sirve al momento')}
                                             </span>
                                             <span className="mt-auto pt-1.5 text-sm font-extrabold tabular-nums text-slate-900">
                                                 S/ {p.precio}
@@ -527,7 +578,17 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                                     <span className="font-semibold">{i.cantidad}×</span> {i.nombre}
                                                     <ChipComensal nombre={nombre(i.comensal)} />
                                                 </p>
+                                                {i.opciones && i.opciones.length > 0 && (
+                                                    <p className="text-xs text-warm-600">
+                                                        {detalleElecciones(i.opciones)}
+                                                    </p>
+                                                )}
                                                 {i.nota && <p className="text-xs text-warm-500">“{i.nota}”</p>}
+                                                {Number(i.promocion_descuento) > 0 && (
+                                                    <p className="text-xs font-medium text-emerald-700">
+                                                        {i.promocion}
+                                                    </p>
+                                                )}
                                             </div>
                                             <div className="flex shrink-0 items-center gap-2">
                                                 {i.estado === 'listo' && puede('pedido.create') ? (
@@ -546,9 +607,23 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                                         {estadoItem[i.estado].label}
                                                     </Badge>
                                                 )}
-                                                <span className="w-16 text-right tabular-nums">
-                                                    {soles(Number(i.precio) * i.cantidad)}
-                                                </span>
+                                                {Number(i.promocion_descuento) > 0 ? (
+                                                    <span className="w-16 text-right tabular-nums">
+                                                        <span className="block text-xs text-warm-400 line-through">
+                                                            {soles(Number(i.precio) * i.cantidad)}
+                                                        </span>
+                                                        <span className="block font-semibold text-emerald-700">
+                                                            {soles(
+                                                                Number(i.precio) * i.cantidad -
+                                                                    Number(i.promocion_descuento),
+                                                            )}
+                                                        </span>
+                                                    </span>
+                                                ) : (
+                                                    <span className="w-16 text-right tabular-nums">
+                                                        {soles(Number(i.precio) * i.cantidad)}
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -590,7 +665,14 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                                                     <Plus className="h-3.5 w-3.5" />
                                                 </button>
                                             </div>
-                                            <span className="min-w-0 flex-1 truncate text-warm-900">{l.nombre}</span>
+                                            <span className="min-w-0 flex-1 text-warm-900">
+                                                <span className="block truncate">{l.nombre}</span>
+                                                {l.elecciones.length > 0 && (
+                                                    <span className="block text-xs text-warm-600">
+                                                        {detalleElecciones(l.elecciones)}
+                                                    </span>
+                                                )}
+                                            </span>
                                             <select
                                                 aria-label="Para quién"
                                                 value={l.comensal ?? ''}
@@ -673,6 +755,12 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                             <span>Consumo enviado</span>
                             <span className="tabular-nums">S/ {pedido.total}</span>
                         </div>
+                        {rebajado > 0 && (
+                            <div className="flex items-center justify-between text-sm text-emerald-700">
+                                <span>Promociones</span>
+                                <span className="tabular-nums">− {soles(rebajado)}</span>
+                            </div>
+                        )}
                         {Number(pedido.envio) > 0 && (
                             <div className="flex items-center justify-between text-sm text-warm-700">
                                 <span>Delivery</span>
@@ -688,7 +776,7 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                         <div className="flex items-center justify-between font-semibold text-warm-900">
                             <span>Total</span>
                             <span className="text-lg tabular-nums">
-                                {soles(Number(pedido.total) + Number(pedido.envio) + totalRonda)}
+                                {soles(Number(pedido.total) - rebajado + Number(pedido.envio) + totalRonda)}
                             </span>
                         </div>
 
@@ -732,6 +820,40 @@ export default function Show({ pedido, carta }: { pedido: Pedido; carta: Categor
                     </div>
                 </aside>
             </div>
+
+            <Modal
+                open={eligiendo !== null}
+                onClose={() => setEligiendo(null)}
+                title={eligiendo?.plato.nombre ?? ''}
+                size="lg"
+                footer={
+                    <>
+                        {falta && <span className="mr-auto text-sm text-amber-700">{falta}</span>}
+                        <Button variant="secondary" onClick={() => setEligiendo(null)}>
+                            Cancelar
+                        </Button>
+                        <Button
+                            disabled={falta !== null}
+                            onClick={() => {
+                                if (!eligiendo) return;
+                                agregar(eligiendo.plato, eligiendo.elegido);
+                                setEligiendo(null);
+                            }}
+                        >
+                            <Plus className="h-4 w-4" /> Agregar{' '}
+                            {eligiendo && soles(precioConExtras(eligiendo.plato, eligiendo.elegido))}
+                        </Button>
+                    </>
+                }
+            >
+                {eligiendo && (
+                    <ElegirOpciones
+                        plato={eligiendo.plato}
+                        elegido={eligiendo.elegido}
+                        onChange={(elegido) => setEligiendo({ ...eligiendo, elegido })}
+                    />
+                )}
+            </Modal>
 
             <Modal
                 open={comensales !== null}

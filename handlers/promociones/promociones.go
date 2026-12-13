@@ -27,18 +27,21 @@ import (
 const formatoHora = `^([01]\d|2[0-3]):[0-5]\d$`
 
 type PromocionForm struct {
-	SucursalID  *int64          `json:"sucursal_id"`
-	Nombre      string          `json:"nombre"`
-	Porcentaje  numeric.Decimal `json:"porcentaje"`
-	Alcance     string          `json:"alcance"`
-	CategoriaID *int64          `json:"categoria_id"`
-	ProductoID  *int64          `json:"producto_id"`
-	Dias        []int           `json:"dias"`
-	HoraDesde   *string         `json:"hora_desde"`
-	HoraHasta   *string         `json:"hora_hasta"`
-	Desde       *date.Date      `json:"desde"`
-	Hasta       *date.Date      `json:"hasta"`
-	Activo      bool            `json:"activo"`
+	SucursalID  *int64           `json:"sucursal_id"`
+	Nombre      string           `json:"nombre"`
+	Tipo        string           `json:"tipo"`
+	Porcentaje  numeric.Decimal  `json:"porcentaje"`
+	Precio      *numeric.Decimal `json:"precio"`
+	Alcance     string           `json:"alcance"`
+	Canales     []string         `json:"canales"`
+	CategoriaID *int64           `json:"categoria_id"`
+	ProductoID  *int64           `json:"producto_id"`
+	Dias        []int            `json:"dias"`
+	HoraDesde   *string          `json:"hora_desde"`
+	HoraHasta   *string          `json:"hora_hasta"`
+	Desde       *date.Date       `json:"desde"`
+	Hasta       *date.Date       `json:"hasta"`
+	Activo      bool             `json:"activo"`
 }
 
 func (f *PromocionForm) Rules() validation.Rules {
@@ -48,6 +51,10 @@ func (f *PromocionForm) Rules() validation.Rules {
 	if f.SucursalID != nil {
 		sucursal = *f.SucursalID
 	}
+	// Sin tipo, porcentaje: como eran todas antes de haber tipos.
+	if f.Tipo == "" {
+		f.Tipo = models.PromocionPorcentaje
+	}
 
 	return validation.For(f,
 		rule.Field(&f.SucursalID,
@@ -55,8 +62,15 @@ func (f *PromocionForm) Rules() validation.Rules {
 			model.Exists[models.Sucursal]().Message("Esa sucursal no existe."),
 		).Label("sucursal").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Nombre, reglas.Requerido, reglas.MaxTexto(100)).Label("nombre"),
-		rule.Field(&f.Porcentaje, reglas.Requerido, reglas.MinNumero(1), reglas.MaxNumero(100)).
-			Label("porcentaje").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Tipo, reglas.Opcion(models.TiposPromocion...)).Label("tipo"),
+		rule.Field(&f.Porcentaje,
+			rule.When(f.Tipo == models.PromocionPorcentaje, reglas.Requerido, reglas.MinNumero(1), reglas.MaxNumero(100)),
+		).Label("porcentaje").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Precio,
+			rule.When(f.Tipo == models.PromocionPrecioFijo, reglas.Requerido, reglas.MinNumero(0), reglas.MaxNumero(99999999)),
+		).Label("precio").Invalid(reglas.NoEsNumero),
+		rule.Field(&f.Canales, rule.Each(reglas.Opcion(models.Canales...))).
+			Label("canales").Invalid("Los canales van como una lista: mesa, llevar, delivery, qr."),
 		rule.Field(&f.Alcance, reglas.Requerido, reglas.Opcion(models.AlcancesPromocion...)).Label("alcance"),
 		rule.Field(&f.CategoriaID,
 			rule.When(f.Alcance == models.AlcanceCategoria, reglas.Requerido,
@@ -75,8 +89,18 @@ func (f *PromocionForm) Rules() validation.Rules {
 	)
 }
 
-// revisar valida lo que las reglas no alcanzan: los días y que las fechas no estén al revés.
+// revisar valida lo que las reglas no alcanzan: los días, que las fechas y horas no estén al revés
+// o iguales y que un precio fijo sea para una categoría o un producto.
 func (f *PromocionForm) revisar() *web.Response {
+	if f.Tipo == models.PromocionPrecioFijo && f.Alcance == models.AlcanceTodo {
+		return web.Invalid("alcance", "Un precio fijo es para una categoría o un producto, no para toda la carta.")
+	}
+	if f.Tipo == models.PromocionPrecioFijo && (f.Precio == nil || f.Precio.Sign() <= 0) {
+		return web.Invalid("precio", "El precio fijo debe ser mayor que 0.")
+	}
+	if f.HoraDesde != nil && f.HoraHasta != nil && *f.HoraDesde != "" && *f.HoraDesde == *f.HoraHasta {
+		return web.Invalid("hora_hasta", "La hora final es igual a la inicial.")
+	}
 	for _, d := range f.Dias {
 		if d < 1 || d > 7 {
 			return web.Invalid("dias", "Los días van del 1 (lunes) al 7 (domingo).")
@@ -92,8 +116,16 @@ func (f *PromocionForm) revisar() *web.Response {
 func (f *PromocionForm) Fill(p *models.Promocion) {
 	p.SucursalID = f.SucursalID
 	p.Nombre = strings.TrimSpace(f.Nombre)
-	p.Porcentaje = f.Porcentaje.Round(2)
+	p.Tipo = f.Tipo
+	p.Porcentaje, p.Precio = numeric.Decimal{}, nil
+	switch f.Tipo {
+	case models.PromocionPorcentaje:
+		p.Porcentaje = f.Porcentaje.Round(2)
+	case models.PromocionPrecioFijo:
+		p.Precio = new(f.Precio.Round(2))
+	}
 	p.Alcance = f.Alcance
+	p.Canales = models.ListaCanales(f.Canales)
 	p.CategoriaID, p.ProductoID = nil, nil
 	switch f.Alcance {
 	case models.AlcanceCategoria:

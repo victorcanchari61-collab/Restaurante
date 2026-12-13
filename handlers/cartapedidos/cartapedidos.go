@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -17,6 +18,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/eleccion"
 	"app/handlers/carta"
 	"app/models"
 	"app/reglas"
@@ -38,9 +40,11 @@ func (f *PedidoForm) Rules() validation.Rules {
 }
 
 type Linea struct {
-	ProductoID int64   `json:"producto_id"`
-	Cantidad   int     `json:"cantidad"`
-	Nota       *string `json:"nota"`
+	ProductoID  int64   `json:"producto_id"`
+	Cantidad    int     `json:"cantidad"`
+	Nota        *string `json:"nota"`
+	Opciones    []int64 `json:"opciones"`
+	Componentes []int64 `json:"componentes"`
 }
 
 func (l *Linea) Rules() validation.Rules {
@@ -49,6 +53,10 @@ func (l *Linea) Rules() validation.Rules {
 		rule.Field(&l.Cantidad, reglas.Requerido, reglas.MinNumero(1), reglas.MaxNumero(models.MaxCantidadQR)).
 			Label("cantidad").Invalid(reglas.NoEsNumero),
 		rule.Field(&l.Nota, reglas.MaxTexto(120)).Label("nota"),
+		rule.Field(&l.Opciones, rule.Max(30).Message("Elige como máximo :max opciones.")).
+			Label("opciones").Invalid("Las opciones van como una lista de números."),
+		rule.Field(&l.Componentes, rule.Max(20).Message("Elige como máximo :max platos del combo.")).
+			Label("componentes").Invalid("Los platos del combo van como una lista de números."),
 	)
 }
 
@@ -84,7 +92,7 @@ func Pedir(r *web.Request) (models.PedidoQr, *web.Response) {
 		return solicitud, web.Invalid("items", "Tu mesa ya tiene pedidos esperando confirmación: espera a que el mozo los confirme.")
 	}
 
-	productos, fail, err := aLaVenta(r, lugar.Sucursal.ID, form.Items)
+	productos, armados, fail, err := aLaVenta(r, lugar.Sucursal.ID, form.Items)
 	if err != nil {
 		return solicitud, web.Fail(err)
 	}
@@ -102,7 +110,10 @@ func Pedir(r *web.Request) (models.PedidoQr, *web.Response) {
 	items := make([]models.PedidoQrItem, len(form.Items))
 	for i, linea := range form.Items {
 		p := productos[linea.ProductoID]
-		items[i] = models.PedidoQrItem{ProductoID: p.ID, Nombre: p.Nombre, Precio: p.Precio, Cantidad: linea.Cantidad, Nota: limpio(linea.Nota)}
+		items[i] = models.PedidoQrItem{
+			ProductoID: p.ID, Nombre: p.Nombre, Precio: armados[i].Precio, Opciones: armados[i].Copia(),
+			Cantidad: linea.Cantidad, Nota: limpio(linea.Nota),
+		}
 		solicitud.Total = solicitud.Total.Add(items[i].Subtotal())
 	}
 	solicitud.Total = solicitud.Total.Round(2)
@@ -124,17 +135,17 @@ func Pedir(r *web.Request) (models.PedidoQr, *web.Response) {
 	return solicitud, nil
 }
 
-// aLaVenta trae los productos pedidos que siguen activos en la carta de la sucursal; responde 422
-// por cada uno que no.
-func aLaVenta(ctx context.Context, sucursalID int64, lineas []Linea) (map[int64]models.Producto, *web.Response, error) {
+// aLaVenta trae los productos pedidos que siguen activos en la carta de la sucursal, armados con lo
+// elegido; responde 422 por cada uno que no está o no cumple con sus opciones.
+func aLaVenta(ctx context.Context, sucursalID int64, lineas []Linea) (map[int64]models.Producto, []eleccion.Armado, *web.Response, error) {
 	ids := make([]any, len(lineas))
 	for i, l := range lineas {
 		ids[i] = l.ProductoID
 	}
-	lista, err := model.Query[models.Producto]().
-		WhereIn("id", ids).WhereEq("sucursal_id", sucursalID).WhereEq("activo", true).Get(ctx)
+	lista, err := eleccion.Con(model.Query[models.Producto]().
+		WhereIn("id", ids).WhereEq("sucursal_id", sucursalID).WhereEq("activo", true)).Get(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	productos := map[int64]models.Producto{}
@@ -142,16 +153,22 @@ func aLaVenta(ctx context.Context, sucursalID int64, lineas []Linea) (map[int64]
 		productos[p.ID] = p
 	}
 	var invalidos validation.Errors
+	armados := make([]eleccion.Armado, len(lineas))
+	ahora := date.Now(ctx)
 	for i, l := range lineas {
-		if _, ok := productos[l.ProductoID]; !ok {
+		p, ok := productos[l.ProductoID]
+		if !ok {
 			invalidos.Add(fmt.Sprintf("items.%d.producto_id", i), "Este plato ya no está disponible.")
+			continue
 		}
+		pedida := eleccion.Pedida{Opciones: l.Opciones, Componentes: l.Componentes}
+		armados[i] = eleccion.Armar(p.EnCanal(models.CanalQR), pedida, ahora, fmt.Sprintf("items.%d", i), &invalidos)
 	}
 	if len(invalidos) > 0 {
-		return nil, web.InvalidErrors(invalidos), nil
+		return nil, nil, web.InvalidErrors(invalidos), nil
 	}
 
-	return productos, nil, nil
+	return productos, armados, nil, nil
 }
 
 func platos(lineas []Linea) int {

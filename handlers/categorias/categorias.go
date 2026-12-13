@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/eleccion"
 	"app/handlers/areas"
 	"app/models"
 	"app/reglas"
@@ -62,10 +63,11 @@ func DelUsuario(r *web.Request) (models.Categoria, *web.Response) {
 	return categoria, nil
 }
 
-// Carta lista las categorías de la sucursal en orden, cada una con sus productos.
+// Carta lista las categorías de la sucursal en orden, cada una con sus productos, sus modificadores
+// y, en los combos, sus platos.
 func Carta(ctx context.Context, sucursalID int64) ([]models.Categoria, error) {
 	return model.Query[models.Categoria]().WhereEq("sucursal_id", sucursalID).
-		OrderBy("orden").OrderBy("nombre").With("productos").Get(ctx)
+		OrderBy("orden").OrderBy("nombre").WithQuery("productos", eleccion.Con).Get(ctx)
 }
 
 // Crear, Actualizar y Eliminar los comparten la web y la API.

@@ -18,22 +18,28 @@ import (
 	"app/handlers/activotraslados"
 	"app/handlers/areas"
 	"app/handlers/asistencias"
+	"app/handlers/auditoriadetalles"
+	"app/handlers/auditorias"
 	"app/handlers/bancos"
 	"app/handlers/bitacora"
+	"app/handlers/cadena"
 	"app/handlers/cajacierres"
 	"app/handlers/cajamovimientos"
 	"app/handlers/cajas"
+	"app/handlers/calificaciones"
 	"app/handlers/carta"
 	"app/handlers/cartacopias"
 	"app/handlers/cartapedidos"
 	"app/handlers/cartaqr"
 	"app/handlers/categorias"
 	"app/handlers/certificados"
+	"app/handlers/checklists"
 	"app/handlers/cierrearchivos"
 	"app/handlers/cierrescaja"
 	"app/handlers/clientes"
 	"app/handlers/cobros"
 	"app/handlers/cocina"
+	"app/handlers/combos"
 	"app/handlers/comensales"
 	"app/handlers/compraanulaciones"
 	"app/handlers/compradetracciones"
@@ -54,6 +60,7 @@ import (
 	"app/handlers/descuentos"
 	"app/handlers/detracciones"
 	"app/handlers/empleados"
+	"app/handlers/encuestas"
 	"app/handlers/envios"
 	"app/handlers/estaciones"
 	"app/handlers/facturacion"
@@ -80,11 +87,20 @@ import (
 	"app/handlers/mantenimientoplanes"
 	"app/handlers/mantenimientos"
 	"app/handlers/medioscobro"
+	"app/handlers/mermas"
 	"app/handlers/mesaestados"
 	"app/handlers/mesajuntas"
 	"app/handlers/mesaposiciones"
 	"app/handlers/mesaqr"
 	"app/handlers/mesas"
+	"app/handlers/metas"
+	"app/handlers/modificadores"
+	"app/handlers/ordencompraanulaciones"
+	"app/handlers/ordencompraaprobaciones"
+	"app/handlers/ordencompraarchivos"
+	"app/handlers/ordencompraenvios"
+	"app/handlers/ordencomprarecepciones"
+	"app/handlers/ordenescompra"
 	"app/handlers/pedidos"
 	"app/handlers/permisosusuario"
 	"app/handlers/pinsessions"
@@ -94,6 +110,8 @@ import (
 	"app/handlers/porcobraranulaciones"
 	"app/handlers/porpagar"
 	"app/handlers/pos"
+	"app/handlers/preparados"
+	"app/handlers/producciones"
 	"app/handlers/productos"
 	"app/handlers/programapuntos"
 	"app/handlers/promociones"
@@ -109,6 +127,7 @@ import (
 	"app/handlers/requerimientoatenciones"
 	"app/handlers/requerimientodecisiones"
 	"app/handlers/requerimientos"
+	"app/handlers/reservacategorias"
 	"app/handlers/reservaestados"
 	"app/handlers/reservas"
 	"app/handlers/roles"
@@ -124,7 +143,15 @@ import (
 	"app/handlers/tomaconteos"
 	"app/handlers/tomas"
 	"app/handlers/transferencias"
+	"app/handlers/trasladoanulaciones"
+	"app/handlers/trasladoenvios"
+	"app/handlers/trasladorecepciones"
+	"app/handlers/traslados"
 	"app/handlers/tributos"
+	"app/handlers/turnoasignaciones"
+	"app/handlers/turnocoberturas"
+	"app/handlers/turnocopias"
+	"app/handlers/turnos"
 	"app/handlers/usuarios"
 	"app/handlers/ventas"
 	"app/handlers/zonas"
@@ -143,6 +170,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/carta/{token}/pedidos", cartapedidos.Store).Name("carta.pedidos.store").
 		Middleware(middleware.ThrottlePerMinute(models.PedidosQRPorMinuto).WithBucket("carta-qr"))
 	route.Get("/mi-pedido/{codigo}", cartapedidos.Show).Name("mi-pedido.show")
+
+	// La encuesta de la visita también es pública: el token firmado del pedido es la llave.
+	route.Get("/encuesta/{token}", calificaciones.Show).Name("encuesta.show")
+	route.Post("/encuesta/{token}", calificaciones.Store).Name("encuesta.store").
+		Middleware(middleware.ThrottlePerMinute(models.EncuestasPorMinuto).WithBucket("encuestas"))
 
 	route.Middleware(auth.Authenticate{}, registro.Registrar{}).Group(func(route *routing.Router) {
 		route.Get("/", func(*web.Request) *web.Response {
@@ -210,6 +242,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/sucursales/{sucursal}/kardex", kardex.Show).Name("kardex.show")
 		route.Post("/sucursales/{sucursal}/inventario-movimientos", inventariomovimientos.Store).Name("inventario-movimientos.store")
 		route.Post("/lotes/{lote}/baja", lotebajas.Store).Name("lote-bajas.store")
+		route.Get("/mermas", mermas.Index).Name("mermas")
+		route.Get("/sucursales/{sucursal}/mermas", mermas.Show).Name("mermas.show")
+		route.Post("/sucursales/{sucursal}/mermas", mermas.Store).Name("mermas.store")
 		route.Get("/tomas-inventario", tomas.Index).Name("tomas")
 		route.Get("/sucursales/{sucursal}/tomas-inventario", tomas.Show).Name("tomas.show")
 		route.Post("/sucursales/{sucursal}/tomas-inventario", tomas.Store).Name("tomas.store")
@@ -217,6 +252,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/tomas-inventario/{toma}/conteo", tomaconteos.Update).Name("toma-conteos.update")
 		route.Post("/tomas-inventario/{toma}/cierre", tomacierres.Store).Name("toma-cierres.store")
 		route.Post("/tomas-inventario/{toma}/anulacion", tomaanulaciones.Store).Name("toma-anulaciones.store")
+		route.Get("/traslados", traslados.Index).Name("traslados")
+		route.Get("/sucursales/{sucursal}/traslados", traslados.Show).Name("traslados.show")
+		route.Post("/sucursales/{sucursal}/traslados", traslados.Store).Name("traslados.store")
+		route.Post("/traslados/{traslado}/envio", trasladoenvios.Store).Name("traslado-envios.store")
+		route.Post("/traslados/{traslado}/recepcion", trasladorecepciones.Store).Name("traslado-recepciones.store")
+		route.Post("/traslados/{traslado}/anulacion", trasladoanulaciones.Store).Name("traslado-anulaciones.store")
+		route.Get("/produccion", producciones.Index).Name("producciones")
+		route.Get("/sucursales/{sucursal}/produccion", producciones.Show).Name("producciones.show")
+		route.Post("/sucursales/{sucursal}/produccion", producciones.Store).Name("producciones.store")
+		route.Post("/preparados", preparados.Store).Name("preparados.store")
+		route.Put("/preparados/{preparado}", preparados.Update).Name("preparados.update")
+		route.Delete("/preparados/{preparado}", preparados.Destroy).Name("preparados.destroy")
 		route.Get("/guias", guias.Index).Name("guias")
 		route.Get("/sucursales/{sucursal}/guias", guias.Show).Name("guias.show")
 		route.Post("/sucursales/{sucursal}/guias", guias.Store).Name("guias.store")
@@ -277,8 +324,34 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/planilla", planilla.Store).Name("planilla.store")
 		route.Post("/planilla/{pago}/anulacion", planillaanulaciones.Store).Name("planilla-anulaciones.store")
 
+		route.Get("/turnos", turnos.Index).Name("turnos")
+		route.Get("/sucursales/{sucursal}/turnos", turnos.Show).Name("turnos.show")
+		route.Post("/sucursales/{sucursal}/turnos", turnos.Store).Name("turnos.store")
+		route.Put("/turnos/{turno}", turnos.Update).Name("turnos.update")
+		route.Delete("/turnos/{turno}", turnos.Destroy).Name("turnos.destroy")
+		route.Put("/turnos/{turno}/coberturas", turnocoberturas.Update).Name("turno-coberturas.update")
+		route.Put("/sucursales/{sucursal}/turno-asignaciones", turnoasignaciones.Update).Name("turno-asignaciones.update")
+		route.Post("/sucursales/{sucursal}/turno-copias", turnocopias.Store).Name("turno-copias.store")
+
+		route.Get("/checklists", checklists.Index).Name("checklists.index")
+		route.Post("/checklists", checklists.Store).Name("checklists.store")
+		route.Put("/checklists/{checklist}", checklists.Update).Name("checklists.update")
+		route.Delete("/checklists/{checklist}", checklists.Destroy).Name("checklists.destroy")
+		route.Get("/auditorias", auditorias.Index).Name("auditorias")
+		route.Get("/sucursales/{sucursal}/auditorias", auditorias.Show).Name("auditorias.show")
+		route.Post("/sucursales/{sucursal}/auditorias", auditorias.Store).Name("auditorias.store")
+		route.Get("/auditorias/{registro}", auditoriadetalles.Show).Name("auditoria-detalles.show")
+		route.Get("/encuestas", encuestas.Index).Name("encuestas")
+		route.Get("/sucursales/{sucursal}/encuestas", encuestas.Show).Name("encuestas.show")
+
+		route.Get("/cadena", cadena.Index).Name("cadena")
 		route.Get("/reportes", reportes.Index).Name("reportes")
 		route.Get("/sucursales/{sucursal}/reportes", reportes.Show).Name("reportes.show")
+		route.Get("/metas", metas.Index).Name("metas")
+		route.Get("/sucursales/{sucursal}/metas", metas.Show).Name("metas.show")
+		route.Post("/sucursales/{sucursal}/metas", metas.Store).Name("metas.store")
+		route.Put("/metas/{meta}", metas.Update).Name("metas.update")
+		route.Delete("/metas/{meta}", metas.Destroy).Name("metas.destroy")
 
 		route.Get("/reservas", reservas.Index).Name("reservas")
 		route.Get("/sucursales/{sucursal}/reservas", reservas.Show).Name("reservas.show")
@@ -286,6 +359,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/reservas/{reserva}", reservas.Update).Name("reservas.update")
 		route.Delete("/reservas/{reserva}", reservas.Destroy).Name("reservas.destroy")
 		route.Put("/reservas/{reserva}/estado", reservaestados.Update).Name("reserva-estados.update")
+		route.Post("/reserva-categorias", reservacategorias.Store).Name("reserva-categorias.store")
+		route.Put("/reserva-categorias/{categoria}", reservacategorias.Update).Name("reserva-categorias.update")
+		route.Delete("/reserva-categorias/{categoria}", reservacategorias.Destroy).Name("reserva-categorias.destroy")
 
 		route.Get("/clientes", clientes.Index).Name("clientes.index")
 		route.Post("/clientes", clientes.Store).Name("clientes.store")
@@ -321,6 +397,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/compras/{compra}/anulacion", compraanulaciones.Store).Name("compra-anulaciones.store")
 		route.Post("/compras/{compra}/detraccion", compradetracciones.Store).Name("compra-detracciones.store")
 		route.Post("/compras/{compra}/retencion", compraretenciones.Store).Name("compra-retenciones.store")
+		route.Get("/ordenes-compra", ordenescompra.Index).Name("ordenes-compra")
+		route.Post("/ordenes-compra", ordenescompra.Store).Name("ordenes-compra.store")
+		route.Put("/ordenes-compra/{orden}", ordenescompra.Update).Name("ordenes-compra.update")
+		route.Delete("/ordenes-compra/{orden}", ordenescompra.Destroy).Name("ordenes-compra.destroy")
+		route.Get("/ordenes-compra/{orden}/pdf", ordencompraarchivos.Show).Name("orden-compra-archivos.show")
+		route.Post("/ordenes-compra/{orden}/aprobacion", ordencompraaprobaciones.Store).Name("orden-compra-aprobaciones.store")
+		route.Post("/ordenes-compra/{orden}/envio", ordencompraenvios.Store).Name("orden-compra-envios.store")
+		route.Post("/ordenes-compra/{orden}/recepciones", ordencomprarecepciones.Store).Name("orden-compra-recepciones.store")
+		route.Post("/ordenes-compra/{orden}/anulacion", ordencompraanulaciones.Store).Name("orden-compra-anulaciones.store")
 
 		route.Get("/requerimientos", requerimientos.Index).Name("requerimientos")
 		route.Get("/sucursales/{sucursal}/requerimientos", requerimientos.Show).Name("requerimientos.show")
@@ -333,6 +418,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/productos", productos.Store).Name("productos.store")
 		route.Put("/productos/{producto}", productos.Update).Name("productos.update")
 		route.Delete("/productos/{producto}", productos.Destroy).Name("productos.destroy")
+		route.Put("/productos/{producto}/combo", combos.Update).Name("combos.update")
+		route.Post("/sucursales/{sucursal}/modificadores", modificadores.Store).Name("modificadores.store")
+		route.Put("/modificadores/{modificador}", modificadores.Update).Name("modificadores.update")
+		route.Delete("/modificadores/{modificador}", modificadores.Destroy).Name("modificadores.destroy")
 		route.Post("/sucursales/{sucursal}/carta-copia", cartacopias.Store).Name("carta-copias.store")
 		route.Post("/sucursales/{sucursal}/categorias", categorias.Store).Name("categorias.store")
 		route.Put("/categorias/{categoria}", categorias.Update).Name("categorias.update")

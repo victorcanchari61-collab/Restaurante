@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/numeric"
 	"go.laravel.com/web"
 
+	"app/eleccion"
 	"app/handlers/pedidos"
 	"app/models"
 )
@@ -71,11 +72,36 @@ type Plato struct {
 	Nombre      string          `json:"nombre"`
 	Descripcion *string         `json:"descripcion"`
 	Precio      numeric.Decimal `json:"precio"`
+	// Lo que se elige al pedirlo: sus modificadores y, si es combo, un plato de cada grupo.
+	Modificadores []Modificador `json:"modificadores"`
+	Combo         []GrupoCombo  `json:"combo"`
 }
 
-// Secciones es la carta en curso de la sucursal, solo con lo que el cliente necesita ver.
+type Modificador struct {
+	ID          int64    `json:"id"`
+	Nombre      string   `json:"nombre"`
+	Minimo      int      `json:"minimo"`
+	Maximo      int      `json:"maximo"`
+	Obligatorio bool     `json:"obligatorio"`
+	Opciones    []Opcion `json:"opciones"`
+}
+
+// Opcion es una opción de un modificador o un plato de un grupo del combo (su id es el del componente).
+type Opcion struct {
+	ID     int64           `json:"id"`
+	Nombre string          `json:"nombre"`
+	Precio numeric.Decimal `json:"precio"`
+}
+
+type GrupoCombo struct {
+	Nombre string   `json:"nombre"`
+	Platos []Opcion `json:"platos"`
+}
+
+// Secciones es la carta en curso de la sucursal, con los precios de la carta QR, solo con lo que
+// el cliente necesita ver.
 func Secciones(ctx context.Context, sucursalID int64) ([]Seccion, error) {
-	categorias, err := pedidos.Carta(ctx, sucursalID)
+	categorias, err := pedidos.Carta(ctx, sucursalID, models.CanalQR)
 	if err != nil {
 		return nil, err
 	}
@@ -84,12 +110,50 @@ func Secciones(ctx context.Context, sucursalID int64) ([]Seccion, error) {
 	for i, c := range categorias {
 		platos := make([]Plato, len(c.Productos))
 		for j, p := range c.Productos {
-			platos[j] = Plato{ID: p.ID, Nombre: p.Nombre, Descripcion: p.Descripcion, Precio: p.Precio}
+			platos[j] = Plato{
+				ID: p.ID, Nombre: p.Nombre, Descripcion: p.Descripcion, Precio: p.Precio,
+				Modificadores: modificadores(p), Combo: combo(p),
+			}
 		}
 		secciones[i] = Seccion{ID: c.ID, Nombre: c.Nombre, Productos: platos}
 	}
 
 	return secciones, nil
+}
+
+func modificadores(p models.Producto) []Modificador {
+	lista := []Modificador{}
+	for _, g := range p.Modificadores {
+		opciones := make([]Opcion, len(g.Opciones))
+		for i, o := range g.Opciones {
+			opciones[i] = Opcion{ID: o.ID, Nombre: o.Nombre, Precio: o.Precio}
+		}
+		if len(opciones) > 0 {
+			lista = append(lista, Modificador{
+				ID: g.ID, Nombre: g.Nombre, Minimo: g.Minimo, Maximo: g.Maximo, Obligatorio: g.Obligatorio, Opciones: opciones,
+			})
+		}
+	}
+
+	return lista
+}
+
+func combo(p models.Producto) []GrupoCombo {
+	grupos := []GrupoCombo{}
+	if !p.EsCombo() {
+		return grupos
+	}
+	for _, grupo := range eleccion.Grupos(p.Componentes) {
+		platos := []Opcion{}
+		for _, c := range grupo {
+			if c.Producto != nil && c.Producto.Activo {
+				platos = append(platos, Opcion{ID: c.ID, Nombre: c.Producto.Nombre, Precio: c.Extra})
+			}
+		}
+		grupos = append(grupos, GrupoCombo{Nombre: grupo[0].Grupo, Platos: platos})
+	}
+
+	return grupos
 }
 
 func Show(r *web.Request) *web.Response {

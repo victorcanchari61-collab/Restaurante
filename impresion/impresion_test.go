@@ -92,3 +92,19 @@ func TestImprimeTicketYA4(t *testing.T) {
 		t.Fatal("la nota de venta no lleva QR")
 	}
 }
+
+func TestElTicketLlevaElQRDeLaEncuesta(t *testing.T) {
+	sin := ejemplo()
+	con := ejemplo()
+	con.Encuesta = "https://platyum.test/encuesta/1-abc"
+
+	if con.qrEncuesta() == nil || sin.qrEncuesta() != nil {
+		t.Fatal("solo el ticket con enlace lleva el QR de la encuesta")
+	}
+	if alto, base := ticket(con, 1000).GetY(), ticket(sin, 1000).GetY(); alto <= base+20 {
+		t.Fatalf("el ticket con encuesta mide %.1f mm y sin ella %.1f mm", alto, base)
+	}
+	if _, err := PDF(con, Ticket); err != nil {
+		t.Fatal(err)
+	}
+}

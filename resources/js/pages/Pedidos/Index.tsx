@@ -26,12 +26,14 @@ import PedidosQrPorConfirmar, { type PedidoQr } from '@/components/PedidosQr';
 import { type Area, type EstadoMesa, type Mesa } from '@/components/Salon';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
+import { detalleElecciones, type Eleccion } from '@/lib/modificadores';
 import { usePermisos } from '@/lib/permisos';
 
 interface Item {
     id: number;
     nombre: string;
     precio: string;
+    opciones: Eleccion[] | null;
     cantidad: number;
     estado: 'enviado' | 'preparando' | 'listo' | 'entregado' | 'anulado';
 }
@@ -775,6 +777,11 @@ function Inspector({
                                                         <span className="text-rose-600">{item.cantidad}x</span>{' '}
                                                         {item.nombre}
                                                     </div>
+                                                    {item.opciones && item.opciones.length > 0 && (
+                                                        <div className="truncate text-[11px] text-slate-500">
+                                                            {detalleElecciones(item.opciones)}
+                                                        </div>
+                                                    )}
                                                     <span
                                                         className={cn(
                                                             'mt-0.5 inline-block rounded px-1.5 text-[10px] font-semibold',

@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/task"
 	"go.laravel.com/web"
 
+	"app/handlers/calificaciones"
 	"app/handlers/comprobantes"
 	"app/impresion"
 	"app/models"
@@ -41,6 +42,13 @@ func Impreso(ctx context.Context, c models.Comprobante, formato string) ([]byte,
 			}
 			pedido, err := model.Query[models.Pedido]().WhereEq("id", *c.PedidoID).With("mesa", "pagos").First(ctx)
 			d.Pedido = &pedido
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			if c.PedidoID == nil || c.EsNota() {
+				return nil
+			}
+			d.Encuesta, err = calificaciones.Enlace(ctx, *c.PedidoID)
 			return err
 		},
 	)

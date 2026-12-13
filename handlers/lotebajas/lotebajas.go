@@ -7,14 +7,16 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"app/inventario"
+	"app/handlers/mermas"
 	"app/models"
 	"app/reglas"
 )
@@ -29,7 +31,8 @@ func (f *BajaForm) Rules() validation.Rules {
 	)
 }
 
-// DarDeBaja deja el lote en cero con un movimiento de merma; lo comparten la web y la API.
+// DarDeBaja deja el lote en cero como una merma (vencida si el lote ya venció; si no, "otro" con el
+// motivo escrito como nota); lo comparten la web y la API.
 func DarDeBaja(r *web.Request) (models.InventarioMovimiento, *web.Response) {
 	var movimiento models.InventarioMovimiento
 	if err := auth.Authorize(r, models.Can("stock.movimiento")); err != nil {
@@ -52,16 +55,28 @@ func DarDeBaja(r *web.Request) (models.InventarioMovimiento, *web.Response) {
 		return movimiento, web.Invalid("motivo", "Este lote ya no tiene nada.")
 	}
 
-	motivo := strings.TrimSpace(form.Motivo)
+	insumo, err := model.Query[models.Insumo]().WhereEq("id", lote.InsumoID).First(r)
+	if err != nil {
+		return movimiento, web.Fail(err)
+	}
+	nota := strings.TrimSpace(form.Motivo)
 	userID := models.CurrentUser(r).ID
+	merma := models.Merma{
+		SucursalID:  lote.SucursalID,
+		UserID:      &userID,
+		InsumoID:    &insumo.ID,
+		LoteID:      &lote.ID,
+		Descripcion: insumo.Nombre,
+		Unidad:      insumo.Unidad,
+		Cantidad:    lote.Cantidad,
+		Motivo:      models.MermaOtro,
+		Nota:        &nota,
+	}
+	if lote.VenceEn != nil && lote.VenceEn.Before(date.Of(models.Ahora())) {
+		merma.Motivo = models.MermaVencido
+	}
 	err = db.Transaction(r, func(ctx context.Context) error {
-		hechos, err := inventario.Mover(ctx, lote.SucursalID, &userID, []inventario.Cambio{{
-			InsumoID: lote.InsumoID,
-			Tipo:     models.MovMerma,
-			Cantidad: lote.Cantidad.Neg(),
-			Motivo:   &motivo,
-			LoteID:   &lote.ID,
-		}})
+		hechos, err := mermas.Sacar(ctx, &merma, map[int64]numeric.Decimal{insumo.ID: lote.Cantidad})
 		if err != nil {
 			return err
 		}

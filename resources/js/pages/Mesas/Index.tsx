@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Move, Pencil, Plus, QrCode, Trash2, Users } from 'lucide-react';
+import { Lock, Move, Pencil, Plus, QrCode, Trash2, Users } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent, type PointerEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import {
@@ -16,7 +16,7 @@ import {
     type EstadoMesa,
     type Mesa,
 } from '@/components/Salon';
-import { Button, Input, Modal, Select } from '@/components/ui';
+import { Button, Input, Modal, SearchSelect, Select } from '@/components/ui';
 import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -37,7 +37,16 @@ interface Props {
 
 const estados = estadosMesa;
 
-const areaVacia = { nombre: '', orden: 0, activo: true };
+const areaVacia = {
+    nombre: '',
+    orden: 0,
+    activo: true,
+    privado: false,
+    capacidad: '',
+    alquiler: '',
+    consumo_minimo: '',
+    padre_id: '' as number | '',
+};
 const mesaVacia = { numero: '', capacidad: 4, forma: 'cuadrada' };
 const opciones = { preserveScroll: true, preserveState: true };
 
@@ -71,7 +80,18 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
     function abrirArea(a: Area | null) {
         areaForm.clearErrors();
         areaForm.setData(
-            a ? { nombre: a.nombre, orden: a.orden, activo: a.activo } : { ...areaVacia, orden: areas.length + 1 },
+            a
+                ? {
+                      nombre: a.nombre,
+                      orden: a.orden,
+                      activo: a.activo,
+                      privado: Boolean(a.privado),
+                      capacidad: a.capacidad ? String(a.capacidad) : '',
+                      alquiler: a.alquiler ?? '',
+                      consumo_minimo: a.consumo_minimo ?? '',
+                      padre_id: a.padre_id ?? '',
+                  }
+                : { ...areaVacia, orden: areas.length + 1 },
         );
         setAreaModal({ abierto: true, area: a });
     }
@@ -80,6 +100,13 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
         e.preventDefault();
         const editando = areaModal.area;
         const cerrar = { ...opciones, onSuccess: () => setAreaModal({ abierto: false, area: null }) };
+        areaForm.transform((d) => ({
+            ...d,
+            capacidad: d.privado && d.capacidad ? Number(d.capacidad) : null,
+            alquiler: d.privado && d.alquiler ? d.alquiler : null,
+            consumo_minimo: d.privado && d.consumo_minimo ? d.consumo_minimo : null,
+            padre_id: d.padre_id || null,
+        }));
         if (editando) {
             areaForm.put(`/areas/${editando.id}`, cerrar);
             return;
@@ -247,7 +274,8 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                                     !a.activo && 'opacity-60',
                                 )}
                             >
-                                {a.nombre}
+                                {a.privado && <Lock className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />}
+                                {a.padre ? `${a.padre.nombre} › ${a.nombre}` : a.nombre}
                                 <span className="ml-1.5 opacity-75">{a.mesas?.length ?? 0}</span>
                             </button>
                         ))}
@@ -406,7 +434,7 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                 open={areaModal.abierto}
                 onClose={() => setAreaModal({ abierto: false, area: null })}
                 title={areaModal.area ? 'Editar área' : 'Nueva área'}
-                size="sm"
+                size="md"
                 footer={
                     <>
                         <Button variant="secondary" onClick={() => setAreaModal({ abierto: false, area: null })}>
@@ -435,6 +463,16 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                         onChange={(e) => areaForm.setData('orden', Number(e.target.value))}
                         error={areaForm.errors.orden}
                     />
+                    <SearchSelect
+                        label="Dentro de"
+                        value={areaForm.data.padre_id}
+                        onChange={(id: number) => areaForm.setData('padre_id', id ? Number(id) : '')}
+                        placeholder="Ninguna"
+                        error={areaForm.errors.padre_id}
+                        options={areas
+                            .filter((a) => !a.padre_id && a.id !== areaModal.area?.id)
+                            .map((a) => ({ value: a.id, label: a.nombre }))}
+                    />
                     <label className="flex items-center gap-2 text-sm text-gray-700">
                         <input
                             type="checkbox"
@@ -444,6 +482,47 @@ export default function Index({ sucursal, sucursales, areas }: Props) {
                         />
                         Área activa
                     </label>
+                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                        <input
+                            type="checkbox"
+                            checked={areaForm.data.privado}
+                            onChange={(e) => areaForm.setData('privado', e.target.checked)}
+                            className="h-4 w-4 rounded border-gray-300"
+                        />
+                        Salón privado (se reserva entero)
+                    </label>
+                    {areaForm.data.privado && (
+                        <div className="grid grid-cols-3 gap-3">
+                            <Input
+                                label="Capacidad"
+                                type="number"
+                                min={1}
+                                value={areaForm.data.capacidad}
+                                onChange={(e) => areaForm.setData('capacidad', e.target.value)}
+                                error={areaForm.errors.capacidad}
+                            />
+                            <Input
+                                label="Alquiler"
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                opcional
+                                value={areaForm.data.alquiler}
+                                onChange={(e) => areaForm.setData('alquiler', e.target.value)}
+                                error={areaForm.errors.alquiler}
+                            />
+                            <Input
+                                label="Consumo mín."
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                opcional
+                                value={areaForm.data.consumo_minimo}
+                                onChange={(e) => areaForm.setData('consumo_minimo', e.target.value)}
+                                error={areaForm.errors.consumo_minimo}
+                            />
+                        </div>
+                    )}
                 </form>
             </Modal>
 

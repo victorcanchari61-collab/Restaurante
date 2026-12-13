@@ -19,12 +19,15 @@ import (
 
 	"app/handlers/bancos"
 	"app/handlers/cajas"
+	"app/handlers/calificaciones"
 	"app/handlers/clientes"
 	"app/handlers/comprobantes"
 	"app/handlers/descuentos"
 	"app/handlers/pedidos"
 	"app/handlers/porcobrar"
+	"app/handlers/reservas"
 	"app/models"
+	"app/promos"
 	"app/reglas"
 	"app/sunat"
 )
@@ -49,10 +52,8 @@ func (f *CobroForm) Rules() validation.Rules {
 		rule.Field(&f.ClienteID, model.Exists[models.Cliente]().Message("Ese cliente no existe.")).
 			Label("cliente").Invalid(reglas.NoEsNumero),
 		rule.Field(&f.Puntos, reglas.MinNumero(0), reglas.MaxNumero(10000000)).Label("puntos").Invalid(reglas.NoEsNumero),
-		rule.Field(&f.Pagos,
-			rule.Required.Message("Agrega al menos un pago."),
-			rule.Max(20).Message("Divide la cuenta en máximo :max pagos."),
-		).Label("pagos"),
+		// Puede no haber pagos si el adelanto de la reserva cubre la cuenta: se revisa al cobrar.
+		rule.Field(&f.Pagos, rule.Max(20).Message("Divide la cuenta en máximo :max pagos.")).Label("pagos"),
 	)
 }
 
@@ -210,8 +211,23 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 			return err
 		}
 		pedido.Propina = form.Propina.Round(2)
-		if porPagar := pedido.PorPagar(); suma.Cmp(porPagar) != 0 {
+		// El adelanto que dejó el cliente al reservar ya entró: se cobra solo lo que falta.
+		reserva, err := reservas.AdelantoDe(ctx, pedido)
+		if err != nil {
+			return err
+		}
+		adelanto := reservas.Aplicado(reserva, pedido.PorPagar())
+		porPagar := pedido.PorPagar().Sub(adelanto)
+		switch {
+		case len(pagos) == 0 && porPagar.Sign() > 0:
+			fail = web.Invalid("pagos", "Agrega al menos un pago.")
+		case suma.Cmp(porPagar) != 0 && adelanto.Sign() > 0:
+			fail = web.Invalid("pagos", fmt.Sprintf("Los pagos suman S/ %s y la cuenta, menos el adelanto de S/ %s, es S/ %s.",
+				suma.Round(2), adelanto.Round(2), porPagar.Round(2)))
+		case suma.Cmp(porPagar) != 0:
 			fail = web.Invalid("pagos", fmt.Sprintf("Los pagos suman S/ %s y la cuenta es S/ %s.", suma.Round(2), porPagar.Round(2)))
+		}
+		if fail != nil {
 			return nil
 		}
 
@@ -229,6 +245,17 @@ func Cobrar(r *web.Request) (models.Pedido, *web.Response) {
 				return err
 			}
 			if err := bancos.Cobrado(ctx, pagos[i], fmt.Sprintf("Venta · pedido #%d", pedido.ID)); err != nil {
+				return err
+			}
+		}
+		if adelanto.Sign() > 0 {
+			// Un pago más del pedido, sin plata nueva: ya entró a la caja o a la cuenta al reservar.
+			pago := models.Pago{PedidoID: pedido.ID, CajaID: caja.ID, UserID: cajero, Metodo: models.PagoAdelantoReserva, Monto: adelanto}
+			if err := model.Create(ctx, &pago); err != nil {
+				return err
+			}
+			pagos = append(pagos, pago)
+			if err := reservas.Aplicar(ctx, reserva, pedido.ID); err != nil {
 				return err
 			}
 		}
@@ -338,8 +365,14 @@ func Store(r *web.Request) *web.Response {
 	if len(pedido.Comprobantes) > 0 {
 		c := pedido.Comprobantes[0]
 		mensaje += " · " + comprobantes.Resultado(c)
-		// La caja ofrece imprimirlo apenas vuelve.
-		inertia.Flash(r, "comprobante", map[string]any{"id": c.ID, "documento": c.Documento(), "estado": c.Estado})
+		// La caja ofrece imprimirlo apenas vuelve, con el QR de la encuesta para el cliente.
+		encuesta, err := calificaciones.CodigoDe(r, pedido.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		inertia.Flash(r, "comprobante", map[string]any{
+			"id": c.ID, "documento": c.Documento(), "estado": c.Estado, "encuesta": encuesta,
+		})
 	}
 	inertia.Flash(r, "toast", mensaje)
 
@@ -361,11 +394,15 @@ func descontar(ctx context.Context, pedido *models.Pedido, form CobroForm) (desc
 	if err != nil {
 		return d, nil, err
 	}
-	_, promocion, err := descuentos.Promociones(ctx, *pedido, items)
+	// Cada plato guarda su rebaja: el comprobante la pone en su línea.
+	rebajas, err := promos.Calcular(ctx, *pedido, items)
 	if err != nil {
 		return d, nil, err
 	}
-	pedido.PromocionDescuento = promocion.Round(2)
+	if err := promos.Guardar(ctx, items, rebajas); err != nil {
+		return d, nil, err
+	}
+	pedido.PromocionDescuento = promos.Total(rebajas)
 	queda := pedido.Total.Sub(pedido.PromocionDescuento)
 
 	pedido.CuponID, pedido.CuponDescuento = nil, numeric.Decimal{}

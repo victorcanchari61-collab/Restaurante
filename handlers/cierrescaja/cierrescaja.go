@@ -150,6 +150,31 @@ func Buscar(r *web.Request, sucursalID int64) (Historial, *web.Response) {
 	return h, nil
 }
 
+// PorSucursal suma los turnos abiertos entre esas fechas (inclusive, hora de Perú) de cada una de
+// esas sucursales, sin el límite del historial.
+func PorSucursal(ctx context.Context, ids []int64, desde, hasta string) (map[int64]Totales, error) {
+	inicio, _ := time.ParseInLocation(dia, desde, models.Lima)
+	fin, _ := time.ParseInLocation(dia, hasta, models.Lima)
+	cajas, err := model.Query[models.Caja]().WhereIn("sucursal_id", ids).
+		WhereGe("created_at", inicio).WhereLt("created_at", fin.AddDate(0, 0, 1)).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ventas, err := ventasPorCaja(ctx, cajas)
+	if err != nil {
+		return nil, err
+	}
+
+	totales := map[int64]Totales{}
+	for _, c := range cajas {
+		t := totales[c.SucursalID]
+		t.sumar(Cierre{Caja: c, Ventas: ventas[c.ID], Diferencia: c.Diferencia(), ABoveda: c.ABoveda()})
+		totales[c.SucursalID] = t
+	}
+
+	return totales, nil
+}
+
 // ventasPorCaja es lo cobrado en cada caja, sumando sus pagos (con la parte al crédito), como en su turno.
 func ventasPorCaja(ctx context.Context, cajas []models.Caja) (map[int64]numeric.Decimal, error) {
 	ventas := map[int64]numeric.Decimal{}

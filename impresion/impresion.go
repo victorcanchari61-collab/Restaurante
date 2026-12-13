@@ -29,6 +29,8 @@ type Documento struct {
 	Pedido      *models.Pedido
 	// Afectado es, en una nota, la boleta o factura que corrige.
 	Afectado *models.Comprobante
+	// Encuesta es el enlace para que el cliente califique su visita; vacío, el ticket no lo trae.
+	Encuesta string
 }
 
 var titulos = map[string]string{
@@ -43,7 +45,7 @@ var documentos = map[string]string{sunat.DocDNI: "DNI", sunat.DocRUC: "RUC", sun
 
 var metodos = map[string]string{
 	models.PagoEfectivo: "Efectivo", models.PagoTarjeta: "Tarjeta", models.PagoYape: "Yape",
-	models.PagoPlin: "Plin", models.PagoTransferencia: "Transferencia",
+	models.PagoPlin: "Plin", models.PagoTransferencia: "Transferencia", models.PagoAdelantoReserva: "Adelanto",
 }
 
 func (d Documento) titulo() string {
@@ -145,6 +147,19 @@ func (d Documento) qr() []byte {
 		c.EmitidoEn.In(sunat.Lima).Format("2006-01-02"), c.ClienteTipoDoc, c.ClienteNumDoc, *c.Hash,
 	}, "|") + "|"
 	png, err := qrcode.Encode(texto, qrcode.Medium, 300)
+	if err != nil {
+		return nil
+	}
+
+	return png
+}
+
+// qrEncuesta es el código que lleva al cliente a la encuesta de su visita.
+func (d Documento) qrEncuesta() []byte {
+	if d.Encuesta == "" {
+		return nil
+	}
+	png, err := qrcode.Encode(d.Encuesta, qrcode.Medium, 300)
 	if err != nil {
 		return nil
 	}

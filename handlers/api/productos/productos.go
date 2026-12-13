@@ -39,7 +39,7 @@ func Show(r *web.Request) *web.Response {
 		return fail
 	}
 
-	return web.JSON(map[string]any{"data": producto})
+	return completo(r, producto, http.StatusOK)
 }
 
 func Store(r *web.Request) *web.Response {
@@ -48,7 +48,7 @@ func Store(r *web.Request) *web.Response {
 		return fail
 	}
 
-	return web.JSON(map[string]any{"data": producto}).WithStatus(http.StatusCreated)
+	return completo(r, producto, http.StatusCreated)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -57,7 +57,7 @@ func Update(r *web.Request) *web.Response {
 		return fail
 	}
 
-	return web.JSON(map[string]any{"data": producto})
+	return completo(r, producto, http.StatusOK)
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -66,4 +66,14 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	return web.NoContent()
+}
+
+// completo responde el producto con sus grupos de modificadores y los platos del combo.
+func completo(r *web.Request, producto models.Producto, estado int) *web.Response {
+	producto, err := productos.Completo(r, producto.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": producto}).WithStatus(estado)
 }

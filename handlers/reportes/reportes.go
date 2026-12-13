@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
@@ -233,6 +234,113 @@ func Generar(ctx context.Context, sucursalID int64, p Periodo) (Reporte, error) 
 	rep.Categorias = categorias.filas(0)
 
 	return rep, nil
+}
+
+// Ventas son las cifras de lo cobrado en una sucursal, para ponerla al lado de las otras. Los
+// comensales y lo vendido por persona son solo de los pedidos en mesa (EnMesa); Canales reparte los
+// platos vendidos (precio por cantidad) según por dónde entró cada uno.
+type Ventas struct {
+	Vendido     numeric.Decimal            `json:"vendido"`
+	Pedidos     int                        `json:"pedidos"`
+	Promedio    numeric.Decimal            `json:"promedio"`
+	EnMesa      numeric.Decimal            `json:"en_mesa"`
+	Comensales  int                        `json:"comensales"`
+	PorPersona  *numeric.Decimal           `json:"por_persona"`
+	Descuentos  numeric.Decimal            `json:"descuentos"`
+	Promociones numeric.Decimal            `json:"promociones"`
+	Cupones     numeric.Decimal            `json:"cupones"`
+	Canales     map[string]numeric.Decimal `json:"canales"`
+}
+
+// PorSucursal suma lo cobrado en el periodo en cada una de esas sucursales, con una consulta para
+// todas; la que no vendió no aparece.
+func PorSucursal(ctx context.Context, ids []int64, p Periodo) (map[int64]Ventas, error) {
+	desde, _ := time.ParseInLocation(dia, p.Desde, models.Lima)
+	hasta, _ := time.ParseInLocation(dia, p.Hasta, models.Lima)
+	fin := hasta.AddDate(0, 0, 1)
+
+	type suma struct {
+		SucursalID  int64
+		Tipo        string
+		Pedidos     int
+		Comensales  int
+		Vendido     numeric.Decimal
+		Descuentos  numeric.Decimal
+		Promociones numeric.Decimal
+		Cupones     numeric.Decimal
+	}
+	type canal struct {
+		SucursalID int64
+		Canal      *string
+		Tipo       string
+		Monto      numeric.Decimal
+	}
+	var (
+		sumas   []suma
+		canales []canal
+	)
+	err := task.Run(ctx,
+		func(ctx context.Context) (err error) {
+			sumas, err = db.Table("pedidos").Select("sucursal_id", "tipo").
+				SelectRaw("count(*) as pedidos, sum(personas) as comensales, sum(total - descuento + envio + propina) as vendido").
+				SelectRaw("sum(descuento) as descuentos, sum(promocion_descuento) as promociones, sum(cupon_descuento) as cupones").
+				WhereIn("sucursal_id", ids).WhereEq("estado", models.PedidoPagado).
+				WhereGe("cobrado_en", desde).WhereLt("cobrado_en", fin).
+				GroupBy("sucursal_id", "tipo").Get[suma](ctx)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			canales, err = db.Table("pedido_items as i").Join("pedidos as p", "p.id", "=", "i.pedido_id").
+				Select("p.sucursal_id", "i.canal", "p.tipo").SelectRaw("sum(i.precio * i.cantidad) as monto").
+				WhereIn("p.sucursal_id", ids).WhereEq("p.estado", models.PedidoPagado).
+				WhereGe("p.cobrado_en", desde).WhereLt("p.cobrado_en", fin).WhereNe("i.estado", models.ItemAnulado).
+				GroupBy("p.sucursal_id", "i.canal", "p.tipo").Get[canal](ctx)
+			return err
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	ventas := map[int64]Ventas{}
+	for _, s := range sumas {
+		v := ventas[s.SucursalID]
+		v.Pedidos += s.Pedidos
+		v.Vendido = v.Vendido.Add(s.Vendido)
+		v.Descuentos = v.Descuentos.Add(s.Descuentos)
+		v.Promociones = v.Promociones.Add(s.Promociones)
+		v.Cupones = v.Cupones.Add(s.Cupones)
+		if s.Tipo == models.PedidoEnMesa {
+			v.Comensales += s.Comensales
+			v.EnMesa = v.EnMesa.Add(s.Vendido)
+		}
+		ventas[s.SucursalID] = v
+	}
+	for _, c := range canales {
+		v := ventas[c.SucursalID]
+		if v.Canales == nil {
+			v.Canales = map[string]numeric.Decimal{}
+		}
+		nombre := c.Tipo
+		if c.Canal != nil {
+			nombre = *c.Canal
+		}
+		v.Canales[nombre] = v.Canales[nombre].Add(c.Monto).Round(2)
+		ventas[c.SucursalID] = v
+	}
+	for id, v := range ventas {
+		if v.Pedidos > 0 {
+			v.Promedio = v.Vendido.Div(numeric.FromInt(int64(v.Pedidos)), 2)
+		}
+		if v.Comensales > 0 {
+			v.PorPersona = new(v.EnMesa.Div(numeric.FromInt(int64(v.Comensales)), 2))
+		}
+		v.Vendido, v.EnMesa, v.Descuentos = v.Vendido.Round(2), v.EnMesa.Round(2), v.Descuentos.Round(2)
+		v.Promociones, v.Cupones = v.Promociones.Round(2), v.Cupones.Round(2)
+		ventas[id] = v
+	}
+
+	return ventas, nil
 }
 
 // DeLaSucursal autoriza, toma la sucursal de la ruta y el periodo, y genera el reporte.

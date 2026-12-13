@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/eleccion"
 	"app/handlers/areas"
 	"app/handlers/mesas"
 	"app/handlers/pedidosqr"
@@ -175,23 +177,28 @@ func CambiarMesa(ctx context.Context, pedido models.Pedido, estado string) error
 	return mesas.CambiarEstado(ctx, *pedido.MesaID, estado)
 }
 
-// Carta lista las categorías activas de la sucursal con sus productos a la venta.
-func Carta(ctx context.Context, sucursalID int64) ([]models.Categoria, error) {
+// Carta lista las categorías activas de la sucursal con sus productos a la venta ahora (un menú
+// del día fuera de su horario no sale), cada uno con sus modificadores, si es combo sus platos, y
+// el precio del canal.
+func Carta(ctx context.Context, sucursalID int64, canal string) ([]models.Categoria, error) {
 	categorias, err := model.Query[models.Categoria]().
 		WhereEq("sucursal_id", sucursalID).WhereEq("activo", true).OrderBy("orden").OrderBy("nombre").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	productos, err := model.Query[models.Producto]().
-		WhereEq("sucursal_id", sucursalID).WhereEq("activo", true).OrderBy("nombre").Get(ctx)
+	productos, err := eleccion.Con(model.Query[models.Producto]().
+		WhereEq("sucursal_id", sucursalID).WhereEq("activo", true).OrderBy("nombre")).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 
+	ahora := date.Now(ctx)
 	porCategoria := map[int64][]models.Producto{}
 	for _, p := range productos {
-		porCategoria[p.CategoriaID] = append(porCategoria[p.CategoriaID], p)
+		if p.Disponible(ahora) {
+			porCategoria[p.CategoriaID] = append(porCategoria[p.CategoriaID], p.EnCanal(canal))
+		}
 	}
 
 	carta := categorias[:0]
@@ -284,7 +291,7 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			carta, err = Carta(ctx, encontrado.SucursalID)
+			carta, err = Carta(ctx, encontrado.SucursalID, models.CanalDe(encontrado))
 			return err
 		},
 	)

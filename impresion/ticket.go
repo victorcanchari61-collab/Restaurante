@@ -109,6 +109,15 @@ func ticket(d Documento, alto float64) *fpdf.Fpdf {
 		pdf.SetY(pdf.GetY() + lado + 1)
 		centro("", 6.5, "Resumen: "+*d.Comprobante.Hash)
 	}
+	if qr := d.qrEncuesta(); qr != nil {
+		separador()
+		centro("B", 8, "¿Cómo te atendimos?")
+		pdf.RegisterImageOptionsReader("encuesta", fpdf.ImageOptions{ImageType: "PNG"}, bytes.NewReader(qr))
+		lado := 24.0
+		pdf.ImageOptions("encuesta", (anchoTicket-lado)/2, pdf.GetY()+0.5, lado, lado, false, fpdf.ImageOptions{ImageType: "PNG"}, 0, "")
+		pdf.SetY(pdf.GetY() + lado + 1.5)
+		centro("", 7, "Escanea y califica tu visita")
+	}
 	separador()
 	centro("", 6.5, d.pie())
 	centro("B", 8, "¡Gracias por su visita!")

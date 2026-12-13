@@ -11,7 +11,8 @@ import (
 	"app/models"
 )
 
-// Index devuelve las reservas de un día (?fecha=AAAA-MM-DD; por defecto hoy).
+// Index devuelve las reservas de un día (?fecha=AAAA-MM-DD; por defecto hoy), o solo las de una
+// categoría (?categoria_id=).
 func Index(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.Can("reserva.list")); err != nil {
 		return web.Fail(err)
@@ -22,7 +23,7 @@ func Index(r *web.Request) *web.Response {
 		return fail
 	}
 
-	lista, err := reservas.DelDia(r, sucursal.ID, reservas.FechaDe(r))
+	lista, err := reservas.DelDia(r, sucursal.ID, reservas.FechaDe(r), reservas.CategoriaDe(r))
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -136,6 +136,7 @@ const METODOS: Record<string, string> = {
     plin: 'Plin',
     transferencia: 'Transferencia',
     credito: 'Crédito',
+    adelanto: 'Adelanto de reserva',
 };
 
 /** El dinero se calcula en céntimos: así 0.1 + 0.2 no da 0.30000000000000004. */
@@ -299,26 +300,24 @@ export default function CierresCajaIndex({
                         >
                             <Eye className="h-4 w-4" />
                         </button>
-                        <a
-                            href={`${rutaArchivos(c.id)}/ticket`}
-                            target="_blank"
-                            rel="noreferrer"
+                        <button
+                            type="button"
+                            onClick={() => imprimir(c.id, 'ticket', rutaArchivos(c.id), `Cierre de caja #${c.id}`)}
                             aria-label="Imprimir ticket"
                             title="Ticket 80 mm"
                             className={claseAccion('imprimir')}
                         >
                             <Printer className="h-4 w-4" />
-                        </a>
-                        <a
-                            href={`${rutaArchivos(c.id)}/a4`}
-                            target="_blank"
-                            rel="noreferrer"
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => imprimir(c.id, 'a4', rutaArchivos(c.id), `Cierre de caja #${c.id}`)}
                             aria-label="Imprimir A4"
                             title="Hoja A4"
                             className={claseAccion('documento')}
                         >
                             <FileText className="h-4 w-4" />
-                        </a>
+                        </button>
                     </>
                 ),
         },
@@ -536,10 +535,16 @@ function DetalleCierre({ id, onClose }: { id: number; onClose: () => void }) {
             size="2xl"
             footer={
                 <>
-                    <Button variant="secondary" onClick={() => imprimir(id, 'ticket', rutaArchivos(id))}>
+                    <Button
+                        variant="secondary"
+                        onClick={() => imprimir(id, 'ticket', rutaArchivos(id), `Cierre de caja #${id}`)}
+                    >
                         <Printer className="h-4 w-4" /> Ticket
                     </Button>
-                    <Button variant="secondary" onClick={() => imprimir(id, 'a4', rutaArchivos(id))}>
+                    <Button
+                        variant="secondary"
+                        onClick={() => imprimir(id, 'a4', rutaArchivos(id), `Cierre de caja #${id}`)}
+                    >
                         <FileText className="h-4 w-4" /> A4
                     </Button>
                     <Button onClick={onClose}>Cerrar</Button>

@@ -37,6 +37,8 @@ interface Plato {
     sin_receta: boolean;
     insumo_sin_costo: boolean;
     receta: Linea[];
+    /** Solo combos: cada grupo con el plato que se costea (el fijo o el más caro de preparar). */
+    componentes?: { grupo: string; plato: string; opciones: number; costo: string; sin_receta: boolean }[];
 }
 
 interface Resumen {
@@ -279,7 +281,51 @@ export default function FoodCostIndex({ sucursal, sucursales, categorias, platos
                                 {viendo.insumo_sin_costo && (
                                     <Alert variant="warning">Hay insumos sin costo: el costo real es mayor.</Alert>
                                 )}
-                                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                                {viendo.componentes && viendo.componentes.length > 0 && (
+                                    <div className="overflow-x-auto rounded-xl border border-slate-200">
+                                        <table className="w-full text-sm">
+                                            <thead className="bg-slate-50 text-xs text-warm-500">
+                                                <tr>
+                                                    <th className="px-3 py-2 text-left font-semibold">Grupo</th>
+                                                    <th className="px-3 py-2 text-left font-semibold">
+                                                        Plato costeado
+                                                    </th>
+                                                    <th className="px-3 py-2 text-right font-semibold">Costo</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-100">
+                                                {viendo.componentes.map((c) => (
+                                                    <tr key={c.grupo}>
+                                                        <td className="px-3 py-2 font-medium text-warm-900">
+                                                            {c.grupo}
+                                                        </td>
+                                                        <td className="px-3 py-2">
+                                                            {c.plato}
+                                                            {c.opciones > 1 && (
+                                                                <span className="ml-1 text-xs text-warm-500">
+                                                                    (el más caro de {c.opciones})
+                                                                </span>
+                                                            )}
+                                                        </td>
+                                                        <td className="px-3 py-2 text-right whitespace-nowrap">
+                                                            {c.sin_receta ? (
+                                                                <Badge variant="amber">Sin receta</Badge>
+                                                            ) : (
+                                                                soles(c.costo)
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                                <div
+                                    className={cn(
+                                        'overflow-x-auto rounded-xl border border-slate-200',
+                                        viendo.receta.length === 0 && 'hidden',
+                                    )}
+                                >
                                     <table className="w-full text-sm">
                                         <thead className="bg-slate-50 text-xs text-warm-500">
                                             <tr>

@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Check, QrCode, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Modal } from '@/components/ui';
+import { detalleElecciones, type Eleccion } from '@/lib/modificadores';
 
 export interface PedidoQr {
     id: number;
@@ -10,7 +11,14 @@ export interface PedidoQr {
     cliente_nombre: string | null;
     total: string;
     created_at: string;
-    items?: { id: number; nombre: string; cantidad: number; nota: string | null; precio: string }[];
+    items?: {
+        id: number;
+        nombre: string;
+        cantidad: number;
+        nota: string | null;
+        precio: string;
+        opciones: Eleccion[] | null;
+    }[];
 }
 
 const soles = (n: string | number) => `S/ ${Number(n).toFixed(2)}`;
@@ -82,6 +90,11 @@ export default function PedidosQrPorConfirmar({
                                     <li key={i.id} className="flex justify-between gap-3">
                                         <span>
                                             <strong>{i.cantidad}×</strong> {i.nombre}
+                                            {i.opciones && i.opciones.length > 0 && (
+                                                <span className="block text-xs text-slate-600">
+                                                    {detalleElecciones(i.opciones)}
+                                                </span>
+                                            )}
                                             {i.nota && <span className="block text-xs text-amber-700">{i.nota}</span>}
                                         </span>
                                         <span className="shrink-0 text-slate-600">

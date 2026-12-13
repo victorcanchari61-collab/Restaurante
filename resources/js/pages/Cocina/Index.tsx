@@ -6,6 +6,7 @@ import PageHeader from '@/components/PageHeader';
 import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
+import { type Eleccion } from '@/lib/modificadores';
 import { nombrePedido } from '@/lib/pedidos';
 import { usePermisos } from '@/lib/permisos';
 
@@ -16,6 +17,7 @@ interface Item {
     pedido_id: number;
     estacion_id: number | null;
     nombre: string;
+    opciones: Eleccion[] | null;
     cantidad: number;
     nota: string | null;
     comensal: number | null;
@@ -306,6 +308,15 @@ export default function CocinaIndex({ sucursal, sucursales, estaciones, items }:
                                                     >
                                                         {i.nombre}
                                                     </span>
+                                                    {i.opciones?.map((o, k) => (
+                                                        <span
+                                                            key={k}
+                                                            className="block text-sm leading-5 font-medium text-slate-700"
+                                                        >
+                                                            {o.opcion_id ? '· ' : `${o.grupo}: `}
+                                                            {o.nombre}
+                                                        </span>
+                                                    ))}
                                                     {i.nota && (
                                                         <span className="block text-sm font-medium text-amber-700">
                                                             “{i.nota}”

@@ -17,8 +17,10 @@ import (
 	"app/handlers/api/alertas"
 	"app/handlers/api/areas"
 	"app/handlers/api/asistencias"
+	"app/handlers/api/auditorias"
 	"app/handlers/api/bancos"
 	"app/handlers/api/bitacora"
+	"app/handlers/api/cadena"
 	"app/handlers/api/cajacierres"
 	"app/handlers/api/cajamovimientos"
 	"app/handlers/api/cajas"
@@ -26,10 +28,13 @@ import (
 	"app/handlers/api/cartaqr"
 	"app/handlers/api/categorias"
 	"app/handlers/api/certificados"
+	"app/handlers/api/checklists"
+	"app/handlers/api/checklistshoy"
 	"app/handlers/api/cierrescaja"
 	"app/handlers/api/clientes"
 	"app/handlers/api/cobros"
 	"app/handlers/api/cocina"
+	"app/handlers/api/combos"
 	"app/handlers/api/comensales"
 	"app/handlers/api/compraanulaciones"
 	"app/handlers/api/compradetracciones"
@@ -44,6 +49,8 @@ import (
 	"app/handlers/api/cupones"
 	"app/handlers/api/detracciones"
 	"app/handlers/api/empleados"
+	"app/handlers/api/encuestaenlaces"
+	"app/handlers/api/encuestas"
 	"app/handlers/api/envios"
 	"app/handlers/api/estaciones"
 	"app/handlers/api/facturacion"
@@ -69,11 +76,21 @@ import (
 	"app/handlers/api/mantenimientos"
 	"app/handlers/api/me"
 	"app/handlers/api/medioscobro"
+	"app/handlers/api/mermareportes"
+	"app/handlers/api/mermas"
 	"app/handlers/api/mesaestados"
 	"app/handlers/api/mesajuntas"
 	"app/handlers/api/mesaposiciones"
 	"app/handlers/api/mesaqr"
 	"app/handlers/api/mesas"
+	"app/handlers/api/metaavances"
+	"app/handlers/api/metas"
+	"app/handlers/api/modificadores"
+	"app/handlers/api/ordencompraanulaciones"
+	"app/handlers/api/ordencompraaprobaciones"
+	"app/handlers/api/ordencompraenvios"
+	"app/handlers/api/ordencomprarecepciones"
+	"app/handlers/api/ordenescompra"
 	"app/handlers/api/pedidos"
 	"app/handlers/api/pedidosqr"
 	"app/handlers/api/permisosusuario"
@@ -83,6 +100,8 @@ import (
 	"app/handlers/api/porcobrar"
 	"app/handlers/api/porcobraranulaciones"
 	"app/handlers/api/porpagar"
+	"app/handlers/api/preparados"
+	"app/handlers/api/producciones"
 	"app/handlers/api/productos"
 	"app/handlers/api/promociones"
 	"app/handlers/api/proveedores"
@@ -95,9 +114,11 @@ import (
 	"app/handlers/api/requerimientoatenciones"
 	"app/handlers/api/requerimientodecisiones"
 	"app/handlers/api/requerimientos"
+	"app/handlers/api/reservacategorias"
 	"app/handlers/api/reservaestados"
 	"app/handlers/api/reservas"
 	"app/handlers/api/roles"
+	"app/handlers/api/salones"
 	"app/handlers/api/series"
 	"app/handlers/api/solicitudespermiso"
 	"app/handlers/api/solicitudrespuestas"
@@ -108,7 +129,15 @@ import (
 	"app/handlers/api/tomacierres"
 	"app/handlers/api/tomaconteos"
 	"app/handlers/api/tomas"
+	"app/handlers/api/trasladoanulaciones"
+	"app/handlers/api/trasladoenvios"
+	"app/handlers/api/trasladorecepciones"
+	"app/handlers/api/traslados"
 	"app/handlers/api/tributos"
+	"app/handlers/api/turnoasignaciones"
+	"app/handlers/api/turnocoberturas"
+	"app/handlers/api/turnocopias"
+	"app/handlers/api/turnos"
 	"app/handlers/api/usuarios"
 	"app/handlers/api/ventas"
 	"app/handlers/api/zonas"
@@ -117,6 +146,7 @@ import (
 	"app/handlers/comprobantearchivos"
 	"app/handlers/descuentos"
 	"app/handlers/guiaarchivos"
+	"app/handlers/ordencompraarchivos"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
@@ -183,12 +213,28 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/inventario-movimientos", inventariomovimientos.Store).Name("api.inventario-movimientos.store")
 		route.Get("/sucursales/{sucursal}/lotes", lotes.Index).Name("api.lotes.index")
 		route.Post("/lotes/{lote}/baja", lotebajas.Store).Name("api.lote-bajas.store")
+		route.Get("/sucursales/{sucursal}/mermas", mermas.Index).Name("api.mermas.index")
+		route.Post("/sucursales/{sucursal}/mermas", mermas.Store).Name("api.mermas.store")
+		route.Get("/mermas/reporte", mermareportes.Index).Name("api.merma-reportes.index")
 		route.Get("/sucursales/{sucursal}/tomas-inventario", tomas.Index).Name("api.tomas.index")
 		route.Post("/sucursales/{sucursal}/tomas-inventario", tomas.Store).Name("api.tomas.store")
 		route.Get("/tomas-inventario/{toma}", tomaconteos.Show).Name("api.toma-conteos.show")
 		route.Put("/tomas-inventario/{toma}/conteo", tomaconteos.Update).Name("api.toma-conteos.update")
 		route.Post("/tomas-inventario/{toma}/cierre", tomacierres.Store).Name("api.toma-cierres.store")
 		route.Post("/tomas-inventario/{toma}/anulacion", tomaanulaciones.Store).Name("api.toma-anulaciones.store")
+		route.Get("/sucursales/{sucursal}/traslados", traslados.Index).Name("api.traslados.index")
+		route.Post("/sucursales/{sucursal}/traslados", traslados.Store).Name("api.traslados.store")
+		route.Get("/traslados/{traslado}", traslados.Show).Name("api.traslados.show")
+		route.Post("/traslados/{traslado}/envio", trasladoenvios.Store).Name("api.traslado-envios.store")
+		route.Post("/traslados/{traslado}/recepcion", trasladorecepciones.Store).Name("api.traslado-recepciones.store")
+		route.Post("/traslados/{traslado}/anulacion", trasladoanulaciones.Store).Name("api.traslado-anulaciones.store")
+		route.Get("/preparados", preparados.Index).Name("api.preparados.index")
+		route.Post("/preparados", preparados.Store).Name("api.preparados.store")
+		route.Put("/preparados/{preparado}", preparados.Update).Name("api.preparados.update")
+		route.Delete("/preparados/{preparado}", preparados.Destroy).Name("api.preparados.destroy")
+		route.Get("/sucursales/{sucursal}/produccion", producciones.Index).Name("api.producciones.index")
+		route.Post("/sucursales/{sucursal}/produccion", producciones.Store).Name("api.producciones.store")
+		route.Get("/produccion/{produccion}", producciones.Show).Name("api.producciones.show")
 
 		route.Get("/sucursales/{sucursal}/activos", activos.Index).Name("api.activos.index")
 		route.Post("/sucursales/{sucursal}/activos", activos.Store).Name("api.activos.store")
@@ -250,13 +296,45 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/sucursales/{sucursal}/planilla", planilla.Store).Name("api.planilla.store")
 		route.Post("/planilla/{pago}/anulacion", planillaanulaciones.Store).Name("api.planilla-anulaciones.store")
 
+		route.Get("/sucursales/{sucursal}/turnos", turnos.Index).Name("api.turnos.index")
+		route.Post("/sucursales/{sucursal}/turnos", turnos.Store).Name("api.turnos.store")
+		route.Put("/turnos/{turno}", turnos.Update).Name("api.turnos.update")
+		route.Delete("/turnos/{turno}", turnos.Destroy).Name("api.turnos.destroy")
+		route.Put("/turnos/{turno}/coberturas", turnocoberturas.Update).Name("api.turno-coberturas.update")
+		route.Get("/sucursales/{sucursal}/turno-asignaciones", turnoasignaciones.Index).Name("api.turno-asignaciones.index")
+		route.Put("/sucursales/{sucursal}/turno-asignaciones", turnoasignaciones.Update).Name("api.turno-asignaciones.update")
+		route.Post("/sucursales/{sucursal}/turno-copias", turnocopias.Store).Name("api.turno-copias.store")
+
+		route.Get("/checklists", checklists.Index).Name("api.checklists.index")
+		route.Post("/checklists", checklists.Store).Name("api.checklists.store")
+		route.Put("/checklists/{checklist}", checklists.Update).Name("api.checklists.update")
+		route.Delete("/checklists/{checklist}", checklists.Destroy).Name("api.checklists.destroy")
+		route.Get("/sucursales/{sucursal}/checklists-hoy", checklistshoy.Index).Name("api.checklists-hoy.index")
+		route.Get("/sucursales/{sucursal}/auditorias", auditorias.Index).Name("api.auditorias.index")
+		route.Post("/sucursales/{sucursal}/auditorias", auditorias.Store).Name("api.auditorias.store")
+		route.Get("/auditorias/{registro}", auditorias.Show).Name("api.auditorias.show")
+		route.Get("/sucursales/{sucursal}/encuestas", encuestas.Index).Name("api.encuestas.index")
+		route.Get("/pedidos/{pedido}/encuesta", encuestaenlaces.Show).Name("api.encuesta-enlaces.show")
+
+		route.Get("/cadena", cadena.Index).Name("api.cadena.index")
 		route.Get("/sucursales/{sucursal}/reportes", reportes.Show).Name("api.reportes.show")
+		route.Get("/sucursales/{sucursal}/metas", metas.Index).Name("api.metas.index")
+		route.Post("/sucursales/{sucursal}/metas", metas.Store).Name("api.metas.store")
+		route.Put("/metas/{meta}", metas.Update).Name("api.metas.update")
+		route.Delete("/metas/{meta}", metas.Destroy).Name("api.metas.destroy")
+		route.Get("/sucursales/{sucursal}/avance-metas", metaavances.Show).Name("api.meta-avances.show")
+		route.Get("/avance-metas", metaavances.Index).Name("api.meta-avances.index")
 
 		route.Get("/sucursales/{sucursal}/reservas", reservas.Index).Name("api.reservas.index")
 		route.Post("/sucursales/{sucursal}/reservas", reservas.Store).Name("api.reservas.store")
 		route.Put("/reservas/{reserva}", reservas.Update).Name("api.reservas.update")
 		route.Delete("/reservas/{reserva}", reservas.Destroy).Name("api.reservas.destroy")
 		route.Put("/reservas/{reserva}/estado", reservaestados.Update).Name("api.reserva-estados.update")
+		route.Get("/sucursales/{sucursal}/salones", salones.Index).Name("api.salones.index")
+		route.Get("/sucursales/{sucursal}/reserva-categorias", reservacategorias.Index).Name("api.reserva-categorias.index")
+		route.Post("/reserva-categorias", reservacategorias.Store).Name("api.reserva-categorias.store")
+		route.Put("/reserva-categorias/{categoria}", reservacategorias.Update).Name("api.reserva-categorias.update")
+		route.Delete("/reserva-categorias/{categoria}", reservacategorias.Destroy).Name("api.reserva-categorias.destroy")
 
 		route.Get("/clientes", clientes.Index).Name("api.clientes.index")
 		route.Post("/clientes", clientes.Store).Name("api.clientes.store")
@@ -291,6 +369,16 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/compras/{compra}/anulacion", compraanulaciones.Store).Name("api.compra-anulaciones.store")
 		route.Post("/compras/{compra}/detraccion", compradetracciones.Store).Name("api.compra-detracciones.store")
 		route.Post("/compras/{compra}/retencion", compraretenciones.Store).Name("api.compra-retenciones.store")
+		route.Get("/ordenes-compra", ordenescompra.Index).Name("api.ordenes-compra.index")
+		route.Post("/ordenes-compra", ordenescompra.Store).Name("api.ordenes-compra.store")
+		route.Get("/ordenes-compra/{orden}", ordenescompra.Show).Name("api.ordenes-compra.show")
+		route.Put("/ordenes-compra/{orden}", ordenescompra.Update).Name("api.ordenes-compra.update")
+		route.Delete("/ordenes-compra/{orden}", ordenescompra.Destroy).Name("api.ordenes-compra.destroy")
+		route.Get("/ordenes-compra/{orden}/pdf", ordencompraarchivos.Show).Name("api.orden-compra-archivos.show")
+		route.Post("/ordenes-compra/{orden}/aprobacion", ordencompraaprobaciones.Store).Name("api.orden-compra-aprobaciones.store")
+		route.Post("/ordenes-compra/{orden}/envio", ordencompraenvios.Store).Name("api.orden-compra-envios.store")
+		route.Post("/ordenes-compra/{orden}/recepciones", ordencomprarecepciones.Store).Name("api.orden-compra-recepciones.store")
+		route.Post("/ordenes-compra/{orden}/anulacion", ordencompraanulaciones.Store).Name("api.orden-compra-anulaciones.store")
 
 		route.Get("/sucursales/{sucursal}/requerimientos", requerimientos.Index).Name("api.requerimientos.index")
 		route.Post("/sucursales/{sucursal}/requerimientos", requerimientos.Store).Name("api.requerimientos.store")
@@ -308,6 +396,12 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/productos/{producto}", productos.Show).Name("api.productos.show")
 		route.Put("/productos/{producto}", productos.Update).Name("api.productos.update")
 		route.Delete("/productos/{producto}", productos.Destroy).Name("api.productos.destroy")
+		route.Put("/productos/{producto}/combo", combos.Update).Name("api.combos.update")
+		route.Get("/sucursales/{sucursal}/modificadores", modificadores.Index).Name("api.modificadores.index")
+		route.Post("/sucursales/{sucursal}/modificadores", modificadores.Store).Name("api.modificadores.store")
+		route.Get("/modificadores/{modificador}", modificadores.Show).Name("api.modificadores.show")
+		route.Put("/modificadores/{modificador}", modificadores.Update).Name("api.modificadores.update")
+		route.Delete("/modificadores/{modificador}", modificadores.Destroy).Name("api.modificadores.destroy")
 
 		route.Get("/sucursales/{sucursal}/costo-por-plato", foodcost.Index).Name("api.foodcost.index")
 		route.Get("/sucursales/{sucursal}/costo-por-plato/{producto}", foodcost.Show).Name("api.foodcost.show")

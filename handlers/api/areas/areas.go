@@ -40,9 +40,9 @@ func Store(r *web.Request) *web.Response {
 		return fail
 	}
 
-	form, err := areas.ValidarArea(r, sucursal.ID, nil)
-	if err != nil {
-		return web.Fail(err)
+	form, fail := areas.ValidarArea(r, sucursal.ID, nil)
+	if fail != nil {
+		return fail
 	}
 
 	area := models.Area{SucursalID: sucursal.ID}
@@ -64,9 +64,9 @@ func Update(r *web.Request) *web.Response {
 		return fail
 	}
 
-	form, err := areas.ValidarArea(r, area.SucursalID, &area)
-	if err != nil {
-		return web.Fail(err)
+	form, fail := areas.ValidarArea(r, area.SucursalID, &area)
+	if fail != nil {
+		return fail
 	}
 
 	form.Fill(&area)

@@ -23,6 +23,9 @@ const (
 	PagoMixto = "mixto"
 	// PagoCredito es la parte de una cuenta que el cliente queda debiendo: no entra a la caja.
 	PagoCredito = "credito"
+	// PagoAdelantoReserva es lo que el cliente pagó antes, al reservar: se aplica al cobro de su pedido y
+	// no entra otra vez a la caja (ya entró al recibirlo).
+	PagoAdelantoReserva = "adelanto"
 )
 
 var MetodosPago = []string{PagoEfectivo, PagoTarjeta, PagoYape, PagoPlin, PagoTransferencia}

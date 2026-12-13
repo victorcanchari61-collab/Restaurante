@@ -16,23 +16,36 @@ const (
 
 var AlcancesPromocion = []string{AlcanceTodo, AlcanceCategoria, AlcanceProducto}
 
-// Promocion se aplica sola al cobrar, a los platos pedidos dentro de sus días, horas y fechas.
+// Tipos de promoción: un porcentaje del plato, un precio fijo (los extras se cobran aparte) o 2x1.
+const (
+	PromocionPorcentaje = "porcentaje"
+	PromocionPrecioFijo = "precio_fijo"
+	PromocionDosPorUno  = "dos_por_uno"
+)
+
+var TiposPromocion = []string{PromocionPorcentaje, PromocionPrecioFijo, PromocionDosPorUno}
+
+// Promocion (happy hour) rebaja sola los platos pedidos dentro de sus días, horas y fechas, por
+// los canales elegidos (vacío, todos).
 type Promocion struct {
-	ID          int64           `json:"id"`
-	SucursalID  *int64          `json:"sucursal_id"`
-	Nombre      string          `json:"nombre"`
-	Porcentaje  numeric.Decimal `json:"porcentaje"`
-	Alcance     string          `json:"alcance"`
-	CategoriaID *int64          `json:"categoria_id"`
-	ProductoID  *int64          `json:"producto_id"`
-	Dias        *string         `json:"dias"`
-	HoraDesde   *string         `json:"hora_desde"`
-	HoraHasta   *string         `json:"hora_hasta"`
-	Desde       *date.Date      `json:"desde"`
-	Hasta       *date.Date      `json:"hasta"`
-	Activo      bool            `json:"activo"`
-	CreatedAt   time.Time       `json:"created_at"`
-	UpdatedAt   time.Time       `json:"updated_at"`
+	ID          int64            `json:"id"`
+	SucursalID  *int64           `json:"sucursal_id"`
+	Nombre      string           `json:"nombre"`
+	Tipo        string           `json:"tipo" db:",default"`
+	Porcentaje  numeric.Decimal  `json:"porcentaje"`
+	Precio      *numeric.Decimal `json:"precio"`
+	Alcance     string           `json:"alcance"`
+	Canales     *string          `json:"canales"`
+	CategoriaID *int64           `json:"categoria_id"`
+	ProductoID  *int64           `json:"producto_id"`
+	Dias        *string          `json:"dias"`
+	HoraDesde   *string          `json:"hora_desde"`
+	HoraHasta   *string          `json:"hora_hasta"`
+	Desde       *date.Date       `json:"desde"`
+	Hasta       *date.Date       `json:"hasta"`
+	Activo      bool             `json:"activo"`
+	CreatedAt   time.Time        `json:"created_at"`
+	UpdatedAt   time.Time        `json:"updated_at"`
 }
 
 func (Promocion) TableName() string {

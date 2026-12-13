@@ -8,11 +8,14 @@ import (
 
 	"app/handlers/areas"
 	"app/handlers/asistencias"
+	"app/handlers/empleados"
 	"app/handlers/reservas"
+	"app/handlers/turnos"
 	"app/models"
 )
 
-// Index devuelve las marcas de un día (?fecha=AAAA-MM-DD; por defecto hoy).
+// Index devuelve las marcas de un día (?fecha=AAAA-MM-DD; por defecto hoy) y cómo cumplió cada
+// empleado su turno de ese día.
 func Index(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.Can("asistencia.list")); err != nil {
 		return web.Fail(err)
@@ -23,12 +26,21 @@ func Index(r *web.Request) *web.Response {
 		return fail
 	}
 
-	lista, err := asistencias.DelDia(r, sucursal.ID, reservas.FechaDe(r))
+	fecha := reservas.FechaDe(r)
+	lista, err := asistencias.DelDia(r, sucursal.ID, fecha)
+	if err != nil {
+		return web.Fail(err)
+	}
+	personal, err := empleados.Listado(r, sucursal.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	puntualidad, err := turnos.Puntualidad(r, sucursal.ID, fecha, personal, lista)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return web.JSON(map[string]any{"data": lista})
+	return web.JSON(map[string]any{"data": lista, "puntualidad": puntualidad})
 }
 
 func Store(r *web.Request) *web.Response {

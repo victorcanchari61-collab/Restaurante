@@ -21,6 +21,7 @@ import (
 	"app/handlers/empleados"
 	"app/handlers/reservas"
 	"app/handlers/sucursalactiva"
+	"app/handlers/turnos"
 	"app/models"
 	"app/reglas"
 )
@@ -214,6 +215,10 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	puntualidad, err := turnos.Puntualidad(r, sucursal.ID, fecha, personal, asistencias)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	sucursalactiva.Recordar(r, sucursal.ID)
 
@@ -222,6 +227,7 @@ func Show(r *web.Request) *web.Response {
 		"sucursales":  sucursales,
 		"asistencias": asistencias,
 		"empleados":   personal,
+		"puntualidad": puntualidad,
 		"fecha":       fecha,
 		"hoy":         date.Of(models.Ahora()),
 	})

@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import Layout from '@/components/Layout';
 import SolicitarPermiso, { type PermisoNegado } from '@/components/permisos/SolicitarPermiso';
+import { VistaPdfHost } from '@/components/VistaPdf';
 import { useEnVivo } from '@/hooks/useEnVivo';
 import type { SharedProps } from '@/types';
 
@@ -43,6 +44,7 @@ export default function AppLayout({ children }: { title?: string; children: Reac
     return (
         <>
             <Layout>{children}</Layout>
+            <VistaPdfHost />
             {solicitud && <SolicitarPermiso negado={solicitud.negado} onCerrar={() => setSolicitud(null)} />}
             {toast && (
                 <div className="fixed right-4 bottom-20 z-[110] animate-[toast-in_0.25s_ease-out] rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white shadow-lg lg:bottom-4">

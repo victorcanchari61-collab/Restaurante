@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Clock, LogIn, LogOut, Pencil, UserX, Users } from 'lucide-react';
+import { AlarmClock, ChevronLeft, ChevronRight, Clock, LogIn, LogOut, Pencil, UserX, Users } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal } from '@/components/ui';
@@ -23,8 +23,16 @@ interface Marca {
     salida: string | null;
 }
 
+interface Puntualidad {
+    empleado_id: number;
+    turno: { nombre: string; inicio: string; fin: string; tolerancia: number } | null;
+    estado: 'puntual' | 'tardanza' | 'falta' | 'pendiente' | 'descanso' | 'sin_turno';
+    minutos_tarde: number;
+}
+
 interface Fila extends Empleado {
     marca?: Marca;
+    puntualidad?: Puntualidad;
 }
 
 interface Props {
@@ -32,6 +40,7 @@ interface Props {
     sucursales: { id: number; nombre: string }[];
     asistencias: Marca[];
     empleados: Empleado[];
+    puntualidad: Puntualidad[];
     fecha: string;
     hoy: string;
 }
@@ -42,7 +51,27 @@ function mover(fecha: string, dias: number) {
     return d.toISOString().slice(0, 10);
 }
 
-export default function AsistenciaIndex({ sucursal, sucursales, asistencias, empleados, fecha, hoy }: Props) {
+const PUNTUALIDAD: Record<
+    Puntualidad['estado'],
+    { label: string; variant: 'green' | 'amber' | 'red' | 'gray' | 'blue' }
+> = {
+    puntual: { label: 'Puntual', variant: 'green' },
+    tardanza: { label: 'Tardanza', variant: 'amber' },
+    falta: { label: 'Falta', variant: 'red' },
+    pendiente: { label: 'Por llegar', variant: 'blue' },
+    descanso: { label: 'Descanso', variant: 'gray' },
+    sin_turno: { label: 'Sin turno', variant: 'gray' },
+};
+
+export default function AsistenciaIndex({
+    sucursal,
+    sucursales,
+    asistencias,
+    empleados,
+    puntualidad,
+    fecha,
+    hoy,
+}: Props) {
     const puede = usePermisos();
     const [corrigiendo, setCorrigiendo] = useState<Fila | null>(null);
     const correccion = useForm({ entrada: '', salida: '' });
@@ -51,7 +80,11 @@ export default function AsistenciaIndex({ sucursal, sucursales, asistencias, emp
     const base = `/sucursales/${sucursal.id}/asistencia`;
 
     const filas: Fila[] = empleados
-        .map((e) => ({ ...e, marca: asistencias.find((a) => a.empleado_id === e.id) }))
+        .map((e) => ({
+            ...e,
+            marca: asistencias.find((a) => a.empleado_id === e.id),
+            puntualidad: puntualidad.find((p) => p.empleado_id === e.id),
+        }))
         .filter((f) => f.activo || f.marca);
 
     function irA(dia?: string) {
@@ -85,7 +118,9 @@ export default function AsistenciaIndex({ sucursal, sucursales, asistencias, emp
                 Boolean(f.marca && !f.marca.salida),
             ),
             tarjeta('Ya salieron', LogOut, 'neutro', (f) => Boolean(f.marca?.salida)),
-            tarjeta('Sin marcar', UserX, 'rojo', (f) => !f.marca),
+            tarjeta('Tardanzas', AlarmClock, 'ambar', (f) => f.puntualidad?.estado === 'tardanza'),
+            tarjeta('Faltas', UserX, 'rojo', (f) => f.puntualidad?.estado === 'falta'),
+            tarjeta('Sin marcar', UserX, 'neutro', (f) => !f.marca),
         ],
     };
 
@@ -100,6 +135,22 @@ export default function AsistenciaIndex({ sucursal, sucursales, asistencias, emp
             label: 'Cargo',
             getSearchValue: (f: Fila) => CARGOS[f.cargo] ?? f.cargo,
             render: (f: Fila) => CARGOS[f.cargo] ?? f.cargo,
+        },
+        {
+            key: 'turno',
+            label: 'Turno',
+            getSearchValue: (f: Fila) => f.puntualidad?.turno?.nombre ?? '',
+            render: (f: Fila) =>
+                f.puntualidad?.turno ? (
+                    <span className="whitespace-nowrap">
+                        {f.puntualidad.turno.nombre}{' '}
+                        <span className="text-xs text-warm-500">
+                            {f.puntualidad.turno.inicio}–{f.puntualidad.turno.fin}
+                        </span>
+                    </span>
+                ) : (
+                    '—'
+                ),
         },
         { key: 'entrada', label: 'Entrada', render: (f: Fila) => f.marca?.entrada ?? '—' },
         { key: 'salida', label: 'Salida', render: (f: Fila) => f.marca?.salida ?? '—' },
@@ -119,6 +170,22 @@ export default function AsistenciaIndex({ sucursal, sucursales, asistencias, emp
                 ) : (
                     <Badge variant="green">{esHoy ? 'Trabajando' : 'Sin salida'}</Badge>
                 ),
+        },
+        {
+            key: 'puntualidad',
+            label: 'Puntualidad',
+            getSearchValue: (f: Fila) => (f.puntualidad ? PUNTUALIDAD[f.puntualidad.estado].label : ''),
+            render: (f: Fila) => {
+                const p = f.puntualidad;
+                if (!p) return '—';
+                const { label, variant } = PUNTUALIDAD[p.estado];
+                return (
+                    <Badge variant={variant}>
+                        {label}
+                        {p.estado === 'tardanza' && ` · ${p.minutos_tarde} min`}
+                    </Badge>
+                );
+            },
         },
         {
             type: 'actions',

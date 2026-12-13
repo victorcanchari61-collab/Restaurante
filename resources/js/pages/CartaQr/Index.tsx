@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { ExternalLink, Power, Printer, QrCode, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import PageHeader from '@/components/PageHeader';
+import { abrirPdf } from '@/components/VistaPdf';
 import { Button, Modal } from '@/components/ui';
 import SucursalDePagina from '@/components/SucursalDePagina';
 import { cn } from '@/components/ui/cn';
@@ -41,7 +42,16 @@ export default function Index({ sucursal, sucursales, areas, general }: Props) {
     const [regenerar, setRegenerar] = useState<MesaQR | null>(null);
 
     const hoja = (area?: number) =>
-        window.open(`/sucursales/${sucursal.id}/carta-qr/hoja${area ? `?area=${area}` : ''}`, '_blank', 'noopener');
+        abrirPdf({
+            titulo: 'Hoja de QR de mesas',
+            formatos: [
+                {
+                    key: 'a4',
+                    label: 'A4',
+                    url: `/sucursales/${sucursal.id}/carta-qr/hoja${area ? `?area=${area}` : ''}`,
+                },
+            ],
+        });
 
     function confirmarRegenerar() {
         if (!regenerar) return;

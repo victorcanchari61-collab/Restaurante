@@ -188,31 +188,56 @@ func FacturacionDe(ctx context.Context, sucursalID int64) (Facturacion, error) {
 
 // Calcular reparte el descuento entre los platos y saca el valor sin IGV y el impuesto de cada uno.
 // Los precios de la carta ya incluyen el IGV: el total del comprobante es exactamente lo que se cobra.
+// Lo que rebaja una promoción (happy hour) va en la línea de su plato; el resto del descuento se
+// reparte en proporción a lo que queda de cada uno.
 func Calcular(items []models.PedidoItem, descuento, tasa numeric.Decimal) []models.ComprobanteLinea {
-	var suma numeric.Decimal
-	for _, i := range items {
-		suma = suma.Add(i.Subtotal())
+	netos := make([]numeric.Decimal, len(items))
+	var promocion, suma numeric.Decimal
+	for k, i := range items {
+		promocion = promocion.Add(i.PromocionDescuento)
+		netos[k] = i.Subtotal().Sub(i.PromocionDescuento)
+	}
+	resto := descuento.Sub(promocion)
+	if resto.Sign() < 0 {
+		// El descuento no incluye las rebajas guardadas (cobro anterior a ellas): se reparte todo.
+		resto = descuento
+		for k, i := range items {
+			netos[k] = i.Subtotal()
+		}
+	}
+	for _, n := range netos {
+		suma = suma.Add(n)
 	}
 
 	lineas := make([]models.ComprobanteLinea, 0, len(items))
 	repartido := numeric.Decimal{}
 	for k, i := range items {
-		total := i.Subtotal()
-		if descuento.Sign() > 0 && suma.Sign() > 0 {
-			parte := descuento.Mul(total).Div(suma, 2)
+		total := netos[k]
+		if resto.Sign() > 0 && suma.Sign() > 0 {
+			parte := resto.Mul(total).Div(suma, 2)
 			if k == len(items)-1 {
-				parte = descuento.Sub(repartido)
+				parte = resto.Sub(repartido)
 			}
 			repartido = repartido.Add(parte)
 			total = total.Sub(parte)
 		}
-		l := Linea(i.Nombre, "NIU", numeric.FromInt(int64(i.Cantidad)), total, tasa)
+		l := Linea(descripcion(i), "NIU", numeric.FromInt(int64(i.Cantidad)), total, tasa)
 		codigo := fmt.Sprintf("P%d", i.ProductoID)
 		l.Codigo = &codigo
 		lineas = append(lineas, l)
 	}
 
 	return lineas
+}
+
+// descripcion es el plato con lo elegido ("Lomo saltado (3/4, +Queso)"), recortado a lo que cabe en la línea.
+func descripcion(i models.PedidoItem) string {
+	texto := []rune(i.Descripcion())
+	if len(texto) > 500 {
+		return string(texto[:499]) + "…"
+	}
+
+	return string(texto)
 }
 
 // Linea arma una línea gravada desde su total con IGV: el valor sin IGV, el impuesto y los precios unitarios.

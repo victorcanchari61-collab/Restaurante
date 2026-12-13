@@ -20,6 +20,7 @@ import (
 	"app/handlers/bancos"
 	"app/handlers/cajas"
 	"app/handlers/compras"
+	"app/handlers/ordenescompra"
 	"app/inventario"
 	"app/models"
 	"app/reglas"
@@ -89,11 +90,15 @@ func Anular(r *web.Request) (models.Compra, *web.Response) {
 			}
 		}
 
-		return model.Update(ctx, &compra, db.Values{
+		if err := model.Update(ctx, &compra, db.Values{
 			"estado":           models.CompraAnulada,
 			"anulada_en":       time.Now(),
 			"motivo_anulacion": motivo,
-		})
+		}); err != nil {
+			return err
+		}
+
+		return ordenescompra.CompraAnulada(ctx, compra.ID)
 	})
 	if err != nil {
 		return compra, web.Fail(err)

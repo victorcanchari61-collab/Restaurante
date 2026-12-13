@@ -1,15 +1,24 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ChevronRight, Minus, Plus, ShoppingBag, StickyNote, Trash2, UtensilsCrossed, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import ElegirOpciones from '@/components/ElegirOpciones';
 import { cn } from '@/components/ui/cn';
 import CartaLayout from '@/layouts/CartaLayout';
 import { leerUltimoPedido, guardarUltimoPedido, soles, type UltimoPedido } from '@/lib/cartaQr';
+import {
+    claveElegido,
+    detalleElecciones,
+    eleccionesDe,
+    elegidoInicial,
+    faltaPorElegir,
+    precioConExtras,
+    tieneOpciones,
+    type Elegido,
+    type PlatoElegible,
+} from '@/lib/modificadores';
 
-interface Plato {
-    id: number;
-    nombre: string;
+interface Plato extends PlatoElegible {
     descripcion: string | null;
-    precio: string;
 }
 
 interface Seccion {
@@ -31,7 +40,12 @@ interface Linea {
     plato: Plato;
     cantidad: number;
     nota: string;
+    /** Lo elegido de sus opciones; el precio ya suma los extras. */
+    elegido: Elegido;
+    precio: number;
 }
+
+const sinOpciones: Elegido = { opciones: [], componentes: [] };
 
 export default function Show({ token, sucursal, mesa, acepta_pedidos, carta, limites }: Props) {
     const [lineas, setLineas] = useState<Linea[]>([]);
@@ -41,6 +55,7 @@ export default function Show({ token, sucursal, mesa, acepta_pedidos, carta, lim
     const [enviando, setEnviando] = useState(false);
     const [activa, setActiva] = useState<number | null>(carta[0]?.id ?? null);
     const [ultimo, setUltimo] = useState<UltimoPedido | null>(null);
+    const [eligiendo, setEligiendo] = useState<{ plato: Plato; elegido: Elegido } | null>(null);
     const secciones = useRef(new Map<number, HTMLElement>());
     const ruta = `/carta/${token}`;
 
@@ -63,15 +78,18 @@ export default function Show({ token, sucursal, mesa, acepta_pedidos, carta, lim
     }, [carta]);
 
     const platos = lineas.reduce((s, l) => s + l.cantidad, 0);
-    const total = lineas.reduce((s, l) => s + l.cantidad * Number(l.plato.precio), 0);
-    const cantidadDe = (id: number) => lineas.find((l) => l.plato.id === id)?.cantidad ?? 0;
+    const total = lineas.reduce((s, l) => s + l.cantidad * l.precio, 0);
+    const cantidadDe = (id: number) => lineas.filter((l) => l.plato.id === id).reduce((n, l) => n + l.cantidad, 0);
+    const falta = eligiendo ? faltaPorElegir(eligiendo.plato, eligiendo.elegido) : null;
 
-    function cambiar(plato: Plato, delta: number) {
+    /** Suma o resta uno del plato con lo elegido (sin opciones, si no tiene). */
+    function cambiar(plato: Plato, delta: number, elegido: Elegido = sinOpciones) {
+        const clave = claveElegido(elegido);
         setLineas((actuales) => {
-            const i = actuales.findIndex((l) => l.plato.id === plato.id);
+            const i = actuales.findIndex((l) => l.plato.id === plato.id && claveElegido(l.elegido) === clave);
             if (i === -1) {
                 return delta > 0 && actuales.length < limites.lineas
-                    ? [...actuales, { plato, cantidad: 1, nota: '' }]
+                    ? [...actuales, { plato, cantidad: 1, nota: '', elegido, precio: precioConExtras(plato, elegido) }]
                     : actuales;
             }
             const cantidad = Math.min(limites.cantidad, actuales[i].cantidad + delta);
@@ -81,8 +99,15 @@ export default function Show({ token, sucursal, mesa, acepta_pedidos, carta, lim
         });
     }
 
-    function anotar(id: number, nota: string) {
-        setLineas((actuales) => actuales.map((l) => (l.plato.id === id ? { ...l, nota } : l)));
+    /** En la carta: un plato con opciones se elige primero; uno sin ellas suma o resta directo. */
+    function tocarEnCarta(plato: Plato, delta: number) {
+        if (delta > 0 && tieneOpciones(plato)) setEligiendo({ plato, elegido: elegidoInicial(plato) });
+        else if (delta < 0 && tieneOpciones(plato)) setAbierto(true);
+        else cambiar(plato, delta);
+    }
+
+    function anotar(i: number, nota: string) {
+        setLineas((actuales) => actuales.map((l, j) => (j === i ? { ...l, nota } : l)));
     }
 
     function irA(id: number) {
@@ -99,6 +124,8 @@ export default function Show({ token, sucursal, mesa, acepta_pedidos, carta, lim
                     producto_id: l.plato.id,
                     cantidad: l.cantidad,
                     nota: l.nota.trim() || null,
+                    opciones: l.elegido.opciones,
+                    componentes: l.elegido.componentes,
                 })),
             },
             {
@@ -188,7 +215,7 @@ export default function Show({ token, sucursal, mesa, acepta_pedidos, carta, lim
                                     plato={p}
                                     cantidad={cantidadDe(p.id)}
                                     puedePedir={acepta_pedidos}
-                                    onCambiar={(delta) => cambiar(p, delta)}
+                                    onCambiar={(delta) => tocarEnCarta(p, delta)}
                                 />
                             ))}
                         </ul>
@@ -208,6 +235,52 @@ export default function Show({ token, sucursal, mesa, acepta_pedidos, carta, lim
                         </span>
                         <span className="font-extrabold">{soles(total)}</span>
                     </button>
+                </div>
+            )}
+
+            {eligiendo && (
+                <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50">
+                    <button
+                        type="button"
+                        aria-label="Cerrar"
+                        className="absolute inset-0 cursor-default"
+                        onClick={() => setEligiendo(null)}
+                    />
+                    <div className="relative flex max-h-[90vh] w-full max-w-xl flex-col rounded-t-3xl bg-white shadow-2xl">
+                        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                            <h2 className="text-lg font-extrabold">{eligiendo.plato.nombre}</h2>
+                            <button
+                                type="button"
+                                onClick={() => setEligiendo(null)}
+                                className="cursor-pointer rounded-full p-1.5 text-slate-500 hover:bg-slate-100"
+                                aria-label="Cerrar"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+                        <div className="flex-1 overflow-y-auto px-5 py-4">
+                            <ElegirOpciones
+                                plato={eligiendo.plato}
+                                elegido={eligiendo.elegido}
+                                tono="rose"
+                                onChange={(elegido) => setEligiendo({ ...eligiendo, elegido })}
+                            />
+                        </div>
+                        <div className="border-t border-slate-100 p-4">
+                            {falta && <p className="mb-2 text-center text-xs text-amber-700">{falta}</p>}
+                            <button
+                                type="button"
+                                disabled={falta !== null}
+                                onClick={() => {
+                                    cambiar(eligiendo.plato, 1, eligiendo.elegido);
+                                    setEligiendo(null);
+                                }}
+                                className="w-full cursor-pointer rounded-2xl bg-rose-600 py-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                Agregar {soles(precioConExtras(eligiendo.plato, eligiendo.elegido))}
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 
@@ -244,18 +317,24 @@ export default function Show({ token, sucursal, mesa, acepta_pedidos, carta, lim
                                 <p className="py-6 text-center text-sm text-slate-500">Tu pedido está vacío.</p>
                             )}
                             {lineas.map((l, i) => (
-                                <div key={l.plato.id} className="space-y-2 border-b border-slate-100 pb-4">
+                                <div
+                                    key={`${l.plato.id}-${claveElegido(l.elegido)}`}
+                                    className="space-y-2 border-b border-slate-100 pb-4"
+                                >
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="min-w-0">
                                             <p className="font-semibold">{l.plato.nombre}</p>
-                                            <p className="text-sm text-slate-500">
-                                                {soles(Number(l.plato.precio) * l.cantidad)}
-                                            </p>
+                                            {(l.elegido.opciones.length > 0 || l.elegido.componentes.length > 0) && (
+                                                <p className="text-xs text-slate-600">
+                                                    {detalleElecciones(eleccionesDe(l.plato, l.elegido))}
+                                                </p>
+                                            )}
+                                            <p className="text-sm text-slate-500">{soles(l.precio * l.cantidad)}</p>
                                         </div>
                                         <Cantidad
                                             cantidad={l.cantidad}
                                             maximo={limites.cantidad}
-                                            onCambiar={(delta) => cambiar(l.plato, delta)}
+                                            onCambiar={(delta) => cambiar(l.plato, delta, l.elegido)}
                                         />
                                     </div>
                                     <label className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
@@ -263,7 +342,7 @@ export default function Show({ token, sucursal, mesa, acepta_pedidos, carta, lim
                                         <input
                                             value={l.nota}
                                             maxLength={120}
-                                            onChange={(e) => anotar(l.plato.id, e.target.value)}
+                                            onChange={(e) => anotar(i, e.target.value)}
                                             placeholder="Nota (sin cebolla, término medio…)"
                                             className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400"
                                         />

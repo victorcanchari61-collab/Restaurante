@@ -23,6 +23,14 @@ export interface Area {
     orden: number;
     activo: boolean;
     mesas: Mesa[] | null;
+    /** Un salón privado se reserva entero, con su aforo; alquiler y consumo mínimo son opcionales. */
+    privado?: boolean;
+    capacidad?: number | null;
+    alquiler?: string | null;
+    consumo_minimo?: string | null;
+    /** El área que la agrupa ("Piso 2" de sus salones). */
+    padre_id?: number | null;
+    padre?: { id: number; nombre: string } | null;
 }
 
 // Mismas medidas que el servidor (mesaposiciones.AnchoPlano / AltoPlano). LADO incluye las sillas.

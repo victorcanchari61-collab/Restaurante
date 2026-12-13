@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/numeric"
 )
 
@@ -87,22 +88,28 @@ const (
 var EnCocina = []string{ItemEnviado, ItemPreparando, ItemListo}
 
 type PedidoItem struct {
-	ID           int64           `json:"id"`
-	PedidoID     int64           `json:"pedido_id"`
-	ProductoID   int64           `json:"producto_id"`
-	EstacionID   *int64          `json:"estacion_id"`
-	Nombre       string          `json:"nombre"`
-	Precio       numeric.Decimal `json:"precio"`
-	Cantidad     int             `json:"cantidad"`
-	Nota         *string         `json:"nota"`
-	Comensal     *int            `json:"comensal"`
-	Ronda        int             `json:"ronda"`
-	Estado       string          `json:"estado"`
-	PreparandoEn *time.Time      `json:"preparando_en"`
-	ListoEn      *time.Time      `json:"listo_en"`
-	EntregadoEn  *time.Time      `json:"entregado_en"`
-	CreatedAt    time.Time       `json:"created_at"`
-	UpdatedAt    time.Time       `json:"updated_at"`
+	ID         int64           `json:"id"`
+	PedidoID   int64           `json:"pedido_id"`
+	ProductoID int64           `json:"producto_id"`
+	EstacionID *int64          `json:"estacion_id"`
+	Nombre     string          `json:"nombre"`
+	Precio     numeric.Decimal `json:"precio"`
+	// Por dónde entró (mesa, llevar, delivery, qr) y la promoción que le toca: lo que descuenta
+	// del subtotal. Se recalcula con cada ronda y al cobrar.
+	Canal              *string              `json:"canal"`
+	Promocion          *string              `json:"promocion"`
+	PromocionDescuento numeric.Decimal      `json:"promocion_descuento"`
+	Opciones           *db.JSON[[]Eleccion] `json:"opciones"`
+	Cantidad           int                  `json:"cantidad"`
+	Nota               *string              `json:"nota"`
+	Comensal           *int                 `json:"comensal"`
+	Ronda              int                  `json:"ronda"`
+	Estado             string               `json:"estado"`
+	PreparandoEn       *time.Time           `json:"preparando_en"`
+	ListoEn            *time.Time           `json:"listo_en"`
+	EntregadoEn        *time.Time           `json:"entregado_en"`
+	CreatedAt          time.Time            `json:"created_at"`
+	UpdatedAt          time.Time            `json:"updated_at"`
 
 	Pedido   *Pedido   `json:"pedido,omitzero" model:"belongs_to"`
 	Estacion *Estacion `json:"estacion,omitzero" model:"belongs_to"`
@@ -114,4 +121,17 @@ func (PedidoItem) TableName() string {
 
 func (i PedidoItem) Subtotal() numeric.Decimal {
 	return i.Precio.Mul(numeric.FromInt(int64(i.Cantidad)))
+}
+
+func (i PedidoItem) Elecciones() []Eleccion {
+	if i.Opciones == nil {
+		return nil
+	}
+
+	return i.Opciones.V
+}
+
+// Descripcion es el nombre del plato con lo elegido, como sale en el comprobante.
+func (i PedidoItem) Descripcion() string {
+	return Describir(i.Nombre, i.Elecciones())
 }

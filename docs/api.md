@@ -86,6 +86,7 @@ Lo que necesita atención en las sucursales del usuario (solo la suya si tiene u
 | `mantenimiento_vencido` | critica | Planes de mantenimiento activos, de bienes que no están de baja, con `proxima_en` pasada | `mantenimiento.list` |
 | `mantenimiento_por_vencer` | advertencia | Planes de mantenimiento activos que tocan hoy o en los próximos 3 días | `mantenimiento.list` |
 | `pedidos_qr` | advertencia | Pedidos de la carta QR `pendiente` (esperan que el mozo los confirme o rechace); `link` al salón | `pedido.create` |
+| `encuestas_bajas` | advertencia | Encuestas de clientes con puntaje 2 o menos en los últimos 3 días; `link` a la lista filtrada | `encuesta.list` |
 
 ## Sucursales
 
@@ -210,6 +211,11 @@ Un usuario con sucursal asignada solo ve la suya; las demás responden `404`.
 | DELETE | `/mesas/{id}/juntas` | `mesa.estado` | `204` |
 
 Campos del área: `nombre` (obligatorio, único en la sucursal), `orden` (número) y `activo`.
+Además, para los **salones privados** (se reservan enteros, ver [Reservas](#reservas)):
+
+- `privado` (`true`/`false`): el área es un salón privado. Con `privado`, `capacidad` (aforo, 1 a 1000) es obligatoria; `alquiler` y `consumo_minimo` (montos fijos, informativos en la reserva) son opcionales. Sin `privado`, los tres se guardan `null`.
+- `padre_id` (opcional): el área que la agrupa, de la misma sucursal (`"Piso 2"` y sus cuatro salones). Un solo nivel: el padre no puede estar dentro de otra área, ni un área que ya agrupa a otras puede entrar en otra (`422` en `padre_id`). El `GET` trae cada área con su `padre`.
+- Un salón privado puede tener mesas o no.
 Campos de la mesa: `numero` (obligatorio, único en el área), `capacidad` (1 a 50) y `forma` (`cuadrada`, `rectangular` o `redonda`).
 En el plano la rectangular ocupa el doble de ancho (180 × 90); las otras, 90 × 90.
 Una mesa nueva empieza `libre` y con su código QR encendido (`qr_activo`, ver [Carta QR](#carta-qr-y-pedidos-desde-la-mesa)). `estado` acepta `libre`, `ocupada` o `reservada`.
@@ -244,20 +250,67 @@ Deben ser libres, de la misma área y no tener otras unidas. Cada mesa unida tra
 | POST | `/sucursales/{id}/productos` | `producto.create` | `201` |
 | PUT | `/productos/{id}` | `producto.edit` | `200` |
 | DELETE | `/productos/{id}` | `producto.delete` | `204` |
-| POST | `/sucursales/{id}/carta-copia` | `producto.copiar` | `201`, `{ data: { categorias, estaciones, productos, recetas, omitidos } }` |
+| POST | `/sucursales/{id}/carta-copia` | `producto.copiar` | `201`, `{ data: { categorias, estaciones, productos, recetas, modificadores, combos, omitidos } }` |
 
 - Un usuario con sucursal fija recibe `404` en la carta (o un producto, categoría o estación) de otra sucursal.
 - Campos de la estación: `nombre` (obligatorio, no se repite en la sucursal) y `activo`.
 - Campos de la categoría: `nombre` (obligatorio, no se repite en la sucursal), `orden` y `activo`.
-- Copiar carta: `{ "origen_id": 2 }`, otra sucursal que el usuario pueda ver (`422` en `origen_id` si no). Agrega a la sucursal de la ruta las estaciones, categorías y productos (con precio y receta) que le falten; lo que ya tiene con el mismo nombre no se toca y cuenta en `omitidos` (productos). `recetas` es cuántos productos llegaron con receta; sus insumos quedan asignados a la sucursal de la ruta.
+- Copiar carta: `{ "origen_id": 2 }`, otra sucursal que el usuario pueda ver (`422` en `origen_id` si no). Agrega a la sucursal de la ruta las estaciones, categorías, grupos de modificadores (con sus opciones) y productos que le falten; lo que ya tiene con el mismo nombre no se toca y cuenta en `omitidos` (productos). Cada producto nuevo llega con su precio, sus precios por canal, tipo y horario (`dias`, `hora_desde`, `hora_hasta`), su receta, sus grupos de modificadores y, si es combo, sus platos (grupos, orden y extra; un plato que el destino ya tenía con el mismo nombre se usa tal cual). `recetas` es cuántos productos llegaron con receta, `modificadores` cuántos grupos se crearon y `combos` cuántos combos llegaron con sus platos; los insumos de recetas y opciones quedan asignados a la sucursal de la ruta.
 
 Campos del producto:
 - `categoria_id` (obligatorio, de la misma sucursal; si no, `422`).
 - `estacion_id` (`null` si no se prepara, como una gaseosa; de la misma sucursal o `422`).
 - `nombre` (obligatorio, no se repite en la sucursal).
 - `descripcion`.
-- `precio` (obligatorio, texto como `"38.50"`).
+- `precio` (obligatorio, texto como `"38.50"`): el del salón (mesa).
+- `precios` (opcional): `{ "llevar": "30.00", "delivery": "32.00", "qr": null }`, el precio para llevar, delivery y en la carta QR; `null` o vacío es el mismo del salón. Si la clave no viene, no cambian. Se guardan y responden como `precio_llevar`, `precio_delivery` y `precio_qr` (`null` = el del salón). `422` en `precios.llevar`… si es negativo o no es número.
 - `activo`.
+- `tipo`: `simple` (por defecto) o `combo` (ver Combos). Un producto que va dentro de un combo no puede ser combo (`422` en `tipo`).
+- `dias` (lista del 1 = lunes al 7 = domingo; vacía es todos) y `hora_desde` / `hora_hasta` (`"12:00"`, vacío es sin límite; desde > hasta cruza la medianoche): cuándo se vende, como un menú del día. Fuera de ese horario no sale en la carta (POS ni QR) y pedirlo responde `422` en `items.N.producto_id`. Se guardan como `"dias": "1,2,3"`, `null` si es todos los días.
+- `modificadores`: ids de grupos de modificadores de la carta de la misma sucursal (`422` en `modificadores.N` si no). Reemplaza los asignados; `[]` los quita.
+- `tipo`, `dias`, `hora_desde`, `hora_hasta` y `modificadores` son opcionales al editar: si la clave no viene, no cambian.
+- `GET`, `POST` y `PUT` de un producto responden con sus `modificadores` (grupos, sin opciones) y sus `componentes` (platos del combo, con su `producto`). `DELETE` responde `422` en `producto` si el producto va dentro de un combo.
+
+### Modificadores
+
+Grupos de opciones que se eligen al pedir un plato: "Término de la carne" (obligatorio, elige 1: 3/4, medio, bien cocido), "Adicionales" (hasta 3, con precio extra: queso +S/ 3), "Sin…" (sin cebolla, gratis). Cada grupo es de la carta de una sucursal y se asigna a muchos productos (campo `modificadores` del producto).
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/modificadores` | `modificador.list` | `200`, grupos de la sucursal (obligatorios primero) con `opciones` y `productos_count` |
+| GET | `/modificadores/{id}` | `modificador.list` | `200`, `{ data: grupo }` con `opciones` |
+| POST | `/sucursales/{id}/modificadores` | `modificador.create` | `201`, `{ data: grupo }` |
+| PUT | `/modificadores/{id}` | `modificador.edit` | `200`, `{ data: grupo }` |
+| DELETE | `/modificadores/{id}` | `modificador.delete` | `204`; se quita de los productos (lo ya pedido no cambia) |
+
+```json
+{ "nombre": "Adicionales", "minimo": 0, "maximo": 3, "obligatorio": false,
+  "opciones": [ { "id": 4, "nombre": "Queso", "precio": "3.00", "insumo_id": 7, "cantidad": "0.050", "activo": true },
+                { "nombre": "Huevo", "precio": "2", "activo": true } ] }
+```
+
+- `nombre` obligatorio (hasta 100, no se repite en la sucursal). `maximo` de 1 a 30; `minimo` de 0 a 30 y no mayor que `maximo` (`422` en `minimo`).
+- Reglas al pedir: si `obligatorio`, hay que elegir al menos max(`minimo`, 1); si no, se puede no elegir nada, pero si se elige algo vale el `minimo`. Nunca más de `maximo`. El mínimo no puede pasar de las opciones activas.
+- `opciones` (1 a 30): `nombre` (no se repite en el grupo), `precio` extra (0 o más), `activo` (las inactivas no se ofrecen). Opcional: `insumo_id` (asignado a la sucursal) y `cantidad` (> 0, en la unidad del insumo) que se descuenta del stock por cada plato pedido con esa opción.
+- Al editar, la opción con `id` se edita (`422` en `opciones.N.id` si no es del grupo), la que no trae `id` se crea y la que no viene se borra.
+
+### Combos y menú del día
+
+Un producto con `tipo: "combo"` lleva otros platos de la carta, por grupos: un grupo con un solo plato es fijo; con varios, al pedir se elige uno ("Entrada": causa o tequeños). Se cobra el precio del combo más el `extra` del plato elegido.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| PUT | `/productos/{id}/combo` | `producto.edit` | `200`, `{ data: producto }` con sus `componentes` |
+
+```json
+{ "grupos": [ { "nombre": "Entrada", "platos": [ { "producto_id": 3 }, { "producto_id": 4, "extra": "2.00" } ] },
+              { "nombre": "Fondo", "platos": [ { "producto_id": 5 } ] } ] }
+```
+
+- Reemplaza los platos del combo. `422` en `grupos` si el producto no es combo. Hasta 10 grupos (`nombre` obligatorio, no se repite) de 1 a 20 platos: de la carta de la misma sucursal, que no sean combos ni se repitan en el grupo (`422` en `grupos.N.platos.M.producto_id`).
+- Cada componente: `{ "id": 9, "combo_id": 6, "grupo": "Entrada", "orden": 0, "producto_id": 4, "extra": "2.00", "producto": {...} }`. Lo que sigue en el mismo grupo conserva su `id` al volver a guardar.
+- Al pedir el combo se descuenta su receta (si tiene) y la de cada plato elegido.
+- Food cost de un combo: su receta (si tiene) más la de cada grupo: la del plato fijo o, en un grupo a elegir, la del plato **más caro de preparar** (el peor caso). Ver Costo por plato.
 
 ### Costo por plato (food cost)
 
@@ -289,6 +342,7 @@ Un plato:
 - `nivel`: `objetivo` (food cost hasta el objetivo), `cerca` (hasta 10 puntos encima), `sobre` (más arriba, o sin precio) o `sin_receta`.
 - Sin receta: `sin_receta: true`, `costo` `"0.00"`, `margen` y `food_cost` `null`. Con precio 0, `food_cost` es `null`.
 - `insumo_sin_costo: true` si algún insumo de la receta tiene costo 0 (su línea trae `sin_costo: true`): el costo real es mayor.
+- Combos: además traen `componentes`, cada grupo con el plato que se costea: `[ { "grupo": "Entrada", "plato": "Causa", "opciones": 2, "costo": "3.10", "sin_receta": false } ]`. En un grupo a elegir (`opciones` > 1) se toma el plato activo más caro de preparar. El `costo` del combo suma su receta y la de cada grupo; queda `sin_receta` solo si ni el combo ni sus platos tienen receta.
 
 `resumen` cuenta solo los productos activos:
 - `objetivo` e `impuesto` de la sucursal.
@@ -306,7 +360,7 @@ El flujo del mesero:
 3. Envía rondas de platos a cocina.
 4. Pide la cuenta.
 
-Para mostrar la carta usa `GET /sucursales/{id}/categorias` y ofrece solo los productos con `activo: true`. Un plato de la carta de otra sucursal responde `422` en `items.N.producto_id`.
+Para mostrar la carta usa `GET /sucursales/{id}/categorias` y ofrece solo los productos con `activo: true` (y dentro de sus `dias`/horas). Cada producto trae sus `modificadores` (con `opciones` activas) y, si es combo, sus `componentes` (con `producto`): si tiene alguno, pide al mesero que elija antes de agregarlo. Un plato de la carta de otra sucursal responde `422` en `items.N.producto_id`.
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
@@ -325,8 +379,16 @@ Cambiar comensales: el mismo cuerpo `{ "personas": 4, "ninos": 1 }`. Si un comen
 Enviar a cocina:
 
 ```json
-{ "items": [ { "producto_id": 5, "cantidad": 2, "nota": "uno sin cebolla", "comensal": 2 } ] }
+{ "items": [ { "producto_id": 5, "cantidad": 2, "nota": "uno sin cebolla", "comensal": 2, "opciones": [7, 9] },
+             { "producto_id": 6, "cantidad": 1, "componentes": [12] } ] }
 ```
+
+- `opciones` (opcional, hasta 30): ids de opciones de los grupos de modificadores del producto. Se validan las reglas de cada grupo (obligatorio, mínimo, máximo) y que cada opción sea del producto y esté activa: si no, `422` en `items.N.opciones` ("Elige Término.", "Elige como máximo 2 en Adicionales."…).
+- `componentes` (solo combos, hasta 20): ids de componentes del combo, uno por grupo; los grupos de un solo plato se eligen solos. `422` en `items.N.componentes` si falta o sobra alguno, si el plato no está a la venta o si el producto no es combo.
+- El precio de cada plato es el de la carta **en el canal del pedido** (salón: `precio`; para llevar: `precio_llevar`; delivery: `precio_delivery`; si no tiene, el del salón) más los extras de lo elegido; nunca el que mande el cliente. Los extras de las opciones son iguales en todos los canales.
+- Cada plato guarda su `canal` (`mesa`, `llevar`, `delivery` o `qr` si vino de la carta QR) y la promoción que le toca: `promocion` (nombre o `null`) y `promocion_descuento` (lo que rebaja de su subtotal, `"0.00"` si nada). Se recalculan con cada ronda (un 2x1 se completa con otra ronda) y al cobrar. Ver Promociones.
+- Cada plato guarda en `opciones` la copia de lo elegido: `[ { "componente_id": 12, "producto_id": 3, "grupo": "Entrada", "nombre": "Causa", "precio": "0.00" }, { "opcion_id": 9, "grupo": "Adicionales", "nombre": "Queso", "precio": "3.00" } ]` (primero los platos del combo, luego las opciones); `null` si no se eligió nada. La cocina (KDS) lo recibe igual. En el comprobante la línea sale como "Lomo saltado (3/4, +Queso)".
+- Al enviar se descuenta la receta del plato, la de cada plato elegido del combo y el insumo de cada opción que gaste uno.
 
 - `comensal` (opcional) es para quién es el plato: de 1 a `personas`; sin él, es para la mesa (compartir). Los últimos `ninos` números son los niños.
 
@@ -355,7 +417,7 @@ No son de la API: son páginas web para el celular del cliente.
 | GET | `/mi-pedido/{codigo}` | Cómo va el pedido; la página se vuelve a pedir sola cada 10 segundos |
 
 - El token de la mesa sale en su QR. Cada sucursal tiene además un QR general (`/carta/{token}` de la sucursal) que **solo muestra** la carta.
-- Cuerpo del pedido: `{ "cliente": "Ana", "items": [ { "producto_id": 5, "cantidad": 2, "nota": "sin cebolla" } ] }`. `cliente` es opcional (hasta 60 letras); `nota` hasta 120.
+- Cuerpo del pedido: `{ "cliente": "Ana", "items": [ { "producto_id": 5, "cantidad": 2, "nota": "sin cebolla", "opciones": [7] } ] }`. `cliente` es opcional (hasta 60 letras); `nota` hasta 120. `opciones` y `componentes` siguen las mismas reglas que al enviar a cocina (`422` en `items.N.opciones` / `items.N.componentes`); cada plato del pedido QR guarda su precio **de la carta QR** (`precio_qr` del producto o, si no tiene, el del salón) con extras y la copia de lo elegido en `opciones`, y al confirmarlo se vuelve a validar con la carta del momento.
 - Límites: hasta 20 platos distintos, de 1 a 10 de cada uno y 30 en total por pedido; una mesa junta como mucho 3 pedidos `pendiente`; 10 envíos por minuto por IP (luego `429`). Un producto inactivo responde `422` en `items.N.producto_id`.
 - Si la sucursal apagó los pedidos (`carta_pedidos: false`) la carta se ve igual pero no recibe pedidos (`422` en `items`).
 - Estados que ve el cliente: `pendiente` → `confirmado` → `preparando` (algún plato en cocina) → `listo` (todos listos) → `servido` (todos entregados); o `rechazado` (con `motivo`), o `anulado` si se anularon todos sus platos.
@@ -375,7 +437,7 @@ No son de la API: son páginas web para el celular del cliente.
   "items": [ { "id": 1, "producto_id": 5, "nombre": "Lomo saltado", "precio": "25.00", "cantidad": 2, "nota": "sin cebolla" } ] }
 ```
 
-- **Confirmar**: cuerpo opcional `{ "personas": 3 }` (de 0 a 50), que solo se usa si la mesa no tenía pedido y hay que abrirlo (sin él, 1 persona). Los platos se envían a cocina como una ronda del pedido abierto de la mesa (o de la mesa principal, si está unida a otra), con el precio actual de la carta. El pedido QR pasa a `confirmado` con su `pedido_id` y `ronda`.
+- **Confirmar**: cuerpo opcional `{ "personas": 3 }` (de 0 a 50), que solo se usa si la mesa no tenía pedido y hay que abrirlo (sin él, 1 persona). Los platos se envían a cocina como una ronda del pedido abierto de la mesa (o de la mesa principal, si está unida a otra), con el precio actual de la carta QR y `canal` `qr`. El pedido QR pasa a `confirmado` con su `pedido_id` y `ronda`.
 - `422` en `pedido` si ya se confirmó o rechazó, o si la mesa ya pidió la cuenta; `422` en `items.N.producto_id` si un producto dejó de estar a la venta (en ese caso, recházalo).
 - **Rechazar**: `{ "motivo": "Se acabó el lomo" }` (obligatorio, hasta 150). El cliente lo ve en su pantalla.
 - Un pedido QR de otra sucursal responde `404`.
@@ -445,7 +507,7 @@ Registrar: `{ "insumo_id": 1, "tipo": "entrada" | "salida" | "ajuste", "cantidad
 
 - `entrada` suma y `salida` resta. En ambas `cantidad` debe ser mayor que 0, y en `salida` el motivo es obligatorio.
 - `ajuste`: `cantidad` es lo contado. El movimiento guarda la diferencia.
-- Cada movimiento trae `cantidad` (con signo) y `saldo` (lo que quedó). El `tipo` puede ser además `venta` o `merma`.
+- Cada movimiento trae `cantidad` (con signo) y `saldo` (lo que quedó). El `tipo` puede ser además `venta`, `merma`, `traslado` o `produccion`.
 
 ### Lotes y vencimientos
 
@@ -457,8 +519,38 @@ Cada entrada crea un lote. Lo que sale (salida, ajuste a la baja o venta) se gas
 | POST | `/lotes/{id}/baja` | `stock.movimiento` | `201`, `{ data: movimiento }` |
 
 - Lote: `{ id, insumo_id, codigo, vence_en, cantidad_inicial, cantidad, costo, insumo }`.
-- Baja: `{ "motivo": "Vencido" }`. Saca lo que queda del lote como `merma`. Si el lote ya está en cero responde `422`.
+- Baja: `{ "motivo": "Vencido" }`. Saca lo que queda del lote como `merma` y la registra en [Mermas](#mermas) (motivo `vencido` si el lote ya venció, si no `otro`, con el texto como `nota`). Si el lote ya está en cero responde `422`.
 - El insumo tiene `perecible` (boolean) en su formulario.
+
+### Mermas
+
+Lo que se pierde en una sucursal, con su motivo. Sale del stock como movimiento `merma` al costo de los lotes de donde sale.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/mermas` | `merma.list` | `200`, `{ data: [merma], filtros }` con `user`, `lote` e `items` (con `insumo`), de la más nueva (hasta 1000) |
+| POST | `/sucursales/{id}/mermas` | `merma.create` | `201`, `{ data: merma }` |
+| GET | `/mermas/reporte` | `merma.list` | `200`, `{ data: reporte, filtros }` |
+
+Filtros (query, en los dos GET): `desde` y `hasta` (`AAAA-MM-DD`; por defecto los últimos 30 días), `motivo` e `insumo` (id; las mermas que gastaron ese insumo). El reporte suma las sucursales del usuario; un usuario sin sucursal fija puede pedir una con `?sucursal=3`.
+
+Registrar:
+
+```json
+{ "insumo_id": 7, "lote_id": 31, "cantidad": "2.5", "motivo": "mal_estado", "nota": "Humedad" }
+```
+
+```json
+{ "producto_id": 12, "cantidad": "2", "motivo": "preparacion_incorrecta" }
+```
+
+- `motivo`: `vencido`, `mal_estado`, `preparacion_incorrecta`, `devolucion_cliente`, `accidente` u `otro` (este exige `nota`). `cantidad` mayor que 0.
+- Un insumo (`insumo_id`) o un plato (`producto_id`, de la sucursal y con receta), no los dos (`422` en `producto_id`). El plato gasta su receta por cada porción; sin receta, `422` en `producto_id`.
+- `lote_id` (opcional, solo con insumo): sale de ese lote de la sucursal (si no es de ese insumo: `422` en `lote_id`). Sin él, sale primero lo que vence antes.
+- Sin stock suficiente no se registra nada: `422` en `cantidad` ("No alcanza el stock: solo hay 15 kg de Arroz." o "El lote elegido solo tiene 7 kg.").
+- Cada insumo gastado queda en el kardex con motivo "Merma #id: Mal estado · Humedad".
+- Merma: `{ id, sucursal_id, user_id, insumo_id, producto_id, lote_id, descripcion, unidad, cantidad, motivo, nota, costo, created_at }`. `costo` es lo que valía lo perdido. Ítem: `{ insumo_id, movimiento_id, cantidad, costo }`.
+- Reporte: `{ total, veces, por_motivo: [{ motivo, veces, costo }], por_insumo: [{ insumo_id, nombre, unidad, cantidad, costo }], por_sucursal: [{ sucursal_id, nombre, veces, costo }] }`, de mayor a menor costo.
 
 ### Tomas de inventario (conteo físico)
 
@@ -497,6 +589,90 @@ Cerrar (sin cuerpo):
 - Sin ningún insumo contado, o si la toma no está `en_curso`: `422` en `toma`.
 
 Anular: `{ "motivo": "Se contó mal" }`. Solo una toma `en_curso` (si no, `422` en `motivo`); lo contado se descarta y el stock no cambia.
+
+### Traslados entre sucursales
+
+Una sucursal manda insumos a otra. El traslado nace como **borrador** (no toca el stock); al **enviarse** sale del stock del origen y al **recibirse** entra al del destino con lo que de verdad llegó.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/traslados` | `traslado.list` | `200`, `{ data: [traslado] }`: los que salen de la sucursal y los ya enviados que llegan a ella (los 300 últimos), con `origen`, `destino`, `user`, `enviador`, `receptor`, `anulador` e `items` (con `insumo` y `lote`) |
+| POST | `/sucursales/{id}/traslados` | `traslado.create` | `201`, `{ data: traslado }` |
+| GET | `/traslados/{id}` | `traslado.list` | `200`, `{ data: traslado }` |
+| POST | `/traslados/{id}/envio` | `traslado.create` | `200`, `{ data: traslado }` |
+| POST | `/traslados/{id}/recepcion` | `traslado.recibir` | `200`, `{ data: traslado }` |
+| POST | `/traslados/{id}/anulacion` | `traslado.anular` | `200`, `{ data: traslado }` |
+
+Crear (desde la sucursal de origen de la ruta):
+
+```json
+{
+  "destino_id": 2,
+  "requerimiento_id": null,
+  "nota": "Camión de la mañana",
+  "enviar": true,
+  "items": [{ "insumo_id": 7, "cantidad": "8" }, { "insumo_id": 9, "lote_id": 31, "cantidad": "2.5" }]
+}
+```
+
+- `destino_id`: otra sucursal (la misma: `422` en `destino_id`). `items` de 1 a 100, sin repetir insumo, `cantidad` mayor que 0 (`422` en `items.N.cantidad`). Los insumos deben estar asignados al origen (`422` en `items.N.insumo_id`).
+- `lote_id` (opcional): sale de ese lote del origen (si no es de ese insumo en el origen: `422` en `items.N.lote_id`). Sin él, sale primero lo que vence antes, como toda salida.
+- `enviar: true` lo crea y lo envía de una vez; si no se puede enviar (falta stock), responde `422` y no queda nada creado. Sin `enviar` queda en `borrador`.
+- `requerimiento_id` (opcional): un requerimiento **aprobado** de otra sucursal que el traslado atiende. Su sucursal es el destino (`destino_id` puede omitirse; si viene otra: `422` en `destino_id`). Los ítems cuyo insumo pide el requerimiento quedan ligados a su ítem (`requerimiento_item_id`).
+
+**Enviar** (sin cuerpo; solo la sucursal de origen, solo un `borrador`, si no `422` en `traslado`):
+
+- Con el stock bloqueado, revisa que haya de cada insumo lo que se manda (y que el lote elegido lo tenga): si no, `422` en `items.N.cantidad` ("Solo hay 15 kg de Arroz.") y no se mueve nada.
+- Registra en el origen un movimiento `traslado` (negativo) con motivo "Traslado #id a {destino}".
+- Cada ítem guarda `costo`: lo que costaba por unidad lo que salió, según el costo de los lotes de donde salió (lo que no tenía lote o costo, al costo del insumo); `vence_en`: el vencimiento más cercano de esos lotes; y `codigo`, si salió de un solo lote. `total` es el valor de lo enviado.
+- Si atiende un requerimiento, este debe seguir `aprobado` (si no, `422` en `requerimiento_id`) y pasa a `atendido`.
+
+**Recibir** (solo la sucursal de destino, solo un traslado `enviado`, si no `422` en `traslado`):
+
+```json
+{ "nota": "Un saco roto", "items": [{ "id": 15, "cantidad_recibida": "7" }] }
+```
+
+- Los ítems que no se mencionan llegaron completos. `cantidad_recibida` de 0 hasta lo enviado (más: `422` en `items.N.cantidad_recibida`); un ítem de otro traslado: `422` en `items.N.id`.
+- Lo recibido entra al destino como movimiento `traslado` (motivo "Traslado #id de {origen}") y como un lote nuevo con el `costo`, `vence_en` y `codigo` con que salió. Los insumos quedan asignados al destino.
+- Lo que no llegó es faltante: ya salió del origen y no vuelve a ningún stock. `faltante` es su valor (cantidad × costo). Por ítem, faltante = `cantidad` − `cantidad_recibida`.
+- Si atiende un requerimiento, sus ítems ligados guardan `cantidad_recibida`.
+
+**Anular:** `{ "motivo": "Se canceló el pedido" }` (obligatorio). Solo la sucursal de origen y solo un traslado `borrador` o `enviado` (si no, `422` en `motivo`). Si ya se había enviado, lo enviado vuelve al origen (movimiento `traslado` con motivo "Anulación del traslado #id", como lote al costo y vencimiento con que salió) y el requerimiento que atendía vuelve a `aprobado`.
+
+- Traslado: `{ id, origen_id, destino_id, requerimiento_id, estado, nota, total, faltante, enviado_por, enviado_en, recibido_por, recibido_en, nota_recepcion, anulado_por, anulado_en, motivo_anulacion }`. `estado`: `borrador`, `enviado`, `recibido` o `anulado`.
+- Ítem: `{ id, insumo_id, requerimiento_item_id, lote_id, cantidad, costo, vence_en, codigo, cantidad_recibida }`.
+- Un traslado que ni sale ni (ya enviado) llega a una sucursal del usuario da `404`. Un borrador no lo ve el destino.
+
+### Producción y preparados
+
+Un **preparado** (salsa, masa, porciones) es un insumo del catálogo que se produce con otros según su receta: los ingredientes de una tanda rinden `rendimiento` unidades del preparado. Cualquier sucursal puede producir (la cocina central es la que lo hace a diario) y luego lo despacha con un traslado.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/preparados` | `produccion.list` | `200`, `{ data: [preparado] }` con `insumo` e `ingredientes` (con `insumo`), por nombre |
+| POST | `/preparados` | `produccion.edit` | `201`, `{ data: preparado }` |
+| PUT | `/preparados/{id}` | `produccion.edit` | `200`, `{ data: preparado }` |
+| DELETE | `/preparados/{id}` | `produccion.edit` | `204`. Quita la receta; el insumo y lo producido quedan |
+| GET | `/sucursales/{id}/produccion` | `produccion.list` | `200`, `{ data: [producción] }` (las 300 últimas, con `insumo`, `user` e `insumos`) |
+| POST | `/sucursales/{id}/produccion` | `produccion.create` | `201`, `{ data: producción }` |
+| GET | `/produccion/{id}` | `produccion.list` | `200`, `{ data: producción }` |
+
+Receta: `{ "insumo_id": 12, "rendimiento": "5", "nota": "Reposar 2 h", "ingredientes": [{ "insumo_id": 3, "cantidad": "2" }, { "insumo_id": 4, "cantidad": "6" }] }`.
+
+- `insumo_id` es el insumo que se produce (solo al crear; al editar no cambia). Un insumo tiene a lo más una receta (`422` en `insumo_id`).
+- `rendimiento` mayor que 0, en la unidad del preparado. `ingredientes` de 1 a 50, sin repetir, sin el propio preparado (`422` en `ingredientes.N.insumo_id`), `cantidad` mayor que 0 (en la unidad del ingrediente, para una tanda).
+- Si el insumo del preparado aún no tiene costo, toma el de la receta: Σ(cantidad × costo del ingrediente) / rendimiento.
+
+Producir: `{ "preparado_id": 1, "cantidad": "10", "merma": "1", "vence_en": "2026-12-20", "codigo": "M-1", "nota": null }`.
+
+- `cantidad` (mayor que 0) es lo que se manda a producir: de cada ingrediente se gasta `cantidad del ingrediente × cantidad / rendimiento`. `merma` (opcional, menor que `cantidad`, si no `422` en `merma`) es lo que se pierde: entra al stock `producido = cantidad − merma`.
+- Si el preparado es `perecible`, `vence_en` es obligatorio; no puede haber pasado.
+- Con el stock bloqueado, revisa que alcancen los ingredientes de la sucursal: si no, `422` en `cantidad` ("Falta stock de Harina (hay 6, se necesitan 8 kg).") y no se mueve nada.
+- Los ingredientes salen como movimiento `produccion` (salen primero los lotes que vencen antes) y el preparado entra como movimiento `produccion` y un lote nuevo con `vence_en` y `codigo`. El preparado queda asignado a la sucursal. Motivo: "Producción #id: {preparado}".
+- `costo_total` es lo que costaron los ingredientes gastados (cada parte al costo de su lote; sin lote o costo, al del insumo) y `costo_unitario = costo_total / producido` (la merma encarece lo producido). Ese costo es el del lote y pasa a ser el costo del insumo del preparado, que es el que usa el [costo por plato](#costo-por-plato-food-cost) de los productos que lo llevan en su receta.
+- Producción: `{ id, sucursal_id, insumo_id, rendimiento, cantidad, merma, producido, costo_total, costo_unitario, vence_en, codigo, nota, lote_id, insumo, user, insumos }`; cada elemento de `insumos` es lo gastado: `{ insumo_id, cantidad, costo, subtotal, insumo }`.
+- Una producción no se anula: lo producido puede haberse vendido o trasladado ya. Para corregir, un ajuste de stock.
 
 ### Guías de remisión (remitente)
 
@@ -847,7 +1023,7 @@ Todos llevan `operacion`, el N° de operación del banco (hasta 40 caracteres; s
 - Transferencia: `{ "origen_id": 1, "destino_id": 2, "monto": "200", "fecha": null, "concepto": null, "operacion": "001235" }`. Crea la salida y la entrada, unidas por `pareja_id`, con el mismo N° de operación.
 - Depósito de caja: `{ "sucursal_id": 1, "monto": "300", "concepto": null, "operacion": "001236" }`. Saca el efectivo de la caja abierta de esa sucursal y lo pone en la cuenta. Sin caja abierta, `422` en `sucursal_id`. A una bóveda solo desde la caja de su sucursal (`422` en `sucursal_id`).
 - Depositar la bóveda al banco es una transferencia de la bóveda a la cuenta del banco, con su N° de operación.
-- `origen`: `manual`, `transferencia`, `deposito`, `venta` (cobro por un medio; trae `pago_id`), `nota` (devolución o cobro de una nota de crédito o débito), `compra`, `gasto`, `cierre` o `apertura` (efectivo de un cierre o una apertura de caja que entra o sale de la bóveda; trae `caja_id`).
+- `origen`: `manual`, `transferencia`, `deposito`, `venta` (cobro por un medio; trae `pago_id`), `nota` (devolución o cobro de una nota de crédito o débito), `compra`, `gasto`, `cierre` o `apertura` (efectivo de un cierre o una apertura de caja que entra o sale de la bóveda; trae `caja_id`), `reserva` (adelanto de una [reserva](#reservas) y su devolución).
 - Anular (sin cuerpo): todos menos `compra` y `gasto`, que se anulan al anular la compra o el gasto, y `cierre` y `apertura`, que no se anulan. Una `transferencia` anula sus dos lados; un `deposito` devuelve el efectivo a la caja si sigue abierta.
 
 **Pagar desde una cuenta**
@@ -931,6 +1107,7 @@ La compra al contado, el gasto y el pago al personal pueden pagarse con varios m
 - Marcar: `{ "empleado_id": 3 }`, a la hora actual. La primera marca del día es la `entrada` y la segunda, la `salida`; una tercera da `422`.
 - `/mi-asistencia` (sin cuerpo) marca al empleado unido al usuario del token. Si no hay uno, `422` en `empleado_id`.
 - Corregir: `{ "entrada": "09:00", "salida": "18:00" }` (`salida` puede ser `null`).
+- El `GET` trae también `puntualidad`: por cada empleado de la sucursal, `{ empleado_id, turno, estado, minutos_tarde }` según su [turno](#turnos-y-horario-semanal) de ese día. `estado`: `puntual`, `tardanza` (entró más de `tolerancia` minutos después del inicio), `falta` (tenía turno y no marcó: un día pasado, o hoy pasada la tolerancia), `pendiente` (hoy, aún dentro de la tolerancia), `descanso` o `sin_turno`.
 
 ### Pagos al personal
 
@@ -961,6 +1138,178 @@ La compra al contado, el gasto y el pago al personal pueden pagarse con varios m
 - Anular (`{ "motivo": "..." }`) anula su gasto. Si es un sueldo, sus adelantos vuelven a quedar pendientes. Un adelanto ya descontado no se anula: primero se anula el sueldo.
 - Los gastos de un pago al personal no se anulan desde Gastos (`422`).
 
+### Turnos y horario semanal
+
+Los turnos de cada sucursal (Mañana 07:00–15:00), cuánta gente de cada cargo necesita cada uno y, semana a semana (de lunes a domingo), qué turno o descanso le toca a cada empleado. La asistencia se compara contra este horario.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/turnos` | `turno.list` | `200`, `{ data: [turno] }` con `coberturas`, por hora de inicio |
+| POST | `/sucursales/{id}/turnos` | `turno.create` | `201`, `{ data: turno }` |
+| PUT | `/turnos/{id}` | `turno.edit` | `200`, `{ data: turno }` |
+| DELETE | `/turnos/{id}` | `turno.delete` | `204` |
+| PUT | `/turnos/{id}/coberturas` | `turno.edit` | `200`, `{ data: turno }` con `coberturas` |
+| GET | `/sucursales/{id}/turno-asignaciones?semana=2026-12-09` | `turno.list` | `200`, `{ data: semana }` |
+| PUT | `/sucursales/{id}/turno-asignaciones` | `turno.asignar` | `200`, `{ data: semana }` |
+| POST | `/sucursales/{id}/turno-copias` | `turno.asignar` | `200`, `{ data: semana, copiadas: 5 }` |
+
+**Turno**
+
+```json
+{ "nombre": "Mañana", "inicio": "07:00", "fin": "15:00", "tolerancia": 10, "activo": true }
+```
+
+- `inicio` y `fin` en `HH:MM`; si `fin` es antes que `inicio`, el turno termina al día siguiente. Iguales: `422` en `fin`.
+- `tolerancia`: minutos de gracia para entrar (0 a 120).
+- El nombre no se repite en la sucursal. Un turno que ya está en el horario no se borra (`422` en `turno`): se desactiva. Un turno inactivo no se puede asignar ni se copia.
+
+**Cobertura mínima** (reemplaza la del turno)
+
+```json
+{ "coberturas": [
+  { "cargo": "mozo", "dia": 0, "minimo": 2 },
+  { "cargo": "cajero", "dia": 0, "minimo": 1 },
+  { "cargo": "mozo", "dia": 7, "minimo": 1 }
+] }
+```
+
+- `dia`: `0` todos los días; `1` (lunes) a `7` (domingo). Lo de un día manda sobre lo de todos los días. `minimo` de 0 a 99.
+- Un mismo cargo y día dos veces: `422` en `coberturas.N.cargo`.
+
+**Semana**
+
+```json
+{
+  "desde": "2026-12-07",
+  "hasta": "2026-12-13",
+  "asignaciones": [{ "id": 1, "empleado_id": 3, "fecha": "2026-12-07", "turno_id": 2 }],
+  "faltantes": [{ "fecha": "2026-12-07", "turno_id": 2, "turno": "Mañana", "cargo": "cajero", "minimo": 1, "asignados": 0 }]
+}
+```
+
+- `semana` (cualquier día; por defecto hoy) se lleva a su lunes. `turno_id: null` es descanso; un día sin asignación no está en la lista.
+- `faltantes` son los avisos de cobertura: por día, por turno activo y por cargo, cuando los asignados (empleados de ese cargo con ese turno) no llegan al mínimo. Ordenados por fecha, hora del turno y cargo.
+
+**Asignar** (por celdas)
+
+```json
+{ "asignaciones": [
+  { "empleado_id": 3, "fecha": "2026-12-07", "turno_id": 2 },
+  { "empleado_id": 4, "fecha": "2026-12-07", "descanso": true },
+  { "empleado_id": 5, "fecha": "2026-12-08" }
+] }
+```
+
+- Con `turno_id`, ese turno; sin turno y con `descanso: true`, descanso; sin ninguno, se borra lo que había. Un empleado tiene una sola asignación por día. Hasta 500 celdas por vez.
+- El empleado y el turno deben ser de la sucursal (`422` en `asignaciones.N.empleado_id` / `asignaciones.N.turno_id`); a un empleado inactivo no se le da turno. Responde la semana de la primera celda.
+
+**Copiar la semana anterior**: `{ "semana": "2026-12-14" }` copia lo de la semana anterior siete días adelante, **solo en las celdas vacías** (lo ya asignado no cambia), sin empleados inactivos ni turnos desactivados. Si la semana anterior no tiene horario, `422` en `semana`.
+
+## Calidad: checklists y auditorías
+
+### Plantillas de checklist
+
+Son un catálogo de la empresa asignado a sucursales, como [insumos y proveedores](#catálogo-de-la-empresa-asignado-a-sucursales) (mismas reglas de `sucursales` y `?sucursal=`).
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/checklists` | `checklist.list` | `200`, `{ data: [checklist] }` con `items` (en orden), `sucursales` y `registros_count` |
+| POST | `/checklists` | `checklist.create` | `201`, `{ data: checklist }` |
+| PUT | `/checklists/{id}` | `checklist.edit` | `200`, `{ data: checklist }` |
+| DELETE | `/checklists/{id}` | `checklist.delete` | `204` |
+
+```json
+{
+  "nombre": "Apertura de cocina",
+  "tipo": "apertura",
+  "frecuencia": "diario",
+  "activo": true,
+  "sucursales": [1, 2],
+  "items": [
+    { "texto": "¿Pisos limpios?", "tipo": "si_no", "requerido": true },
+    { "texto": "Temperatura de cámara", "tipo": "numero", "minimo": "0", "maximo": "5", "unidad": "°C", "requerido": true },
+    { "texto": "Comentario", "tipo": "texto", "requerido": false }
+  ]
+}
+```
+
+- `tipo`: `apertura`, `cierre`, `limpieza`, `inocuidad` u `otro`. `frecuencia`: `diario`, `semanal` o `libre` (cuando toque).
+- `items` (1 a 100) en el orden en que se llenan; al editar se reemplazan todos. `tipo` del ítem: `si_no` (cumple con sí), `numero` (cumple dentro de `minimo`/`maximo`, ambos opcionales; sin rango no se evalúa) o `texto` (no se evalúa). Solo los números guardan rango y `unidad`. `minimo` mayor que `maximo`: `422` en `items.N.maximo`.
+- Un checklist ya llenado no se borra (`422` en `checklist`): se desactiva. No hay fotos (el sistema aún no guarda imágenes).
+
+### Checklists de la sucursal
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/checklists-hoy` | `auditoria.list` | `200`, `{ data: [checklist] }` activos y asignados, con `items`, `ultimo` (registro) y `pendiente` |
+| GET | `/sucursales/{id}/auditorias` | `auditoria.list` | `200`, `{ data: [registro] }` con `user` (los últimos 500) |
+| POST | `/sucursales/{id}/auditorias` | `auditoria.registrar` | `201`, `{ data: registro }` con `respuestas` |
+| GET | `/auditorias/{id}` | `auditoria.list` | `200`, `{ data: registro }` con `user` y `respuestas` |
+
+- `pendiente`: el diario si no se llenó hoy; el semanal si no se llenó esta semana (desde el lunes); el libre, nunca.
+- Historial: filtros `desde`, `hasta` (`AAAA-MM-DD`), `checklist_id` e `incumplidos=1` (puntaje menor que 100).
+
+**Llenar**
+
+```json
+{
+  "checklist_id": 4,
+  "fecha": "2026-12-10",
+  "observacion": "Se llamó al técnico",
+  "respuestas": [
+    { "item_id": 10, "si": true },
+    { "item_id": 11, "numero": "7.5" },
+    { "item_id": 12, "respuesta": "Sin novedad" }
+  ]
+}
+```
+
+- El checklist debe estar activo y asignado a la sucursal (`422` en `checklist_id`). `fecha`: por defecto hoy, no futura. Queda quién lo llenó (`user_id`) y cuándo (`created_at`).
+- Cada ítem obligatorio debe venir respondido según su tipo (`si`, `numero` o `respuesta`): `422` en `respuestas.N.<campo>` (o en `respuestas` si el ítem no vino). Un `item_id` de otro checklist: `422` en `respuestas.N.item_id`.
+- Se califica: `evaluados` (sí/no respondidos y números con rango), `cumplidos`, `fuera_de_rango` (números fuera de su rango) y `puntaje` = cumplidos / evaluados × 100, con 2 decimales (100 si nada se evalúa). Cada respuesta trae `cumple` (`true`, `false` o `null` si no se evalúa).
+- Cada respuesta guarda copia del ítem (`texto`, `tipo`, `minimo`, `maximo`, `unidad`): cambiar la plantilla no cambia lo ya llenado.
+
+### Encuestas de clientes
+
+Después de pagar, el cliente califica su visita desde el QR que sale en el **ticket** del comprobante (y en la pantalla de la caja al cobrar). No inicia sesión: la URL lleva un token por pedido firmado con la `APP_KEY` (el id del pedido y una firma; no se guarda nada en el pedido y no se puede adivinar el de otro).
+
+**Páginas públicas (web, sin token de API)**
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/encuesta/{token}` | La encuesta: sucursal, nombre del mozo y `estado` (`abierta`, `respondida`, `por_cobrar`, `vencida`). `404` si el token no es válido o el pedido está anulado |
+| POST | `/encuesta/{token}` | Guarda la respuesta y vuelve a `/encuesta/{token}` |
+
+```json
+{ "puntaje": 4, "comida": 5, "atencion": 3, "rapidez": null, "limpieza": null,
+  "comentario": "El lomo, buenazo", "nombre": "Ana", "contacto": "999888777" }
+```
+
+- `puntaje` de 1 a 5, obligatorio (`422` en `puntaje`). Los aspectos (`comida`, `atencion`, `rapidez`, `limpieza`) son opcionales, de 1 a 5. `comentario` hasta 1000 letras, `nombre` hasta 80, `contacto` (teléfono o correo) hasta 100; vacíos se guardan como `null`.
+- Una respuesta por pedido: la segunda da `422` en `puntaje` ("Esta visita ya fue calificada. ¡Gracias!"). Solo se puede responder con el pedido `pagado` (`422`: "La encuesta se abre cuando se cobra la cuenta.") y hasta 30 días después del cobro (`422`: "Esta encuesta ya venció."). 10 envíos por minuto por IP (luego `429`).
+- El mozo es quien abrió el pedido (`pedidos.user_id`) y el cajero quien registró su primer pago.
+
+**Personal (API con token)**
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/encuestas?desde=2026-12-01&hasta=2026-12-10&puntaje=bajas&comentario=si` | `encuesta.list` | `200`, `{ data: [respuesta], resumen, filtros }` |
+| GET | `/pedidos/{id}/encuesta` | `pedido.list` | `200`, `{ data: { token, url } }` el enlace de la encuesta del pedido, para mostrar su QR |
+
+- Fechas de respuesta: por defecto, del primero del mes a hoy (hasta un año). `puntaje`: `1` a `5` o `bajas` (2 o menos); `comentario=si`: solo las que traen comentario. Estos dos filtran la lista, **no** el resumen.
+- Cada respuesta trae, además de lo guardado, `mesa`, `tipo` (del pedido), `mozo` y `cajero` (nombres). La última primero.
+
+```json
+{
+  "respuestas": 3, "promedio": "3.33", "satisfechos": "66.67", "bajas": 1,
+  "cobrados": 4, "tasa": "75.00",
+  "aspectos": [{ "clave": "comida", "nombre": "Comida", "respuestas": 1, "promedio": "5.00" }],
+  "mozos": [{ "nombre": "Beto", "respuestas": 1, "promedio": "1.00", "bajas": 1 }]
+}
+```
+
+- `satisfechos`: % de respuestas con 4 o 5 estrellas. `tasa`: respuestas del periodo / pedidos cobrados en el periodo × 100. Promedios y porcentajes con 2 decimales; `null` sin respuestas. `mozos`, del peor promedio al mejor.
+
 ## Reportes
 
 | Método | Ruta | Permiso | Respuesta |
@@ -987,15 +1336,92 @@ La compra al contado, el gasto y el pago al personal pueden pagarse con varios m
 
 - `resultado` = vendido − comprado − gastado. `productos` trae los 15 que más facturaron (precio de carta × cantidad, antes de descuentos).
 
-## Reservas
+### Panel de la cadena
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/sucursales/{id}/reservas?fecha=2026-12-24` | `reserva.list` | `200`, `{ data: [reserva] }` del día (por defecto hoy), por hora, con `mesa` y `user` |
+| GET | `/cadena?periodo=mes&comparar=true` | `cadena.list` | `200`, `{ data: panel }` todas las sucursales activas lado a lado, con el total de la cadena |
+
+- `periodo`: `hoy`, `ayer`, `semana` (lunes a hoy), `mes` (del primero a hoy, por defecto), `mes_anterior` o `rango` (con `desde` y `hasta`, `AAAA-MM-DD`). En `rango`, sin fecha válida da `422` en `desde`/`hasta`; `hasta` antes de `desde` o más de un año, `422` en `hasta`. Un `periodo` desconocido vale `mes`.
+- `comparar=true` agrega `anterior` (el periodo con que se compara) y, en cada fila, `anterior` con sus cifras de ese periodo: hoy/ayer contra el día previo, semana contra los mismos días de la semana pasada, mes contra el mismo tramo del mes pasado, mes anterior contra el mes previo y un rango contra los mismos días justo antes.
+- Quien tiene una sucursal fija solo ve la suya (y el total es el de ella).
+- `sucursales` va de la que más vendió a la que menos (`puesto`); `cadena` es la fila total (`sucursal_id` 0).
+- Cifras del periodo: ventas como el reporte (pedidos cobrados por `cobrado_en`; `pedidos` son las cuentas); `comensales`, `en_mesa` y `por_persona` solo de pedidos en mesa; `canales` reparte los platos vendidos (precio × cantidad, sin anulados) por `mesa`, `llevar`, `delivery` y `qr`; `descuentos` incluye `promociones` y `cupones`. `mermas` al costo, `faltantes`/`sobrantes` de los turnos de caja abiertos en el periodo, `compras` registradas por `fecha`, encuestas (`puntaje` de 5, `satisfechos` % con 4 o 5), checklists llenados (`checklist_puntaje` % promedio) y turnos asignados con `faltas` y `tardanzas`.
+- A hoy: `food_cost` teórico de la carta (recetas al costo de hoy, sobre el precio sin IGV) contra `food_cost_objetivo`; la meta del mes en que termina el periodo (`mes`) con `meta_cumplimiento` y `meta_proyeccion` (% de la meta que se proyecta); traslados enviados sin recibir y por recibir; órdenes de compra enviadas que aún le deben mercadería; checklists que faltan llenar hoy.
+- En `cadena`: sumas; ticket, por persona, puntaje y checklists ponderados; la meta es la suma de metas frente a lo vendido por las sucursales que tienen una; sin food cost.
+- `alertas`: `food_cost` (sobre su objetivo), `faltante` (faltó dinero en caja), `encuesta` (puntaje menor que 4), `checklist` (cumplimiento menor que 80%), `meta` (se proyecta menos del 90%).
+
+```json
+{
+  "filtros": { "periodo": "mes", "desde": "2026-12-01", "hasta": "2026-12-10", "comparar": true },
+  "anterior": { "desde": "2026-11-01", "hasta": "2026-11-10" },
+  "mes": "2026-12", "hoy": "2026-12-10",
+  "sucursales": [{
+    "sucursal_id": 2, "sucursal": "Norte", "puesto": 1,
+    "vendido": "2000.00", "pedidos": 4, "promedio": "500.00", "en_mesa": "2000.00", "comensales": 8, "por_persona": "250.00",
+    "descuentos": "10.00", "promociones": "10.00", "cupones": "0.00", "canales": { "mesa": "1800.00", "qr": "200.00" },
+    "mermas": "20.00", "turnos_caja": 2, "faltantes": "5.00", "sobrantes": "0.00",
+    "encuestas": 3, "puntaje": "4.33", "satisfechos": "66.67", "compras": "300.00",
+    "checklists": 1, "checklist_puntaje": "70.00", "turnos": 12, "faltas": 1, "tardanzas": 2,
+    "food_cost": "32.50", "food_cost_objetivo": "30.00", "platos_sin_receta": 3,
+    "meta": "5000.00", "vendido_mes": "2000.00", "meta_cumplimiento": "40.00", "meta_proyeccion": "124.00",
+    "traslados_enviados": 0, "traslados_por_recibir": 1, "ordenes_por_recibir": 1, "checklists_pendientes": 1,
+    "anterior": { "vendido": "1500.00", "pedidos": 3, "...": "..." },
+    "alertas": ["food_cost", "faltante", "checklist"]
+  }],
+  "cadena": { "sucursal_id": 0, "sucursal": "Cadena", "puesto": 0, "...": "..." }
+}
+```
+
+### Metas de venta
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/metas` | `meta.list` | `200`, `{ data: [meta] }` las metas de la sucursal, la más reciente primero |
+| POST | `/sucursales/{id}/metas` | `meta.create` | `201`, `{ data: meta }` |
+| PUT | `/metas/{id}` | `meta.edit` | `200`, `{ data: meta }` |
+| DELETE | `/metas/{id}` | `meta.delete` | `204` |
+| GET | `/sucursales/{id}/avance-metas?mes=2026-12` | `meta.list` | `200`, `{ data: avance }` cómo va la sucursal en el mes |
+| GET | `/avance-metas?mes=2026-12` | `meta.list` | `200`, `{ data: [avance] }` todas las sucursales del usuario, de la que más cumple a la que menos (sin meta, al final) |
+
+```json
+{ "mes": "2026-12", "monto": "3900", "ticket_objetivo": "45", "pesos": [1, 1, 1, 1, 1, 2, 2] }
+```
+
+- Una meta por sucursal y mes (`422` en `mes`: "Esta sucursal ya tiene meta para ese mes."). `mes` en `AAAA-MM`; `monto` mayor que 0. `ticket_objetivo` opcional.
+- `pesos` (opcional): cuánto pesa cada día de la semana, de lunes a domingo, de 0 a 100, alguno mayor que 0 (`422` en `pesos`). La meta de cada día es `monto × peso del día / suma de los pesos del mes`. Sin pesos (o `[]`), todos los días pesan igual.
+- El food cost objetivo es el de la sucursal (`PUT /sucursales/{id}/food-cost-objetivo`); la pantalla lo muestra junto al food cost de la carta.
+- `mes` por defecto es el de hoy (hora de Perú); inválido da `422` en `mes`. Lo vendido sale del reporte de ventas (pedidos cobrados por `cobrado_en`).
+
+```json
+{
+  "sucursal_id": 1, "sucursal": "Centro", "mes": "2026-12", "meta": { "id": 3, "monto": "3100.00", "...": "..." },
+  "vendido": "1000.00", "pedidos": 20, "ticket": "50.00",
+  "cumplimiento": "32.26", "meta_a_la_fecha": "1000.00", "ritmo": "100.00",
+  "proyeccion": "3100.00", "proyeccion_cumplimiento": "100.00",
+  "faltante": "2100.00", "necesario_por_dia": "95.45",
+  "dias_mes": 31, "dias_transcurridos": 10, "dias_restantes": 22,
+  "dias": [{ "fecha": "2026-12-01", "meta": "100.00", "vendido": "120.00", "pedidos": 3 }]
+}
+```
+
+- `cumplimiento` = vendido / meta × 100. `meta_a_la_fecha`: la suma de las metas de los días hasta hoy (con hoy); `ritmo` = vendido / meta a la fecha × 100.
+- `proyeccion` (al cierre de mes, al ritmo actual) = vendido × suma de pesos del mes / suma de pesos de los días transcurridos; con pesos iguales, el promedio diario × los días del mes. `null` si el mes no empezó; en un mes cerrado es lo vendido.
+- `dias_transcurridos` cuenta hoy; `dias_restantes` también (hoy aún se vende). `necesario_por_dia` = `faltante` / `dias_restantes` (`null` en un mes cerrado). `faltante` no baja de 0.
+- Sin meta en el mes: `meta`, `cumplimiento`, `meta_a_la_fecha`, `ritmo`, `proyeccion_cumplimiento`, `faltante`, `necesario_por_dia` y la `meta` de cada día son `null`.
+
+## Reservas
+
+Una reserva es de una **mesa** (`mesa_id`), de un **salón privado** entero (`area_id`, un área con `privado`, ver [Áreas y mesas](#áreas-y-mesas)) o sin lugar asignado.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/reservas?fecha=2026-12-24&categoria_id=2` | `reserva.list` | `200`, `{ data: [reserva] }` del día (por defecto hoy), por hora, con `mesa`, `area`, `categoria` y `user`; `categoria_id` (opcional) deja solo las de esa categoría |
 | POST | `/sucursales/{id}/reservas` | `reserva.create` | `201`, `{ data: reserva }` |
 | PUT | `/reservas/{id}` | `reserva.edit` | `200`, `{ data: reserva }` |
-| DELETE | `/reservas/{id}` | `reserva.delete` | `204` |
+| DELETE | `/reservas/{id}` | `reserva.delete` | `204`; con adelanto, `422` en `adelanto` (se cancela) |
 | PUT | `/reservas/{id}/estado` | `reserva.estado` | `200`, `{ data: reserva }` |
+| GET | `/sucursales/{id}/salones?fecha=2026-12-24` | `reserva.list` | `200`, `{ data: [salón] }`: los salones privados activos con `padre`, `mesas` y `reservas` (las que lo ocupan ese día: del salón y de sus mesas, `pendiente`, `confirmada` o `sentada`, con `mesa` y `categoria`) |
 
 ```json
 {
@@ -1004,17 +1430,55 @@ La compra al contado, el gasto y el pago al personal pueden pagarse con varios m
   "personas": 4,
   "fecha": "2026-12-24",
   "hora": "20:00",
+  "hora_fin": "22:30",
   "mesa_id": 5,
-  "nota": "Cumpleaños"
+  "area_id": null,
+  "categoria_id": 1,
+  "nota": "Torta a las 21:00",
+  "adelanto": "50.00",
+  "adelanto_metodo": "yape",
+  "adelanto_medio_cobro_id": null,
+  "adelanto_operacion": "123456"
 }
 ```
 
-- `fecha` no puede haber pasado; `hora` en formato `HH:MM`.
-- `mesa_id` es opcional y debe ser de la sucursal. Una mesa no admite otra reserva activa a menos de 2 horas (`422` en `mesa_id`).
+- `fecha` no puede haber pasado; `hora` y `hora_fin` en formato `HH:MM`.
+- `mesa_id` y `area_id` son opcionales, pero no los dos (`422` en `area_id`). Deben ser de la sucursal (`422`); `area_id` debe ser un salón `privado` y activo.
+- `hora_fin`: hasta qué hora. Una menor que `hora` es del día siguiente (un salón de `20:00` a `01:00`); igual a `hora`, `422`. **Obligatoria para un salón** (`422` en `hora_fin`). En una mesa es opcional: sin ella la reserva dura 2 horas y se guarda así (`20:00` → `22:00`).
+- **Sin cruces**: una mesa o salón no admite otra reserva `pendiente`, `confirmada` o `sentada` del mismo día cuyo horario se cruce (`422` en `mesa_id`: "Esa mesa ya está reservada a las 20:00 (Ana Torres)."; en `area_id`: "El salón Privado 1 ya está reservado de 20:00 a 23:30 (…)."). Reservar el salón también choca con las reservas de sus mesas, y reservar una de sus mesas, con las del salón. Solo se comparan reservas de la misma `fecha`.
+- **Aforo**: en un salón, `personas` no puede pasar su `capacidad` (`422` en `personas`: "El salón Privado 1 recibe hasta 20 personas."). Su `alquiler` y `consumo_minimo` son informativos: no se cargan solos al pedido.
+- `categoria_id` (opcional): una de las [categorías de reserva](#categorías-de-reserva) (`422` si no existe).
 - Con teléfono, la reserva queda unida al cliente de ese teléfono (o se crea uno).
 - Solo se editan las reservas `pendiente` o `confirmada`.
 
-**Estado**: `{ "estado": "confirmada" | "sentada" | "cancelada" | "no_vino" }`. Nace `pendiente`. Si la reserva es de hoy y tiene mesa, al confirmarla la mesa libre pasa a `reservada`; al sentarse, cancelar o no venir, vuelve a `libre`.
+**Adelanto** (opcional): lo que el cliente paga al reservar. Entra como un cobro más, sin comprobante:
+
+- `adelanto` > 0 pide `adelanto_metodo` (`efectivo`, `tarjeta`, `yape`, `plin` o `transferencia`; `422` si falta).
+- `efectivo`: entra a la caja abierta de la sucursal como ingreso "Adelanto reserva …"; sin caja abierta, `422` en `adelanto_metodo` y no se guarda la reserva.
+- Otro método: si tiene [medio de cobro](#bancos-y-medios-de-cobro) en la sucursal, entra a su cuenta como ingreso de origen `reserva` con `adelanto_operacion` (opcional; repetido en esa cuenta, `422` en `adelanto_operacion`). Con varios medios del método, `adelanto_medio_cobro_id` (`422` si falta). Sin medio, queda solo anotado en la reserva (como un cobro sin medio).
+- La reserva guarda `adelanto`, `adelanto_metodo`, `adelanto_medio_cobro_id`, `adelanto_operacion`, `adelanto_estado` (`pendiente`, `aplicado`, `devuelto` o `retenido`), `adelanto_caja_movimiento_id` / `adelanto_cuenta_movimiento_id` y `pedido_id` (al aplicarse).
+- Se registra al crear o, si aún no tiene, al editar. Uno ya registrado no cambia: al editar, sus campos se ignoran.
+- **Al cobrar**: si el pedido es de la mesa de una reserva `sentada` con adelanto `pendiente` (o de una mesa de su salón), del día en que se abrió el pedido, la caja lo aplica solo: los `pagos` deben sumar lo que queda por pagar **menos el adelanto** (`422` en `pagos` si no; sin pagos si el adelanto lo cubre todo). Se registra como un pago más del pedido con `metodo` `adelanto` (no vuelve a entrar a la caja ni al banco: ya entró al reservar) y la reserva pasa a `aplicado` con su `pedido_id`. Si el adelanto es mayor que la cuenta, se aplica lo que alcanza y el resto no se devuelve en el cobro. `GET /pedidos/{id}/descuentos` trae `adelanto: { reserva_id, nombre, monto } | null`.
+- **SUNAT**: el adelanto se trata como un pago previo del mismo pedido. No se emite comprobante al recibirlo; el comprobante del cobro sale por el **total** de la cuenta (el adelanto no lo rebaja), y el ticket lista el pago "Adelanto".
+
+**Estado**: `{ "estado": "confirmada" | "sentada" | "cancelada" | "no_vino", "adelanto": "devolver" | "retener" }`. Nace `pendiente`.
+
+- Si la reserva es de hoy y tiene mesa (o es de un salón, con todas sus mesas), al confirmarla la mesa libre pasa a `reservada`; al sentarse, cancelar o no venir, vuelve a `libre`. Sentarse solo cambia el estado: el pedido lo abre el mozo en la mesa (en un salón, en cualquiera de sus mesas); un salón sin mesas solo cambia de estado.
+- Al cancelar o marcar `no_vino` con adelanto `pendiente`, `adelanto` es obligatorio (`422`: "Indica si el adelanto se devuelve o se retiene."). `devolver`: el efectivo sale de la caja abierta (egreso "Devolución adelanto reserva …"; sin caja abierta, `422` en `adelanto`) y lo digital sale de la cuenta a la que entró (egreso de origen `reserva`); sin movimiento (método sin medio), solo se marca. `retener`: la plata se queda donde entró.
+
+### Categorías de reserva
+
+Un catálogo de toda la empresa (cumpleaños, corporativo, aniversario, reunión, otro vienen cargadas).
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/sucursales/{id}/reserva-categorias?desde=2026-12-01&hasta=2026-12-31` | `reserva.list` | `200`, `{ data: { desde, hasta, categorias: [{ id, nombre, color, activo, reservas, personas }], sin_categoria: { reservas, personas } } }` |
+| POST | `/reserva-categorias` | `reservacategoria.create` | `201`, `{ data: categoria }` |
+| PUT | `/reserva-categorias/{id}` | `reservacategoria.edit` | `200`, `{ data: categoria }` |
+| DELETE | `/reserva-categorias/{id}` | `reservacategoria.delete` | `204`; sus reservas quedan sin categoría |
+
+- Campos: `nombre` (obligatorio, único), `color` (opcional, `#rrggbb`) y `activo`.
+- El `GET` cuenta, por categoría y en la sucursal, las reservas del periodo (por `fecha`, sin las canceladas) y sus personas. Por defecto, el mes en curso (o el de `?fecha=`). Categorías por nombre.
 
 ## Clientes
 
@@ -1169,6 +1633,71 @@ La compra trae `total`, `igv`, `pagado`, `estado` (`registrada` o `anulada`) y `
 
 **Comprobante de retención** (`POST /compras/{id}/retencion`): `{ "comprobante": "R001-15", "fecha": "2026-12-09" }`. Serie `R` + 3 caracteres y número; se guarda en mayúsculas en `retencion_comprobante` y no se repite entre compras. Si a la compra no se le retuvo, `422` en `comprobante`.
 
+### Órdenes de compra
+
+Compra central a un proveedor para una o varias sucursales. Cada ítem (un insumo) se reparte en `destinos`: cuánto va a cada sucursal. Estados: `borrador` → `aprobada` → `enviada` → `parcial` / `recibida`; o `anulada`.
+
+| Método | Ruta | Permiso | Respuesta |
+|---|---|---|---|
+| GET | `/ordenes-compra` | `ordencompra.list` | `200`, `{ data: [orden] }` (las 300 últimas; `?estado=enviada` filtra) |
+| POST | `/ordenes-compra` | `ordencompra.create` | `201`, `{ data: orden }` |
+| GET | `/ordenes-compra/{id}` | `ordencompra.list` | `200`, `{ data: orden }` |
+| PUT | `/ordenes-compra/{id}` | `ordencompra.edit` | `200`, `{ data: orden }` |
+| DELETE | `/ordenes-compra/{id}` | `ordencompra.delete` | `204` |
+| GET | `/ordenes-compra/{id}/pdf` | `ordencompra.list` | `200`, PDF A4 para el proveedor |
+| POST | `/ordenes-compra/{id}/aprobacion` | `ordencompra.aprobar` | `200`, `{ data: orden }` |
+| POST | `/ordenes-compra/{id}/envio` | `ordencompra.edit` | `200`, `{ data: orden }` |
+| POST | `/ordenes-compra/{id}/recepciones` | `ordencompra.recibir` | `201`, `{ data: orden }` |
+| POST | `/ordenes-compra/{id}/anulacion` | `ordencompra.anular` | `200`, `{ data: orden }` |
+
+Crear o editar (editar solo un `borrador`, si no `422` en `orden`):
+
+```json
+{
+  "proveedor_id": 2,
+  "condicion": "credito",
+  "entrega_en": "2026-12-15",
+  "nota": "Entregar en la mañana",
+  "requerimientos": [4, 9],
+  "items": [
+    { "insumo_id": 7, "costo": "4.50", "destinos": [{ "sucursal_id": 1, "cantidad": "10" }, { "sucursal_id": 3, "cantidad": "5" }] }
+  ]
+}
+```
+
+- `condicion`: `contado` o `credito` (la que se propone al registrar las recepciones). `costo` por unidad; sin él, el costo del insumo. `total` lo calcula el servidor.
+- Sin repetir insumo (`422` en `items.N.insumo_id`) ni sucursal en un ítem (`422` en `items.N.destinos.M.sucursal_id`); `cantidad` mayor que 0.
+- `requerimientos` (solo al crear): requerimientos **aprobados** que la orden consolida (si no, `422` en `requerimientos`). Sin `items`, la orden se arma sola con sus insumos: un ítem por insumo, con lo aprobado de cada sucursal y el costo pedido. Los bienes (sin insumo) no entran. Los requerimientos pasan a `atendido`; vuelven a `aprobado` si la orden se elimina o se anula.
+- Quien tiene una sucursal fija solo compra para ella (`422` en `items.N.destinos.M.sucursal_id`), solo ve las órdenes que le llevan algo (las demás dan `404`) y no edita ni anula las que van también a otras (`422` en `orden`).
+
+**Aprobar** (sin cuerpo): solo un `borrador`. **Enviar** (sin cuerpo): solo una `aprobada`; queda `enviada` al proveedor. Si no, `422` en `orden`.
+
+**Recibir** (lo que llegó a una sucursal; solo una orden `enviada` o `parcial`, si no `422` en `orden`):
+
+```json
+{
+  "sucursal_id": 3,
+  "tipo_doc": "factura",
+  "numero": "F001-120",
+  "condicion": "credito",
+  "items": [
+    { "destino_id": 15, "cantidad": "6" },
+    { "destino_id": 16, "cantidad": "5", "costo": "9.20", "vence_en": "2026-12-20", "codigo": "L-7" }
+  ]
+}
+```
+
+- Cada recepción registra **una compra** en la sucursal que recibe, con el proveedor de la orden y nota "Orden de compra #id": los mismos campos que [registrar una compra](#compras) (`tipo_doc`, `numero`, `fecha`, `condicion`, `vence_en`, `metodo`, `desde_caja`, `cuenta_id`, `operacion`, `pagos`, `igv`, `detraccion_codigo`, `detraccion_porcentaje`) y sus reglas. A crédito va a cuentas por pagar; detracción y retención funcionan igual.
+- `destino_id`: un destino de la orden para esa sucursal (si no, `422` en `items.N.destino_id`; si la orden no lleva nada a esa sucursal, `422` en `sucursal_id`). `cantidad` hasta lo que falta (`422` en `items.N.cantidad`: "Solo falta recibir 4 kg."); las líneas en 0 se omiten y sin ninguna, `422` en `items`. `costo` por defecto el de la orden. Los perecibles exigen `vence_en` (`422` en `items.N.vence_en`).
+- Lo recibido entra al stock de la sucursal como lote (kardex "Compra #id · OC #id"); el proveedor y los insumos quedan asignados a ella. Los requerimientos consolidados anotan su `cantidad_recibida`.
+- Con todo recibido la orden queda `recibida`; con parte, `parcial`.
+- Si se anula la compra de una recepción, lo recibido se descuenta: la orden vuelve a `parcial` o `enviada`.
+
+**Anular:** `{ "motivo": "El proveedor no tiene stock" }` (obligatorio). Una orden `borrador`, `aprobada` o `enviada`. Si ya llegó algo (`parcial` o `recibida`), `422` en `motivo`: primero se anulan las compras de sus recepciones. Ya anulada: `422` en `motivo`.
+
+- Orden: `{ id, proveedor_id, user_id, estado, fecha, entrega_en, condicion, nota, total, aprobado_por, aprobado_en, enviado_por, enviado_en, anulado_por, anulado_en, motivo_anulacion }` con `proveedor`, `user`, `aprobador`, `enviador`, `anulador`, `items`, `requerimientos` y `recepciones` (con `sucursal`, `user` y `compra`).
+- Ítem: `{ id, insumo_id, descripcion, unidad, cantidad, costo, subtotal, insumo, destinos }`. Destino: `{ id, sucursal_id, cantidad, recibida, sucursal }`; lo pendiente es `cantidad - recibida`.
+
 ## Gastos
 
 Lo que la sucursal paga y no es mercadería.
@@ -1269,15 +1798,22 @@ Mover: `{ "estado": "en_camino", "repartidor_id": 7, "zona_id": 2 }`. Se manda s
 | DELETE | `/promociones/{id}` | `promocion.delete` | `204` |
 
 ```json
-{ "nombre": "Happy hour", "porcentaje": "20", "alcance": "categoria", "categoria_id": 3, "producto_id": null,
-  "sucursal_id": null, "dias": [1, 2, 3, 4, 5], "hora_desde": "17:00", "hora_hasta": "19:00",
+{ "nombre": "Happy hour", "tipo": "porcentaje", "porcentaje": "20", "precio": null, "alcance": "categoria",
+  "categoria_id": 3, "producto_id": null, "canales": ["mesa", "qr"],
+  "sucursal_id": 1, "dias": [1, 2, 3, 4, 5], "hora_desde": "17:00", "hora_hasta": "19:00",
   "desde": "2026-12-01", "hasta": null, "activo": true }
 ```
 
-- `alcance`: `todo`, `categoria` (pide `categoria_id`) o `producto` (pide `producto_id`). `porcentaje` de 1 a 100.
+- `tipo` (opcional, `porcentaje` por defecto):
+  - `porcentaje`: rebaja `porcentaje` (1 a 100) del subtotal del plato (con sus extras).
+  - `precio_fijo`: el plato sale a `precio` (obligatorio, 0 o más); los extras de lo elegido se cobran aparte. Si el precio del canal ya es menor, no rebaja nada. Solo con `alcance` `categoria` o `producto` (`422` en `alcance`).
+  - `dos_por_uno`: entre los platos de la cuenta a los que les toca (aunque vengan en rondas distintas), se ordenan las unidades de la más cara a la más barata y la segunda de cada par sale gratis. Una unidad sin pareja paga completo.
+- `alcance`: `todo`, `categoria` (pide `categoria_id`) o `producto` (pide `producto_id`).
+- `canales` (opcional): lista de `mesa` (salón), `llevar`, `delivery` y `qr` (carta QR); vacía o con todos, vale en todos. Se devuelve como texto `"mesa,qr"` o `null`. `422` en `canales.N` si alguno no existe.
 - `sucursal_id` null: todas las sucursales (solo con `alcance` `todo`). Con `categoria` o `producto` la sucursal es obligatoria y la categoría o el producto deben ser de su carta (si no, `422`). `dias` del 1 (lunes) al 7 (domingo); vacío, todos (se devuelve como texto `"1,2,3"` o `null`).
-- Horas `HH:MM`; si `hora_desde` > `hora_hasta`, cruza la medianoche. Fechas opcionales.
-- Se aplica sola al cobrar, a los platos **pedidos** dentro de sus días, horas y fechas. A cada plato le toca la mejor promoción vigente; no se suman entre sí.
+- Horas `HH:MM`; `hora_desde` igual a `hora_hasta` da `422`. Si `hora_desde` > `hora_hasta`, cruza la medianoche: la madrugada cuenta como parte del día en que empezó (una de viernes 22:00–02:00 vale el sábado a la 01:30, pero no el viernes a la 01:30). `hora_desde` entra, `hora_hasta` ya no (17:00–19:00 vale de 17:00 a 18:59). Fechas opcionales (también por el día en que empezó el horario).
+- Se aplica **sola**, según la hora en que se **pidió** cada plato y su canal (el `canal` del plato; un pedido QR confirmado cuenta como `qr`). A cada plato le toca la promoción que más le rebaja (un 2x1 cuenta como la mitad del plato para elegir); no se suman entre sí.
+- Cada plato guarda `promocion` y `promocion_descuento` al enviarse (se recalcula con cada ronda y al cobrar), así el pedido muestra el precio normal y el rebajado. Al cobrar, la suma va en `promocion_descuento` del pedido (parte de `descuento`) y en el comprobante cada plato sale ya con su rebaja; el resto del descuento (cupón, manual, puntos) se reparte entre las líneas. El total y el IGV del comprobante cuadran con lo cobrado.
 
 ### Cupones
 
@@ -1403,9 +1939,9 @@ Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cob
 }
 ```
 
-- `metodo`: `efectivo`, `tarjeta`, `yape`, `plin`, `transferencia` o `credito`.
+- `metodo`: `efectivo`, `tarjeta`, `yape`, `plin`, `transferencia` o `credito`. El pago `adelanto` no se manda: lo agrega el servidor si la cuenta tiene el adelanto de una [reserva](#reservas).
 - `credito`: esa parte la queda debiendo el cliente y no entra a la caja ni a un banco; se registra como [cuenta por cobrar](#cuentas-por-cobrar) (con el comprobante, si hay). Pide el cliente (`cliente_id`, el del pedido o el del comprobante): sin él, `422` en `cliente_id`; si no tiene crédito (sin `limite_credito` o inactivo), `422` en `cliente_id`; si pasa lo que le queda (`limite_credito` − lo que ya debe), `422` en `pagos` ("Pasa el crédito de … : le quedan S/ …"). En cualquiera de esos casos no se cobra nada. Se combina con otros pagos.
-- La suma de los `monto` debe ser exactamente lo que queda por pagar; si no, `422` en `pagos` (el mensaje dice cuánto es). En un delivery, el comprobante lleva el envío como la línea "Servicio de delivery".
+- La suma de los `monto` debe ser exactamente lo que queda por pagar (menos el adelanto de la reserva, si hay); si no, `422` en `pagos` (el mensaje dice cuánto es). Sin pagos, `422` en `pagos` ("Agrega al menos un pago."), salvo que el adelanto cubra toda la cuenta. En un delivery, el comprobante lleva el envío como la línea "Servicio de delivery".
 - Opcionales: `"cupon": "BIENVENIDA"`, `"cliente_id": 4` y `"puntos": 40` (ver [Marketing](#marketing)).
 - El descuento total del pedido se arma así, cada parte sobre lo que deja la anterior: promociones (solas) → cupón → `descuento` (a mano) → puntos canjeados. Lo que queda por pagar es `total - descuento total + envio + propina`.
 - El pedido guarda `descuento` (el total), `promocion_descuento`, `cupon_id`, `cupon_descuento`, `puntos_canjeados` y `puntos_ganados`.
@@ -1419,7 +1955,7 @@ Cobrar una cuenta (el pedido debe tener platos; puede estar `abierto` o `por_cob
 El turno (`GET /sucursales/{id}/caja`) trae:
 
 - `caja`: la caja abierta.
-- `resumen`: `inicial`, `por_metodo` (`{ "efectivo": "30.00", "yape": "25.00" }`, con `credito` si se fió algo), `ventas`, `cuentas`, `descuentos`, `propinas`, `ingresos`, `egresos` y `efectivo_esperado`.
+- `resumen`: `inicial`, `por_metodo` (`{ "efectivo": "30.00", "yape": "25.00" }`, con `credito` si se fió algo y `adelanto` si se aplicaron adelantos de reservas), `ventas`, `cuentas`, `descuentos`, `propinas`, `ingresos`, `egresos` y `efectivo_esperado`.
 - `movimientos`: los ingresos y egresos, del más reciente al más antiguo.
 - `cobrados`: los pedidos cobrados, con su `mesa` y sus `pagos`.
 

@@ -4,6 +4,10 @@
 // Los precios de la carta incluyen el IGV de la sucursal, que no es del restaurante: el food cost y
 // el margen se miden sobre el precio sin IGV. El costo de cada insumo es el último pagado (o el que
 // se puso a mano), en la misma unidad en que la receta lleva su cantidad.
+//
+// Un combo cuesta su propia receta (si tiene) más la de cada grupo de platos que lleva: la del plato
+// fijo o, en un grupo a elegir, la del plato más caro de preparar. Así el food cost del combo es el
+// del peor caso y no se esconde un plato caro detrás de un promedio.
 package foodcost
 
 import (
@@ -18,6 +22,7 @@ import (
 	"go.laravel.com/task"
 	"go.laravel.com/web"
 
+	"app/eleccion"
 	"app/handlers/areas"
 	"app/handlers/sucursalactiva"
 	"app/models"
@@ -64,8 +69,20 @@ type Plato struct {
 	SinReceta      bool             `json:"sin_receta"`
 	InsumoSinCosto bool             `json:"insumo_sin_costo"`
 	Receta         []Linea          `json:"receta"`
+	// Solo combos: lo que cuesta cada grupo de platos que lleva.
+	Componentes []ParteCombo `json:"componentes,omitempty"`
 
 	costo numeric.Decimal
+}
+
+// ParteCombo es un grupo de platos del combo con el plato que se costea: el fijo o, si se elige
+// entre varios, el más caro de preparar.
+type ParteCombo struct {
+	Grupo     string          `json:"grupo"`
+	Plato     string          `json:"plato"`
+	Opciones  int             `json:"opciones"`
+	Costo     numeric.Decimal `json:"costo"`
+	SinReceta bool            `json:"sin_receta"`
 }
 
 // Resumen junta las cifras de los platos activos de la carta. El food cost es el ponderado: lo que
@@ -102,6 +119,13 @@ func Costear(p models.Producto, sucursal models.Sucursal) Plato {
 		plato.InsumoSinCosto = plato.InsumoSinCosto || linea.SinCosto
 		plato.Receta = append(plato.Receta, linea)
 	}
+	for _, grupo := range eleccion.Grupos(p.Componentes) {
+		parte, costo, sinCosto := costearGrupo(grupo)
+		plato.costo = plato.costo.Add(costo)
+		plato.InsumoSinCosto = plato.InsumoSinCosto || sinCosto
+		plato.SinReceta = plato.SinReceta && parte.SinReceta
+		plato.Componentes = append(plato.Componentes, parte)
+	}
 	plato.Costo = plato.costo.Round(2)
 
 	for i := range plato.Receta {
@@ -124,6 +148,49 @@ func Costear(p models.Producto, sucursal models.Sucursal) Plato {
 	plato.Nivel = nivel(plato, sucursal.FoodCostObjetivo)
 
 	return plato
+}
+
+// costearGrupo costea un grupo de platos del combo con su plato más caro de preparar (entre los que
+// siguen a la venta). Sus platos llegan con sus recetas con insumo.
+func costearGrupo(grupo []models.ComboComponente) (ParteCombo, numeric.Decimal, bool) {
+	parte := ParteCombo{Grupo: grupo[0].Grupo, SinReceta: true}
+	var costo numeric.Decimal
+	sinCosto := false
+	for _, c := range grupo {
+		if c.Producto == nil || !c.Producto.Activo {
+			continue
+		}
+		parte.Opciones++
+		if len(c.Producto.Recetas) == 0 {
+			continue
+		}
+		suyo, falta := costoReceta(c.Producto.Recetas)
+		if parte.SinReceta || suyo.Cmp(costo) > 0 {
+			parte.Plato, costo, sinCosto = c.Producto.Nombre, suyo, falta
+		}
+		parte.SinReceta = false
+	}
+	if parte.SinReceta && len(grupo) > 0 && grupo[0].Producto != nil {
+		parte.Plato = grupo[0].Producto.Nombre
+	}
+	parte.Costo = costo.Round(2)
+
+	return parte, costo, sinCosto
+}
+
+// costoReceta suma lo que cuesta la receta y dice si algún insumo no tiene costo.
+func costoReceta(recetas []models.Receta) (numeric.Decimal, bool) {
+	var costo numeric.Decimal
+	sinCosto := false
+	for _, r := range recetas {
+		if r.Insumo == nil || r.Insumo.Costo.Sign() <= 0 {
+			sinCosto = true
+			continue
+		}
+		costo = costo.Add(r.Cantidad.Mul(r.Insumo.Costo))
+	}
+
+	return costo, sinCosto
 }
 
 // sinIGV quita del precio de carta el impuesto que ya incluye.
@@ -184,7 +251,7 @@ func Resumir(platos []Plato, sucursal models.Sucursal) Resumen {
 }
 
 func consulta() *model.Builder[models.Producto] {
-	return model.Query[models.Producto]().With("categoria", "recetas.insumo")
+	return model.Query[models.Producto]().With("categoria", "recetas.insumo", "componentes.producto.recetas.insumo")
 }
 
 // Platos costea la carta de la sucursal, por nombre, con sus precios y su objetivo.
@@ -202,10 +269,50 @@ func Platos(ctx context.Context, sucursal models.Sucursal) ([]Plato, error) {
 	return platos, nil
 }
 
-// Costos costea los productos de la sucursal por id; lo usa la carta de productos.
+// Resumenes resume la carta de cada sucursal frente a su objetivo, leyendo los productos de todas
+// de una vez.
+func Resumenes(ctx context.Context, sucursales []models.Sucursal) (map[int64]Resumen, error) {
+	ids := make([]int64, len(sucursales))
+	for i, s := range sucursales {
+		ids[i] = s.ID
+	}
+	productos, err := consulta().WhereIn("sucursal_id", ids).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	resumenes := make(map[int64]Resumen, len(sucursales))
+	for _, s := range sucursales {
+		var platos []Plato
+		for _, p := range productos {
+			if p.SucursalID == s.ID {
+				platos = append(platos, Costear(p, s))
+			}
+		}
+		resumenes[s.ID] = Resumir(platos, s)
+	}
+
+	return resumenes, nil
+}
+
+// Costos costea los productos de la sucursal por id; lo usa la carta de productos. Los productos
+// llegan con sus recetas con insumo: los platos de cada combo se toman de la misma lista.
 func Costos(productos []models.Producto, sucursal models.Sucursal) map[int64]Plato {
+	porID := make(map[int64]*models.Producto, len(productos))
+	for i := range productos {
+		porID[productos[i].ID] = &productos[i]
+	}
+
 	platos := make(map[int64]Plato, len(productos))
 	for _, p := range productos {
+		if p.EsCombo() {
+			p.Componentes = slices.Clone(p.Componentes)
+			for i, c := range p.Componentes {
+				if suyo, ok := porID[c.ProductoID]; ok {
+					p.Componentes[i].Producto = suyo
+				}
+			}
+		}
 		platos[p.ID] = Costear(p, sucursal)
 	}
 

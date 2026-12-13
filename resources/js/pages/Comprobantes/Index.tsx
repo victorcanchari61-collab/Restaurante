@@ -219,7 +219,7 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                     <button
                         aria-label="Imprimir ticket"
                         title="Ticket 80 mm"
-                        onClick={() => imprimir(c.id, 'ticket')}
+                        onClick={() => imprimir(c.id, 'ticket', undefined, `${c.serie}-${c.numero}`)}
                         className={claseAccion('imprimir')}
                     >
                         <Printer className="h-4 w-4" />
@@ -227,7 +227,7 @@ export default function ComprobantesIndex({ sucursal, sucursales, comprobantes, 
                     <button
                         aria-label="Imprimir A4"
                         title="Hoja A4"
-                        onClick={() => imprimir(c.id, 'a4')}
+                        onClick={() => imprimir(c.id, 'a4', undefined, `${c.serie}-${c.numero}`)}
                         className={claseAccion('documento')}
                     >
                         <FileText className="h-4 w-4" />

@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Ban, CalendarClock, Edit, Percent, Tag, Timer, Trash2 } from 'lucide-react';
+import { Ban, Banknote, CalendarClock, Edit, Percent, Tag, Timer, Trash2 } from 'lucide-react';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import PageHeader, { CreateButton } from '@/components/PageHeader';
 import { Badge, Button, ConResumen, DataTable, Input, Modal, SearchSelect, Select } from '@/components/ui';
@@ -9,13 +9,18 @@ import AppLayout from '@/layouts/AppLayout';
 import { usePermisos } from '@/lib/permisos';
 
 type Alcance = 'todo' | 'categoria' | 'producto';
+type Tipo = 'porcentaje' | 'precio_fijo' | 'dos_por_uno';
+type Canal = 'mesa' | 'llevar' | 'delivery' | 'qr';
 
 interface Promocion {
     id: number;
     sucursal_id: number | null;
     nombre: string;
+    tipo: Tipo;
     porcentaje: string;
+    precio: string | null;
     alcance: Alcance;
+    canales: string | null;
     categoria_id: number | null;
     producto_id: number | null;
     dias: string | null;
@@ -42,8 +47,20 @@ const ALCANCES: Record<Alcance, string> = {
     categoria: 'Una categoría',
     producto: 'Un producto',
 };
+const TIPOS: Record<Tipo, string> = {
+    porcentaje: 'Porcentaje de descuento',
+    precio_fijo: 'Precio fijo',
+    dos_por_uno: '2x1',
+};
+const CANALES: Record<Canal, string> = { mesa: 'Salón', llevar: 'Para llevar', delivery: 'Delivery', qr: 'Carta QR' };
 const COLORES = ['#2a78d6', '#eb6834', '#1baf7a'];
 const corta = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
+
+/** Una promoción que cruza la medianoche (22:00–02:00) sigue de madrugada como parte del día anterior. */
+function diaDeHorario(p: Promocion, dia: number, hora: string) {
+    const cruza = p.hora_desde && p.hora_hasta && p.hora_desde > p.hora_hasta && hora < p.hora_hasta;
+    return cruza ? ((dia + 5) % 7) + 1 : dia;
+}
 
 function enHorario(desde: string | null, hasta: string | null, hora: string) {
     if (!desde && !hasta) return true;
@@ -59,8 +76,11 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
     const [eliminando, setEliminando] = useState<Promocion | null>(null);
     const vacia = {
         nombre: '',
+        tipo: 'porcentaje' as Tipo,
         porcentaje: '',
+        precio: '',
         alcance: 'todo' as Alcance,
+        canales: [] as Canal[],
         categoria_id: '' as number | '',
         producto_id: '' as number | '',
         sucursal_id: '' as number | '',
@@ -84,7 +104,7 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
         p.activo &&
         !vencida(p) &&
         !programada(p) &&
-        (!p.dias || p.dias.split(',').includes(String(dia))) &&
+        (!p.dias || p.dias.split(',').includes(String(diaDeHorario(p, dia, hora)))) &&
         enHorario(p.hora_desde, p.hora_hasta, hora);
 
     function abrir(p: Promocion | null) {
@@ -94,8 +114,11 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
             p
                 ? {
                       nombre: p.nombre,
-                      porcentaje: String(Number(p.porcentaje)),
+                      tipo: p.tipo,
+                      porcentaje: p.tipo === 'porcentaje' ? String(Number(p.porcentaje)) : '',
+                      precio: p.precio ?? '',
                       alcance: p.alcance,
+                      canales: p.canales ? (p.canales.split(',') as Canal[]) : [],
                       categoria_id: p.categoria_id ?? '',
                       producto_id: p.producto_id ?? '',
                       sucursal_id: p.sucursal_id ?? '',
@@ -118,6 +141,8 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
             categoria_id: x.alcance === 'categoria' ? x.categoria_id || null : null,
             producto_id: x.alcance === 'producto' ? x.producto_id || null : null,
             sucursal_id: x.sucursal_id || (x.alcance !== 'todo' && unica) || null,
+            porcentaje: x.tipo === 'porcentaje' ? x.porcentaje : 0,
+            precio: x.tipo === 'precio_fijo' ? x.precio || null : null,
             hora_desde: x.hora_desde || null,
             hora_hasta: x.hora_hasta || null,
             desde: x.desde || null,
@@ -147,6 +172,15 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
         ]
             .filter(Boolean)
             .join(' · ');
+    const rebaja = (p: Promocion) =>
+        p.tipo === 'precio_fijo' ? `S/ ${p.precio}` : p.tipo === 'dos_por_uno' ? '2x1' : `${Number(p.porcentaje)}%`;
+    const canales = (p: Promocion) =>
+        p.canales
+            ? p.canales
+                  .split(',')
+                  .map((c) => CANALES[c as Canal] ?? c)
+                  .join(', ')
+            : 'Todos los canales';
 
     const n = promociones.length;
     const tarjeta = (label: string, icono: unknown, tono: string, filtro: (p: Promocion) => boolean) => {
@@ -177,7 +211,9 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
             render: (p: Promocion) => (
                 <div className="whitespace-nowrap">
                     <p className="font-medium text-warm-900">{p.nombre}</p>
-                    <p className="text-xs text-warm-500">{aQue(p)}</p>
+                    <p className="text-xs text-warm-500">
+                        {aQue(p)} · {canales(p)}
+                    </p>
                 </div>
             ),
         },
@@ -185,8 +221,9 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
             key: 'porcentaje',
             label: 'Descuento',
             align: 'right',
+            getSearchValue: rebaja,
             getSortValue: (p: Promocion) => Number(p.porcentaje),
-            render: (p: Promocion) => <span className="font-semibold">{Number(p.porcentaje)}%</span>,
+            render: (p: Promocion) => <span className="font-semibold">{rebaja(p)}</span>,
         },
         {
             key: 'cuando',
@@ -306,16 +343,38 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
                         onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('nombre', e.target.value)}
                         error={form.errors.nombre}
                     />
-                    <Input
-                        label="Descuento (%)"
-                        type="number"
-                        min="1"
-                        max="100"
-                        icon={Percent}
-                        value={d.porcentaje}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('porcentaje', e.target.value)}
-                        error={form.errors.porcentaje}
+                    <Select
+                        label="Tipo"
+                        icon={null}
+                        value={d.tipo}
+                        onChange={(e: ChangeEvent<HTMLSelectElement>) => form.setData('tipo', e.target.value as Tipo)}
+                        error={form.errors.tipo}
+                        options={(Object.keys(TIPOS) as Tipo[]).map((t) => ({ value: t, label: TIPOS[t] }))}
                     />
+                    {d.tipo === 'porcentaje' && (
+                        <Input
+                            label="Descuento (%)"
+                            type="number"
+                            min="1"
+                            max="100"
+                            icon={Percent}
+                            value={d.porcentaje}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('porcentaje', e.target.value)}
+                            error={form.errors.porcentaje}
+                        />
+                    )}
+                    {d.tipo === 'precio_fijo' && (
+                        <Input
+                            label="Precio (S/)"
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            icon={Banknote}
+                            value={d.precio}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('precio', e.target.value)}
+                            error={form.errors.precio}
+                        />
+                    )}
+                    {d.tipo === 'dos_por_uno' && <div />}
                     <Select
                         label="Se aplica a"
                         icon={null}
@@ -355,8 +414,37 @@ export default function PromocionesIndex({ promociones, categorias, productos, s
                                 .map((p) => ({ value: p.id, label: p.nombre }))}
                         />
                     )}
-                    {(d.alcance === 'todo' || sucursales.length > 1) && <div />}
+                    {deCarta && sucursales.length === 1 && <div />}
 
+                    <div className="col-span-2">
+                        <p className="mb-1.5 text-sm font-medium text-gray-700">Canales (ninguno marcado = todos)</p>
+                        <div className="flex flex-wrap gap-1.5">
+                            {(Object.keys(CANALES) as Canal[]).map((c) => {
+                                const on = d.canales.includes(c);
+                                return (
+                                    <button
+                                        key={c}
+                                        type="button"
+                                        onClick={() =>
+                                            form.setData(
+                                                'canales',
+                                                on ? d.canales.filter((x) => x !== c) : [...d.canales, c],
+                                            )
+                                        }
+                                        className={cn(
+                                            'cursor-pointer rounded-lg border px-3 py-1.5 text-sm font-semibold transition',
+                                            on
+                                                ? 'border-primary-600 bg-primary-50 text-primary-700'
+                                                : 'border-slate-200 bg-white text-slate-600',
+                                        )}
+                                    >
+                                        {CANALES[c]}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {form.errors.canales && <p className="mt-1 text-sm text-red-600">{form.errors.canales}</p>}
+                    </div>
                     <div className="col-span-2">
                         <p className="mb-1.5 text-sm font-medium text-gray-700">Días (ninguno marcado = todos)</p>
                         <div className="flex flex-wrap gap-1.5">

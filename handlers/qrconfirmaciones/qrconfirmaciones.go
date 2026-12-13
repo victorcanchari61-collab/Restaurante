@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/eleccion"
 	"app/handlers/envios"
 	"app/handlers/pedidos"
 	"app/handlers/pedidosqr"
@@ -79,7 +80,7 @@ func Confirmar(r *web.Request) (models.PedidoQr, models.Pedido, *web.Response) {
 			return errDevuelto
 		}
 
-		pedido, fail, err = envios.AgregarRonda(ctx, pedido, platos(solicitud), user)
+		pedido, fail, err = envios.AgregarRonda(ctx, pedido, platos(solicitud), user, models.CanalQR)
 		if err != nil {
 			return err
 		}
@@ -116,7 +117,11 @@ func mesaQueAtiende(ctx context.Context, mesaID int64) (models.Mesa, error) {
 func platos(solicitud models.PedidoQr) []envios.EnvioItem {
 	items := make([]envios.EnvioItem, len(solicitud.Items))
 	for i, item := range solicitud.Items {
-		items[i] = envios.EnvioItem{ProductoID: item.ProductoID, Cantidad: item.Cantidad, Nota: item.Nota}
+		elegido := eleccion.Ids(item.Elecciones())
+		items[i] = envios.EnvioItem{
+			ProductoID: item.ProductoID, Cantidad: item.Cantidad, Nota: item.Nota,
+			Opciones: elegido.Opciones, Componentes: elegido.Componentes,
+		}
 	}
 
 	return items
