@@ -103,6 +103,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	var logo *string
+	if emisor != nil {
+		logo = emisor.Logo
+	}
+
 	conSeries := make([]Sucursal, len(sucursales))
 	for i, s := range sucursales {
 		conSeries[i] = Sucursal{ID: s.ID, Nombre: s.Nombre, Series: []models.Serie{}}
@@ -121,6 +126,7 @@ func Show(r *web.Request) *web.Response {
 		"sucursales":      conSeries,
 		"prueba":          map[string]string{"ruc": RUCPrueba, "usuario": UsuarioPrueba, "clave": ClavePrueba},
 		"detracciones":    codigos,
+		"logo":            logo,
 	})
 }
 

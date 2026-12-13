@@ -2,6 +2,11 @@ package impresion
 
 import (
 	"bytes"
+	"encoding/base64"
+	"image"
+	colores "image/color"
+	"image/draw"
+	pngenc "image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -106,5 +111,40 @@ func TestElTicketLlevaElQRDeLaEncuesta(t *testing.T) {
 	}
 	if _, err := PDF(con, Ticket); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestElLogoSaleEnElTicketYElA4(t *testing.T) {
+	var png bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 300, 120))
+	draw.Draw(img, img.Bounds(), &image.Uniform{colores.RGBA{220, 38, 38, 255}}, image.Point{}, draw.Src)
+	if err := pngenc.Encode(&png, img); err != nil {
+		t.Fatal(err)
+	}
+	logo := "data:image/png;base64," + base64.StdEncoding.EncodeToString(png.Bytes())
+
+	con := ejemplo()
+	con.Emisor.Logo = &logo
+	if datos, tipo := con.logo(); datos == nil || tipo != "PNG" {
+		t.Fatalf("logo = %d bytes, %q", len(datos), tipo)
+	}
+	if alto, base := ticket(con, 1000).GetY(), ticket(ejemplo(), 1000).GetY(); alto <= base {
+		t.Fatalf("el ticket con logo mide %.1f mm y sin él %.1f mm", alto, base)
+	}
+	for _, formato := range []string{Ticket, A4} {
+		pdf, err := PDF(con, formato)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if salida := os.Getenv("IMPRESION_SALIDA"); salida != "" {
+			os.WriteFile(filepath.Join(salida, "logo-"+formato+".pdf"), pdf, 0o644)
+		}
+	}
+
+	if _, _, err := LeerLogo("data:image/gif;base64,R0lGOD"); err == nil {
+		t.Fatal("un GIF no sirve de logo")
+	}
+	if _, _, err := LeerLogo("data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte("no es png"))); err == nil {
+		t.Fatal("un PNG roto no sirve de logo")
 	}
 }

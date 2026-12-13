@@ -82,6 +82,7 @@ import (
 	"app/handlers/kardex"
 	"app/handlers/libros"
 	"app/handlers/llevar"
+	"app/handlers/logos"
 	"app/handlers/lotebajas"
 	"app/handlers/lotes"
 	"app/handlers/mantenimientoplanes"
@@ -488,6 +489,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/facturacion", facturacion.Show).Name("facturacion.show")
 		route.Put("/facturacion", facturacion.Update).Name("facturacion.update")
 		route.Post("/facturacion/certificado", certificados.Store).Name("certificados.store")
+		route.Post("/facturacion/logo", logos.Store).Name("logos.store")
+		route.Delete("/facturacion/logo", logos.Destroy).Name("logos.destroy")
 		route.Post("/sucursales/{sucursal}/series", series.Store).Name("series.store")
 		route.Delete("/series/{serie}", series.Destroy).Name("series.destroy")
 		route.Put("/facturacion/tributos", tributos.Update).Name("tributos.update")

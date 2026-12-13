@@ -4,6 +4,8 @@ package impresion
 
 import (
 	"bytes"
+	"encoding/base64"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -165,6 +167,60 @@ func (d Documento) qrEncuesta() []byte {
 	}
 
 	return png
+}
+
+// logo es la imagen de la empresa y su tipo para fpdf; nil si no tiene.
+func (d Documento) logo() ([]byte, string) {
+	if d.Emisor == nil || d.Emisor.Logo == nil {
+		return nil, ""
+	}
+	img, tipo, err := LeerLogo(*d.Emisor.Logo)
+	if err != nil {
+		return nil, ""
+	}
+
+	return img, tipo
+}
+
+// LeerLogo separa una data URL de PNG o JPG en la imagen y su tipo para fpdf, y comprueba que fpdf la
+// pueda dibujar (no acepta, por ejemplo, PNG entrelazados).
+func LeerLogo(dataURL string) ([]byte, string, error) {
+	cabecera, datos, ok := strings.Cut(dataURL, ";base64,")
+	tipo := map[string]string{"data:image/png": "PNG", "data:image/jpeg": "JPG"}[cabecera]
+	if !ok || tipo == "" {
+		return nil, "", errors.New("el logo debe ser PNG o JPG")
+	}
+	img, err := base64.StdEncoding.DecodeString(datos)
+	if err != nil {
+		return nil, "", err
+	}
+	prueba := fpdf.New("P", "mm", "A4", "")
+	prueba.RegisterImageOptionsReader("logo", fpdf.ImageOptions{ImageType: tipo}, bytes.NewReader(img))
+	if err := prueba.Error(); err != nil {
+		return nil, "", errors.New("no se puede usar esta imagen; guárdala de nuevo como PNG o JPG")
+	}
+
+	return img, tipo, nil
+}
+
+// ponerLogo dibuja el logo dentro de una caja de maxW × maxH sin deformarlo y devuelve su ancho y alto.
+func ponerLogo(pdf *fpdf.Fpdf, img []byte, tipo string, x, y, maxW, maxH float64, centrado bool) (float64, float64) {
+	opciones := fpdf.ImageOptions{ImageType: tipo}
+	info := pdf.RegisterImageOptionsReader("logo", opciones, bytes.NewReader(img))
+	if info == nil || info.Height() == 0 {
+		return 0, 0
+	}
+	proporcion := info.Width() / info.Height()
+	w, h := maxW, maxW/proporcion
+	if h > maxH {
+		h, w = maxH, maxH*proporcion
+	}
+	if centrado {
+		x += (maxW - w) / 2
+	}
+	pdf.ImageOptions("logo", x, y, w, h, false, opciones, 0, "")
+
+	return w, h
 }
 
 func (d Documento) pie() string {

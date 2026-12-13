@@ -90,4 +90,5 @@ var All = []db.Migration{
 	{Name: "2026_12_10_193537_add_salones_privados_to_areas_table", Run: addSalonesPrivadosToAreasTable},
 	{Name: "2026_12_10_193552_create_reserva_categorias_table", Run: createReservaCategoriasTable},
 	{Name: "2026_12_10_193605_add_salon_categoria_adelanto_to_reservas_table", Run: addSalonCategoriaAdelantoToReservasTable},
+	{Name: "2026_12_13_120000_add_logo_to_emisores_table", Run: addLogoToEmisoresTable},
 }

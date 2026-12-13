@@ -5,6 +5,7 @@ import {
     FileKey2,
     FlaskConical,
     Hash,
+    ImageIcon,
     KeyRound,
     Landmark,
     MapPin,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Alert, Badge, Button, Input, Modal, Seccion, Select } from '@/components/ui';
+import { Alert, Badge, Button, Input, Modal, Seccion, Select, Tabs } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -61,6 +62,7 @@ interface Props {
     sucursales: { id: number; nombre: string; series: Serie[] }[];
     prueba: { ruc: string; usuario: string; clave: string };
     detracciones: CodigoDetraccion[];
+    logo: string | null;
 }
 
 interface CodigoDetraccion {
@@ -98,6 +100,7 @@ export default function FacturacionIndex({
     sucursales,
     prueba,
     detracciones,
+    logo,
 }: Props) {
     const form = useForm({
         ruc: emisor?.ruc ?? '',
@@ -115,6 +118,7 @@ export default function FacturacionIndex({
     });
 
     const [editando, setEditando] = useState(false);
+    const [vista, setVista] = useState('empresa');
 
     const abrirDatos = () => {
         form.clearErrors();
@@ -170,47 +174,65 @@ export default function FacturacionIndex({
                 )
             )}
 
-            <div className="grid gap-4 xl:grid-cols-2">
-                <Seccion
-                    title="Empresa y conexión con SUNAT"
-                    extra={
-                        <Button type="button" variant="secondary" size="sm" onClick={abrirDatos}>
-                            <Pencil className="h-4 w-4" /> {emisor ? 'Editar datos' : 'Configurar'}
-                        </Button>
-                    }
-                >
-                    {emisor ? (
-                        <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
-                            <Dato label="RUC" valor={emisor.ruc} />
-                            <Dato label="IGV" valor={`${Number(emisor.tasa_igv)}%`} />
-                            <Dato label="Razón social" valor={emisor.razon_social} ancho />
-                            {emisor.nombre_comercial && (
-                                <Dato label="Nombre comercial" valor={emisor.nombre_comercial} ancho />
-                            )}
-                            <Dato
-                                label="Dirección fiscal"
-                                valor={`${emisor.direccion} · ${emisor.distrito}, ${emisor.provincia}, ${emisor.departamento} (${emisor.ubigeo})`}
-                                ancho
-                            />
-                            <Dato label="Entorno" valor={emisor.entorno === 'beta' ? 'Beta (pruebas)' : 'Producción'} />
-                            <Dato
-                                label="Usuario SOL"
-                                valor={`${emisor.usuario_sol ?? '—'} · clave ${tieneClave ? 'guardada' : 'pendiente'}`}
-                            />
-                        </dl>
-                    ) : (
-                        <p className="text-sm text-slate-500">Aún no hay datos de la empresa.</p>
-                    )}
-                </Seccion>
-
-                <div className="space-y-4">
-                    <Certificado emisor={emisor} />
-                    <CredencialesGre emisor={emisor} tieneSecreto={tieneSecretoGre} />
-                    <Series sucursales={sucursales} />
-                </div>
+            <div className="mb-4">
+                <Tabs
+                    items={[
+                        { key: 'empresa', label: 'Empresa y SUNAT', icon: Building2 },
+                        { key: 'detracciones', label: 'Detracciones', icon: Landmark },
+                        { key: 'logo', label: 'Logo', icon: ImageIcon },
+                    ]}
+                    value={vista}
+                    onChange={setVista}
+                />
             </div>
 
-            <Tributos emisor={emisor} codigos={detracciones} />
+            {vista === 'empresa' && (
+                <div className="grid gap-4 xl:grid-cols-2">
+                    <Seccion
+                        title="Empresa y conexión con SUNAT"
+                        extra={
+                            <Button type="button" variant="secondary" size="sm" onClick={abrirDatos}>
+                                <Pencil className="h-4 w-4" /> {emisor ? 'Editar datos' : 'Configurar'}
+                            </Button>
+                        }
+                    >
+                        {emisor ? (
+                            <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-2">
+                                <Dato label="RUC" valor={emisor.ruc} />
+                                <Dato label="IGV" valor={`${Number(emisor.tasa_igv)}%`} />
+                                <Dato label="Razón social" valor={emisor.razon_social} ancho />
+                                {emisor.nombre_comercial && (
+                                    <Dato label="Nombre comercial" valor={emisor.nombre_comercial} ancho />
+                                )}
+                                <Dato
+                                    label="Dirección fiscal"
+                                    valor={`${emisor.direccion} · ${emisor.distrito}, ${emisor.provincia}, ${emisor.departamento} (${emisor.ubigeo})`}
+                                    ancho
+                                />
+                                <Dato
+                                    label="Entorno"
+                                    valor={emisor.entorno === 'beta' ? 'Beta (pruebas)' : 'Producción'}
+                                />
+                                <Dato
+                                    label="Usuario SOL"
+                                    valor={`${emisor.usuario_sol ?? '—'} · clave ${tieneClave ? 'guardada' : 'pendiente'}`}
+                                />
+                            </dl>
+                        ) : (
+                            <p className="text-sm text-slate-500">Aún no hay datos de la empresa.</p>
+                        )}
+                    </Seccion>
+
+                    <div className="space-y-4">
+                        <Certificado emisor={emisor} />
+                        <CredencialesGre emisor={emisor} tieneSecreto={tieneSecretoGre} />
+                        <Series sucursales={sucursales} />
+                    </div>
+                </div>
+            )}
+
+            {vista === 'detracciones' && <Tributos emisor={emisor} codigos={detracciones} />}
+            {vista === 'logo' && <Logo emisor={emisor} logo={logo} />}
 
             <Modal
                 open={editando}
@@ -697,6 +719,113 @@ function CredencialesGre({ emisor, tieneSecreto }: { emisor: Emisor | null; tien
     );
 }
 
+function Logo({ emisor, logo }: { emisor: Emisor | null; logo: string | null }) {
+    const form = useForm<{ archivo: File | null }>({ archivo: null });
+    const [elegido, setElegido] = useState<string | null>(null);
+    const [quitando, setQuitando] = useState(false);
+
+    const elegir = (archivo: File | null) => {
+        form.clearErrors();
+        form.setData('archivo', archivo);
+        setElegido(archivo ? URL.createObjectURL(archivo) : null);
+    };
+
+    const subir = (e: FormEvent) => {
+        e.preventDefault();
+        form.post('/facturacion/logo', {
+            ...opciones,
+            forceFormData: true,
+            onSuccess: () => elegir(null),
+        });
+    };
+
+    const quitar = () =>
+        router.delete('/facturacion/logo', {
+            ...opciones,
+            onStart: () => setQuitando(true),
+            onFinish: () => setQuitando(false),
+        });
+
+    const imagen = elegido ?? logo;
+
+    return (
+        <Seccion
+            title="Logo de los comprobantes"
+            extra={
+                logo && (
+                    <Button type="button" variant="secondary" size="sm" loading={quitando} onClick={quitar}>
+                        <Trash2 className="h-4 w-4" /> Quitar logo
+                    </Button>
+                )
+            }
+        >
+            <div className="grid gap-6 lg:grid-cols-2">
+                <form onSubmit={subir} className="space-y-3">
+                    <label
+                        className={cn(
+                            'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center transition hover:border-primary-500',
+                            !emisor && 'pointer-events-none opacity-60',
+                        )}
+                    >
+                        <Upload className="h-7 w-7 text-primary-600" />
+                        <span className="text-sm font-semibold text-slate-700">
+                            {form.data.archivo ? form.data.archivo.name : 'Elegir imagen'}
+                        </span>
+                        <span className="text-xs text-slate-500">PNG o JPG, hasta 1 MB</span>
+                        <input
+                            type="file"
+                            accept="image/png,image/jpeg"
+                            className="sr-only"
+                            disabled={!emisor}
+                            onChange={(e) => elegir(e.target.files?.[0] ?? null)}
+                        />
+                    </label>
+                    {form.errors.archivo && <Alert variant="error">{form.errors.archivo}</Alert>}
+                    {!emisor && <p className="text-xs text-slate-500">Primero guarda los datos de la empresa.</p>}
+                    <div className="flex justify-end gap-2">
+                        {form.data.archivo && (
+                            <Button type="button" variant="secondary" onClick={() => elegir(null)}>
+                                Cancelar
+                            </Button>
+                        )}
+                        <Button type="submit" loading={form.processing} disabled={!form.data.archivo}>
+                            <Upload className="h-4 w-4" /> Guardar logo
+                        </Button>
+                    </div>
+                </form>
+
+                <div>
+                    <p className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                        Vista en la hoja A4
+                    </p>
+                    <div className="rounded-xl border border-slate-200 bg-[#fff] p-5 shadow-sm">
+                        <div className="flex items-center gap-4">
+                            {imagen ? (
+                                <img src={imagen} alt="Logo" className="max-h-20 max-w-32 object-contain" />
+                            ) : (
+                                <div className="flex h-16 w-24 items-center justify-center rounded-lg bg-[#f1f5f9] text-[#94a3b8]">
+                                    <ImageIcon className="h-6 w-6" />
+                                </div>
+                            )}
+                            <div className="min-w-0">
+                                <p className="truncate font-bold text-[#111827]">
+                                    {emisor?.razon_social ?? 'Tu empresa'}
+                                </p>
+                                {emisor?.nombre_comercial && (
+                                    <p className="truncate text-sm font-semibold text-[#1e3a5f]">
+                                        {emisor.nombre_comercial}
+                                    </p>
+                                )}
+                                {emisor && <p className="text-xs text-[#64748b]">RUC {emisor.ruc}</p>}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Seccion>
+    );
+}
+
 function Dato({ label, valor, ancho }: { label: string; valor: string; ancho?: boolean }) {
     return (
         <div className={cn(ancho && 'sm:col-span-2')}>
@@ -765,7 +894,6 @@ function Tributos({ emisor, codigos }: { emisor: Emisor | null; codigos: CodigoD
     return (
         <Seccion
             title="Detracciones y retenciones"
-            className="mt-4"
             extra={
                 <div className="flex gap-2">
                     <Button type="button" variant="secondary" size="sm" disabled={!emisor} onClick={abrirConfig}>

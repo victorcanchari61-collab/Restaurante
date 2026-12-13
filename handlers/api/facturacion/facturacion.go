@@ -20,7 +20,12 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.JSON(map[string]any{"data": emisor, "listo": emisor != nil && emisor.Listo()})
+	var logo *string
+	if emisor != nil {
+		logo = emisor.Logo
+	}
+
+	return web.JSON(map[string]any{"data": emisor, "listo": emisor != nil && emisor.Listo(), "logo": logo})
 }
 
 func Update(r *web.Request) *web.Response {

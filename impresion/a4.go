@@ -63,23 +63,33 @@ func a4(d Documento) *fpdf.Fpdf {
 // cabecera: la empresa a la izquierda y el recuadro con RUC, tipo y número a la derecha.
 func (h hoja) cabecera(d Documento) {
 	nombre, lineas := d.empresa()
-	h.SetXY(margenA4, 14)
+	xTexto, altoLogo := margenA4, 0.0
+	if img, tipo := d.logo(); img != nil {
+		w, alto := ponerLogo(h.Fpdf, img, tipo, margenA4, 14, 34, 24, false)
+		if w > 0 {
+			xTexto, altoLogo = margenA4+w+5, alto
+		}
+	}
+	anchoTexto := 127 - xTexto
+	h.SetLeftMargin(xTexto)
+	h.SetXY(xTexto, 14)
 	h.texto(tinta)
 	h.SetFont("Helvetica", "B", 15)
-	h.MultiCell(112, 6.5, h.tr(nombre), "", "L", false)
+	h.MultiCell(anchoTexto, 6.5, h.tr(nombre), "", "L", false)
 	for i, l := range lineas {
 		if i == 0 && d.Emisor != nil && d.Emisor.NombreComercial != nil && l == *d.Emisor.NombreComercial {
 			h.texto(acento)
 			h.SetFont("Helvetica", "B", 10)
-			h.MultiCell(112, 5.5, h.tr(l), "", "L", false)
+			h.MultiCell(anchoTexto, 5.5, h.tr(l), "", "L", false)
 			h.Ln(1)
 			continue
 		}
 		h.texto(gris)
 		h.SetFont("Helvetica", "", 8.5)
-		h.MultiCell(112, 4.3, h.tr(l), "", "L", false)
+		h.MultiCell(anchoTexto, 4.3, h.tr(l), "", "L", false)
 	}
-	finEmpresa := h.GetY()
+	finEmpresa := max(h.GetY(), 14+altoLogo)
+	h.SetLeftMargin(margenA4)
 
 	x, y, w := 135.0, 14.0, 60.0
 	h.linea(acento)

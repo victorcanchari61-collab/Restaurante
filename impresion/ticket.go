@@ -38,6 +38,11 @@ func ticket(d Documento, alto float64) *fpdf.Fpdf {
 	}
 
 	nombre, lineas := d.empresa()
+	if img, tipo := d.logo(); img != nil {
+		if _, alto := ponerLogo(pdf, img, tipo, margen+(ancho-44)/2, pdf.GetY(), 44, 18, true); alto > 0 {
+			pdf.SetY(pdf.GetY() + alto + 2)
+		}
+	}
 	centro("B", 11, nombre)
 	for _, l := range lineas {
 		centro("", 8, l)

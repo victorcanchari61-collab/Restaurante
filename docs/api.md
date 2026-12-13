@@ -2063,15 +2063,19 @@ Corrigen una boleta o factura **aceptada** por SUNAT. Salen en la serie de su ti
 
 | Método | Ruta | Permiso | Respuesta |
 |---|---|---|---|
-| GET | `/facturacion` | `facturacion.config` | `200`, `{ data: emisor, listo }`. `data` es `null` si no está configurada |
+| GET | `/facturacion` | `facturacion.config` | `200`, `{ data: emisor, listo, logo }`. `data` es `null` si no está configurada |
 | PUT | `/facturacion` | `facturacion.config` | `200`, `{ data: emisor, listo }` |
 | POST | `/facturacion/certificado` | `facturacion.config` | `201`, `{ data: emisor, listo }` |
+| POST | `/facturacion/logo` | `facturacion.config` | `201`, `{ logo }`. `422` en `archivo` si aún no hay empresa o la imagen no sirve |
+| DELETE | `/facturacion/logo` | `facturacion.config` | `204` |
 | POST | `/sucursales/{id}/series` | `facturacion.config` | `201`, `{ data: serie }` |
 | DELETE | `/series/{id}` | `facturacion.config` | `204`. `422` si la serie ya emitió comprobantes |
 
 Empresa: `ruc`, `razon_social`, `nombre_comercial` (opcional), `direccion`, `ubigeo` (6 dígitos), `departamento`, `provincia`, `distrito`, `tasa_igv` (`"18"`), `entorno` (`beta` o `produccion`), `usuario_sol` y `clave_sol` (vacía conserva la guardada). La clave SOL y el certificado se guardan cifrados y nunca se devuelven. En beta sirven los datos de prueba de SUNAT: RUC `20000000001`, usuario `MODDATOS`, clave `moddatos`.
 
 Certificado: `multipart/form-data` con `archivo` (.pem o .pfx, hasta 512 KB) y `clave` (la del .pfx). En beta, `{ "prueba": true }` genera un certificado de prueba.
+
+Logo: `multipart/form-data` con `archivo` (PNG o JPG, hasta 1 MB). Sale en el ticket y en la hoja A4 de los comprobantes. `logo` se devuelve como data URL (`data:image/png;base64,...`) o `null`.
 
 **Detracciones y retenciones**
 

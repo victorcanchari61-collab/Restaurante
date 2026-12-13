@@ -54,8 +54,10 @@ type Emisor struct {
 	Certificado        *crypt.Encrypted[string] `json:"-"`
 	CertificadoTitular *string                  `json:"certificado_titular"`
 	CertificadoVence   *time.Time               `json:"certificado_vence"`
-	CreatedAt          time.Time                `json:"created_at"`
-	UpdatedAt          time.Time                `json:"updated_at"`
+	// Logo es una data URL (PNG o JPG) para la representación impresa; la pantalla la pide aparte.
+	Logo      *string   `json:"-"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 func (Emisor) TableName() string {

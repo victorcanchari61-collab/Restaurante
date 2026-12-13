@@ -70,6 +70,7 @@ import (
 	"app/handlers/api/itemestados"
 	"app/handlers/api/libros"
 	"app/handlers/api/llevar"
+	"app/handlers/api/logos"
 	"app/handlers/api/lotebajas"
 	"app/handlers/api/lotes"
 	"app/handlers/api/mantenimientoplanes"
@@ -452,6 +453,8 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/facturacion", facturacion.Show).Name("api.facturacion.show")
 		route.Put("/facturacion", facturacion.Update).Name("api.facturacion.update")
 		route.Post("/facturacion/certificado", certificados.Store).Name("api.certificados.store")
+		route.Post("/facturacion/logo", logos.Store).Name("api.logos.store")
+		route.Delete("/facturacion/logo", logos.Destroy).Name("api.logos.destroy")
 		route.Post("/sucursales/{sucursal}/series", series.Store).Name("api.series.store")
 		route.Delete("/series/{serie}", series.Destroy).Name("api.series.destroy")
 		route.Put("/facturacion/tributos", tributos.Update).Name("api.tributos.update")
