@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import PageHeader from '@/components/PageHeader';
-import { Alert, Badge, Button, Input, Modal, Seccion, Select, Tabs } from '@/components/ui';
+import { Alert, Badge, Button, DataTable, Input, Modal, Seccion, Select, Tabs } from '@/components/ui';
 import { claseAccion } from '@/components/ui/acciones';
 import { cn } from '@/components/ui/cn';
 import AppLayout from '@/layouts/AppLayout';
@@ -915,53 +915,80 @@ function Tributos({ emisor, codigos }: { emisor: Emisor | null; codigos: CodigoD
                     />
                 )}
             </dl>
-            <div className="max-h-96 overflow-y-auto">
-                <table className="w-full text-sm">
-                    <thead className="sticky top-0 bg-white">
-                        <tr className="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
-                            <th className="py-1.5">Código</th>
-                            <th className="py-1.5">Bien o servicio</th>
-                            <th className="py-1.5 text-right">%</th>
-                            <th className="py-1.5 text-right">Desde</th>
-                            <th className="py-1.5" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {codigos.map((c) => (
-                            <tr key={c.id} className={cn('border-b border-slate-100', !c.activo && 'text-slate-400')}>
-                                <td className="py-1.5">
-                                    <span className="inline-flex items-center gap-2 font-mono font-semibold">
-                                        <Landmark className="h-4 w-4 text-primary-600" />
-                                        {c.codigo}
-                                    </span>
-                                </td>
-                                <td className="py-1.5">
-                                    {c.descripcion}
-                                    {!c.activo && (
-                                        <Badge variant="gray" className="ml-2">
-                                            Inactivo
-                                        </Badge>
-                                    )}
-                                </td>
-                                <td className="py-1.5 text-right">{Number(c.porcentaje)}%</td>
-                                <td className="py-1.5 text-right whitespace-nowrap">
-                                    S/ {Number(c.minimo).toFixed(2)}
-                                </td>
-                                <td className="py-1.5 text-right">
-                                    <button
-                                        type="button"
-                                        aria-label={`Editar código ${c.codigo}`}
-                                        onClick={() => abrirCodigo(c)}
-                                        className={claseAccion('editar')}
-                                    >
-                                        <Pencil className="h-4 w-4" />
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+            <DataTable
+                columns={[
+                    {
+                        key: 'codigo',
+                        label: 'Código',
+                        render: (c: CodigoDetraccion) => (
+                            <span className="inline-flex items-center gap-2 font-mono font-semibold">
+                                <Landmark className="h-4 w-4 text-primary-600" />
+                                {c.codigo}
+                            </span>
+                        ),
+                    },
+                    {
+                        key: 'descripcion',
+                        label: 'Bien o servicio',
+                        render: (c: CodigoDetraccion) => (
+                            <span className={cn(!c.activo && 'text-slate-400')}>
+                                {c.descripcion}
+                                {!c.activo && (
+                                    <Badge variant="gray" className="ml-2">
+                                        Inactivo
+                                    </Badge>
+                                )}
+                            </span>
+                        ),
+                    },
+                    {
+                        key: 'porcentaje',
+                        label: '%',
+                        align: 'right',
+                        getSortValue: (c: CodigoDetraccion) => Number(c.porcentaje),
+                        render: (c: CodigoDetraccion) => `${Number(c.porcentaje)}%`,
+                    },
+                    {
+                        key: 'minimo',
+                        label: 'Desde',
+                        align: 'right',
+                        getSortValue: (c: CodigoDetraccion) => Number(c.minimo),
+                        render: (c: CodigoDetraccion) => (
+                            <span className="whitespace-nowrap">S/ {Number(c.minimo).toFixed(2)}</span>
+                        ),
+                    },
+                    {
+                        type: 'actions',
+                        key: 'actions',
+                        label: 'Acciones',
+                        actions: (c: CodigoDetraccion) => (
+                            <button
+                                type="button"
+                                aria-label={`Editar código ${c.codigo}`}
+                                title="Editar"
+                                onClick={() => abrirCodigo(c)}
+                                className={claseAccion('editar')}
+                            >
+                                <Pencil className="h-4 w-4" />
+                            </button>
+                        ),
+                    },
+                ]}
+                rows={codigos}
+                filtros={[
+                    {
+                        key: 'activo',
+                        label: 'Estado',
+                        opciones: [
+                            { value: '1', label: 'Activos' },
+                            { value: '0', label: 'Inactivos' },
+                        ],
+                        coincide: (c: CodigoDetraccion, v: string) => (c.activo ? '1' : '0') === v,
+                    },
+                ]}
+                numbered={false}
+                searchPlaceholder="Buscar código o bien..."
+            />
 
             <Modal
                 open={configurando}
