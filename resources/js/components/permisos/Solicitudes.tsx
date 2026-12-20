@@ -113,7 +113,7 @@ export default function Solicitudes({
     );
 }
 
-function Responder({
+export function Responder({
     solicitud,
     aprobar,
     nombre,

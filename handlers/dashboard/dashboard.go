@@ -4,6 +4,7 @@ package dashboard
 
 import (
 	"context"
+	"slices"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -51,6 +52,14 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	// Los gráficos de Inicio son cifras del negocio: solo para quien puede ver reportes.
+	var tab *Tablero
+	if slices.Contains(tiene, "reporte.list") {
+		if tab, err = tablero(r); err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	nombres := make([]string, len(roles))
 	for i, rol := range roles {
 		nombres[i] = rol.Name
@@ -63,6 +72,7 @@ func Show(r *web.Request) *web.Response {
 		"pedidos":  pedidos,
 		"roles":    nombres,
 		"marca":    marca,
+		"tablero":  tab,
 	})
 }
 

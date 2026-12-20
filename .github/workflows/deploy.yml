@@ -2,41 +2,41 @@ name: Desplegar
 
 # Cada push a main se publica en https://platyum.brintech.tech
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+    push:
+        branches: [main]
+    workflow_dispatch:
 
 # Si llegan dos push seguidos, el segundo espera a que termine el primero.
 concurrency:
-  group: desplegar
-  cancel-in-progress: false
+    group: desplegar
+    cancel-in-progress: false
 
 jobs:
-  desplegar:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Publicar en el servidor
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_KEY }}
-          command_timeout: 20m
-          script: |
-            set -e
-            export PATH=$PATH:/usr/local/go/bin:/usr/local/bin
-            cd /var/www/Restaurante
+    desplegar:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Publicar en el servidor
+              uses: appleboy/ssh-action@v1
+              with:
+                  host: ${{ secrets.SSH_HOST }}
+                  username: ${{ secrets.SSH_USER }}
+                  key: ${{ secrets.SSH_KEY }}
+                  command_timeout: 20m
+                  script: |
+                      set -e
+                      export PATH=$PATH:/usr/local/go/bin:/usr/local/bin
+                      cd /var/www/Restaurante
 
-            git pull --ff-only
+                      git pull --ff-only
 
-            npm ci --no-audit --no-fund
-            npm run build
+                      npm ci --no-audit --no-fund
+                      npm run build
 
-            go build -o platyum.nuevo .
-            mv platyum.nuevo platyum
+                      go build -o platyum.nuevo .
+                      mv platyum.nuevo platyum
 
-            ./platyum migrate --force
+                      ./platyum migrate --force
 
-            systemctl restart platyum-web platyum-reverb platyum-cola platyum-tareas
-            sleep 3
-            systemctl is-active platyum-web platyum-reverb platyum-cola platyum-tareas
+                      systemctl restart platyum-web platyum-reverb platyum-cola platyum-tareas
+                      sleep 3
+                      systemctl is-active platyum-web platyum-reverb platyum-cola platyum-tareas

@@ -69,6 +69,8 @@ type Reporte struct {
 	Tipos      []Fila          `json:"tipos"`
 	Metodos    []Fila          `json:"metodos"`
 	Categorias []Fila          `json:"categorias"`
+	// Horas cuenta los pedidos cobrados por día de la semana (0 = lunes) y hora del día, en hora de Perú.
+	Horas [7][24]int `json:"horas"`
 }
 
 // Leer toma el periodo de la consulta: por defecto, del primero del mes a hoy (hora de Perú).
@@ -188,7 +190,9 @@ func Generar(ctx context.Context, sucursalID int64, p Periodo) (Reporte, error) 
 		rep.Vendido = rep.Vendido.Add(cobrado)
 		rep.Descuentos = rep.Descuentos.Add(pedido.Descuento)
 		rep.Propinas = rep.Propinas.Add(pedido.Propina)
-		if d := dias[pedido.CobradoEn.In(models.Lima).Format(dia)]; d != nil {
+		cobro := pedido.CobradoEn.In(models.Lima)
+		rep.Horas[(int(cobro.Weekday())+6)%7][cobro.Hour()]++
+		if d := dias[cobro.Format(dia)]; d != nil {
 			d.Vendido = d.Vendido.Add(cobrado)
 			d.Pedidos++
 		}

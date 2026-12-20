@@ -5,6 +5,7 @@ package solicitudespermiso
 import (
 	"slices"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -36,6 +37,21 @@ func Create(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(map[string]any{"catalogo": models.Catalogo, "acciones": models.Acciones, "tiene": tiene})
+}
+
+// Index da lo que espera respuesta, para resolverlo desde el modal del menú sin entrar a Accesos.
+func Index(r *web.Request) *web.Response {
+	if err := auth.Authorize(r, models.Can("acceso.edit")); err != nil {
+		return web.Fail(err)
+	}
+
+	pendientes, err := model.Query[models.SolicitudPermiso]().With("user").
+		WhereEq("estado", models.SolicitudPendiente).OrderBy("id").Limit(100).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"solicitudes": pendientes, "catalogo": models.Catalogo, "acciones": models.Acciones})
 }
 
 func Store(r *web.Request) *web.Response {

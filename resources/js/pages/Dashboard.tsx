@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Badge, Modal } from '@/components/ui';
 import { cn } from '@/components/ui/cn';
 import { navigation } from '@/config/navigation';
+import Tableros, { type Tablero } from '@/components/graficos/Tableros';
 import AppLayout from '@/layouts/AppLayout';
 import type { SharedProps } from '@/types';
 
@@ -21,6 +22,7 @@ interface Props {
     pedidos: string[] | null;
     roles: string[];
     marca: { entrada: string | null; salida: string | null } | null;
+    tablero: Tablero | null;
 }
 
 interface Vista {
@@ -44,7 +46,7 @@ const EXTRA: Record<string, { icon: LucideIcon; sys: string }> = {
 };
 const DENTRO_DE: Record<string, string> = { categoria: 'producto', area: 'mesa' };
 
-export default function Dashboard({ catalogo, acciones, tiene, pedidos, roles, marca }: Props) {
+export default function Dashboard({ catalogo, acciones, tiene, pedidos, roles, marca, tablero }: Props) {
     const { auth } = usePage<SharedProps>().props;
     const [abierto, setAbierto] = useState<string | null>(null);
     const [enviando, setEnviando] = useState<string | null>(null);
@@ -120,7 +122,9 @@ export default function Dashboard({ catalogo, acciones, tiene, pedidos, roles, m
                 </div>
             </div>
 
-            <h2 className="mt-6 mb-3 font-display text-lg font-bold text-warm-900">Módulos</h2>
+            <div className="mt-6">{tablero && <Tableros tablero={tablero} />}</div>
+
+            <h2 className="mb-3 font-display text-lg font-bold text-warm-900">Módulos</h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {modulos.map(({ nombre, icon: Icon, sys, pantallas, libres }, i) => (
                     <button

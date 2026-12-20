@@ -13,6 +13,7 @@ import {
     Store,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import SolicitudesModal from './permisos/SolicitudesModal';
 import Preferencias from './Preferencias';
 import { ListaSucursales, cambiarSucursal } from './SelectorSucursal';
 import { cn } from './ui';
@@ -50,6 +51,7 @@ export default function UserMenu({ onIr, ...vista }) {
     const pendientes = props.solicitudes_pendientes ?? 0;
     const [abierto, setAbierto] = useState(false);
     const [preferencias, setPreferencias] = useState(false);
+    const [solicitudes, setSolicitudes] = useState(false);
     const [viendoSucursales, setViendoSucursales] = useState(false);
     const ref = useRef(null);
 
@@ -193,7 +195,7 @@ export default function UserMenu({ onIr, ...vista }) {
                             <button
                                 type="button"
                                 role="menuitem"
-                                onClick={() => elegir(() => onIr('/accesos?tab=solicitudes'))}
+                                onClick={() => elegir(() => setSolicitudes(true))}
                                 className="flex w-full cursor-pointer items-center gap-2 bg-amber-50 px-4 py-2.5 text-left text-sm text-amber-800 hover:bg-amber-100"
                             >
                                 <Inbox size={16} className="text-amber-500" />
@@ -229,6 +231,7 @@ export default function UserMenu({ onIr, ...vista }) {
             )}
 
             <Preferencias open={preferencias} onClose={() => setPreferencias(false)} {...vista} />
+            <SolicitudesModal open={solicitudes} onClose={() => setSolicitudes(false)} />
         </div>
     );
 }

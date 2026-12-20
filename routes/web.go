@@ -207,6 +207,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/roles/{role}/horarios", horarios.Update).Name("horarios.update")
 		route.Post("/usuarios/{usuario}/permisos", permisosusuario.Store).Name("permisos-usuario.store")
 		route.Delete("/permisos-usuario/{permiso}", permisosusuario.Destroy).Name("permisos-usuario.destroy")
+		route.Get("/solicitudes-permiso", solicitudespermiso.Index).Name("solicitudes-permiso.index")
 		route.Get("/solicitudes-permiso/create", solicitudespermiso.Create).Name("solicitudes-permiso.create")
 		route.Post("/solicitudes-permiso", solicitudespermiso.Store).Name("solicitudes-permiso.store")
 		route.Post("/solicitudes-permiso/{solicitud}/respuesta", solicitudrespuestas.Store).Name("solicitudes-permiso.respuesta")
