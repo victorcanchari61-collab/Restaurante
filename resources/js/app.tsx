@@ -49,6 +49,6 @@ router.on('httpException', (event) => {
 void createInertiaApp({
     serverHead: true,
     progress: {
-        color: '#2563eb',
+        color: '#f54900',
     },
 });

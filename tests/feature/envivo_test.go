@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"go.laravel.com/broadcasttest"
+	"go.laravel.com/laraveltest"
 
 	"app/database/factories"
 	"app/envivo"
@@ -45,4 +46,32 @@ func TestElAvisoDiceQueModuloCambio(t *testing.T) {
 	if _, ok := envivo.CambioDe("/logout", ""); ok {
 		t.Error("cerrar sesión no debe avisar")
 	}
+}
+
+func TestLaAppSeSuscribeALosAvisosConSuToken(t *testing.T) {
+	// Firmar la suscripción solo lo hace una conexión Reverb; no hace falta que el servidor esté prendido.
+	client := tests.New(t, laraveltest.Env(map[string]string{
+		"BROADCAST_CONNECTION": "reverb",
+		"REVERB_APP_ID":        "prueba",
+		"REVERB_APP_KEY":       "clave",
+		"REVERB_APP_SECRET":    "secreto",
+	}))
+	user := client.Create(factories.User)
+	canal := map[string]any{"socket_id": "1234.5678", "channel_name": "private-" + envivo.Canal}
+
+	client.PostJSON("/api/broadcasting/auth", canal).AssertUnauthorized()
+
+	token := apiLogin(t, client, user.Email)
+	client.WithToken(token).GetJSON("/api/envivo").
+		AssertOK().
+		AssertJSONPath("data.activo", true).
+		AssertJSONPath("data.clave", "clave").
+		AssertJSONPath("data.canal", "private-cambios").
+		AssertJSONPath("data.evento", envivo.Evento)
+	client.WithToken(token).PostJSON("/api/broadcasting/auth", canal).
+		AssertOK().
+		AssertJSONPathWhere("auth", func(firma string) bool { return firma != "" })
+	client.WithToken(token).
+		PostJSON("/api/broadcasting/auth", map[string]any{"socket_id": "1234.5678", "channel_name": "private-otro"}).
+		AssertForbidden()
 }

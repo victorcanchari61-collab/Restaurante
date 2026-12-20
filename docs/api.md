@@ -43,6 +43,8 @@ Tras 5 intentos fallidos por minuto, el login responde `422` con
 Cada `POST`, `PUT`, `PATCH` o `DELETE` que sale bien (por la web o por esta API) publica un aviso por WebSocket (Reverb, protocolo Pusher). Así las pantallas abiertas se actualizan sin recargar, por ejemplo la cocina cuando entra un plato.
 
 - Canal privado `cambios` (en Pusher, `private-cambios`), evento `cambio`.
+- `GET /api/envivo` (con token) dice cómo conectarse: `{ data: { activo, clave, esquema, puerto, canal, evento } }`. El host es el mismo de la API; con `activo: false` (los avisos no salen por Reverb) la app consulta cada cierto tiempo.
+- La app se autoriza en el canal con `POST /api/broadcasting/auth` (cabecera `Authorization: Bearer …`, cuerpo `{ "socket_id": "…", "channel_name": "private-cambios" }`), que responde `{ "auth": "…" }` para el mensaje `pusher:subscribe`. La web usa `/broadcasting/auth` con su sesión.
 - Cuerpo: `{ "modulo": "pedidos", "sucursal_id": 1 }`. `modulo` es la primera parte de la ruta (sin `/api` ni `/sucursales/{id}`); `sucursal_id` es `null` si la ruta no lleva sucursal.
 - El aviso no trae datos: al recibirlo, la app vuelve a pedir lo que muestra (con sus permisos). Si `sucursal_id` es de otra sucursal, lo ignora.
 - La pestaña que hizo el cambio no recibe su propio aviso (cabecera `X-Socket-ID`).

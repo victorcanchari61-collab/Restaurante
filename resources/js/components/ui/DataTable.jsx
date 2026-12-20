@@ -224,12 +224,29 @@ export default function DataTable({
     });
 
     // La página trae las filas que entran en el alto de la tabla, así no aparece la barra de scroll.
+    // No todas miden lo mismo: si una página se desborda se achica, y no vuelve a crecer mientras
+    // no cambie el alto o la cantidad de registros (si no, oscilaría entre dos tamaños).
+    const tope = useRef({ clave: '', filas: Infinity });
     useLayoutEffect(() => {
         const el = cuerpoRef.current;
-        const fila = el?.querySelector('tr[data-fila]');
-        if (pageSize || !alturaFija || !alto || !fila) return;
-        const entran = Math.max(MINIMO_FILAS, Math.floor(el.clientHeight / fila.offsetHeight));
-        if (entran !== caben) setCaben(entran);
+        if (pageSize || !alturaFija || !alto || !el) return;
+        const altos = [...el.querySelectorAll('tr[data-fila]')].map((f) => f.getBoundingClientRect().height);
+        if (altos.length === 0 || altos[0] === 0) return;
+
+        const clave = [alto, total].join('|');
+        if (tope.current.clave !== clave) tope.current = { clave, filas: Infinity };
+
+        let libre = el.clientHeight + 1;
+        let entran = 0;
+        while (entran < altos.length && altos[entran] <= libre) libre -= altos[entran++];
+
+        if (entran < altos.length) tope.current.filas = Math.min(tope.current.filas, entran);
+        // La última página viene incompleta: con ella no se sabe cuántas más entrarían.
+        else if (altos.length < caben) return;
+        else entran += Math.floor(libre / Math.min(...altos));
+
+        const nuevas = Math.max(MINIMO_FILAS, Math.min(entran, tope.current.filas));
+        if (nuevas !== caben) setCaben(nuevas);
     });
 
     // La cabecera va fuera del área con scroll: se le descuenta el ancho de la barra.

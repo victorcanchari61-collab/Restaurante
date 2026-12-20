@@ -17,7 +17,7 @@ import {
     TrendingUp,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import Logo from '@/components/Logo';
+import Logo, { LogoIcono } from '@/components/Logo';
 import { cn } from '@/components/ui/cn';
 
 type Modo = 'admin' | 'pin';
@@ -163,18 +163,46 @@ export default function Login({ status }: { status: string | null }) {
     return (
         <>
             <Head title="Iniciar sesión" />
-            <div className='flex min-h-screen flex-col overflow-x-hidden bg-[#FAFAFA] font-["Inter"] text-zinc-900 antialiased selection:bg-amber-500/20 selection:text-amber-900 lg:flex-row'>
+            <div className='flex min-h-screen flex-col overflow-x-hidden bg-[#0C0E12] font-["Inter"] text-zinc-900 antialiased selection:bg-amber-500/20 selection:text-amber-900 lg:flex-row lg:bg-[#FAFAFA]'>
+                {/* En el celular, la marca arriba sobre fondo oscuro, como en la app. */}
+                <div className="relative overflow-hidden px-7 pt-7 pb-8 text-white lg:hidden">
+                    <div className="dot-pattern pointer-events-none absolute inset-0" />
+                    <div className="pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full bg-amber-500/20 blur-[70px]" />
+                    <div className="relative flex items-center justify-between gap-3">
+                        <LogoIcono size={52} sobreOscuro />
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11.5px] text-zinc-300">
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                            <span>Sala · Cocina · Caja</span>
+                        </div>
+                    </div>
+                    <h2
+                        className={cn(
+                            jakarta,
+                            'relative mt-6 text-[30px] leading-[1.12] font-extrabold tracking-tight text-white',
+                        )}
+                    >
+                        Toda tu cadena,
+                        <br />
+                        <span className="bg-gradient-to-r from-amber-300 via-orange-300 to-amber-500 bg-clip-text text-transparent">
+                            en un solo lugar.
+                        </span>
+                    </h2>
+                    <p className="relative mt-2.5 text-sm leading-relaxed text-zinc-400">
+                        Salón, pedidos, cocina, caja e inventario desde tu celular.
+                    </p>
+                </div>
+
                 {/* Panel izquierdo: formulario */}
-                <div className="relative z-10 flex min-h-screen w-full flex-col justify-between bg-[#FAFAFA] p-6 sm:p-10 lg:w-[45%] xl:p-14">
-                    <div className="flex items-center justify-end">
+                <div className="relative z-10 flex w-full flex-1 flex-col justify-between rounded-t-[28px] bg-[#FAFAFA] px-6 pt-7 pb-4 sm:p-10 lg:min-h-screen lg:w-[45%] lg:flex-none lg:rounded-none xl:p-14">
+                    <div className="hidden items-center justify-end lg:flex">
                         <div className="inline-flex items-center gap-1.5 rounded-full bg-zinc-200/60 px-2.5 py-1 text-[11px] font-medium text-zinc-600">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                             <span>Beta</span>
                         </div>
                     </div>
 
-                    <div className="mx-auto my-auto w-full max-w-[390px] space-y-6 py-10">
-                        <div className="flex justify-center">
+                    <div className="mx-auto w-full max-w-[390px] space-y-6 lg:my-auto lg:py-10">
+                        <div className="hidden justify-center lg:flex">
                             <Logo size={60} vertical />
                         </div>
                         <div className="space-y-2">
@@ -289,7 +317,7 @@ export default function Login({ status }: { status: string | null }) {
                                         type="checkbox"
                                         checked={form.data.remember}
                                         onChange={(e) => form.setData('remember', e.target.checked)}
-                                        className="h-4 w-4 rounded border-zinc-300 accent-zinc-900"
+                                        className="h-4 w-4 rounded border-zinc-300 accent-primary-600"
                                     />
                                     <span className="text-xs font-medium text-zinc-600">
                                         Recordarme en este dispositivo
@@ -299,7 +327,7 @@ export default function Login({ status }: { status: string | null }) {
                                 <button
                                     type="submit"
                                     disabled={form.processing}
-                                    className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-zinc-900/15 transition-all hover:bg-zinc-800 active:scale-[0.99] disabled:opacity-70"
+                                    className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl sys-gradient px-4 py-3 text-sm font-semibold text-white shadow-md shadow-orange-600/25 transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-70"
                                 >
                                     {form.processing ? (
                                         <>
@@ -369,7 +397,7 @@ export default function Login({ status }: { status: string | null }) {
                         )}
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-zinc-400">
+                    <div className="mt-8 flex items-center justify-between text-xs text-zinc-400 lg:mt-0">
                         <span>© {new Date().getFullYear()} Platyum</span>
                         <span className="flex items-center gap-1">
                             <Lock className="h-3 w-3" />
@@ -379,7 +407,7 @@ export default function Login({ status }: { status: string | null }) {
                 </div>
 
                 {/* Panel derecho: vista de la cadena */}
-                <div className="relative flex w-full flex-col justify-between overflow-hidden bg-[#0C0E12] p-8 text-white sm:p-12 lg:w-[55%] xl:p-16">
+                <div className="relative hidden w-full flex-col justify-between overflow-hidden bg-[#0C0E12] p-8 text-white sm:p-12 lg:flex lg:w-[55%] xl:p-16">
                     <div className="dot-pattern pointer-events-none absolute inset-0" />
                     <div className="pointer-events-none absolute top-[-10%] right-[-5%] h-[440px] w-[440px] rounded-full bg-amber-500/15 blur-[110px]" />
                     <div className="pointer-events-none absolute bottom-[-10%] left-[5%] h-[380px] w-[380px] rounded-full bg-orange-600/10 blur-[100px]" />

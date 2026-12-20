@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	registro "app/bitacora"
+	"app/envivo"
 	"app/handlers/api/abonoanulaciones"
 	"app/handlers/api/abonos"
 	"app/handlers/api/accesos"
@@ -155,6 +156,14 @@ func API(route *routing.Router, cfg *config.Config) {
 
 	route.Post("/login", tokens.Store).Name("api.login")
 	route.Post("/login/pin", pintokens.Store).Name("api.login.pin")
+
+	// Avisos en vivo: la app se suscribe al canal privado con su token, como la web con su sesión.
+	// Va fuera de la bitácora: suscribirse no cambia nada.
+	canales := &routing.Channels{}
+	Channels(canales)
+	conToken := route.Middleware(auth.Via(apitokens.User))
+	conToken.Get("/envivo", envivo.Mostrar(cfg)).Name("api.envivo")
+	conToken.Post("/broadcasting/auth", canales.Authorize).Name("api.broadcasting.auth")
 
 	route.Middleware(auth.Via(apitokens.User), registro.Registrar{}).Group(func(route *routing.Router) {
 		route.Post("/logout", tokens.Destroy).Name("api.logout")
