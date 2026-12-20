@@ -1,62 +1,16 @@
-import { Head, router, usePage } from '@inertiajs/react';
-import { BarChart3, Fingerprint, LayoutDashboard, ShieldQuestion } from 'lucide-react';
-import { Badge } from '@/components/ui';
+import { Head } from '@inertiajs/react';
+import { BarChart3, LayoutDashboard, ShieldQuestion } from 'lucide-react';
 import { Encabezado, General, type Tablero } from '@/components/graficos/Tableros';
 import AppLayout from '@/layouts/AppLayout';
-import type { SharedProps } from '@/types';
-
-interface Props {
-    roles: string[];
-    marca: { entrada: string | null; salida: string | null } | null;
-    tablero: Tablero | null;
-}
 
 /**
- * Dashboard general: el saludo con la marca de asistencia y las cifras del negocio. Las demás
- * vistas (Ventas, Finanzas, Equipo y En vivo) van aparte en el menú; los permisos se piden desde el
- * menú de la cuenta.
+ * Dashboard general: las cifras del negocio. Las demás vistas (Ventas, Finanzas, Equipo y En vivo)
+ * van aparte en el menú; los permisos se piden desde el menú de la cuenta.
  */
-export default function Dashboard({ roles, marca, tablero }: Props) {
-    const { auth } = usePage<SharedProps>().props;
-
+export default function Dashboard({ tablero }: { tablero: Tablero | null }) {
     return (
         <AppLayout title="Dashboard">
             <Head title="Dashboard" />
-
-            <div className="animate-subir mb-5 flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <span
-                    data-sys="brand"
-                    className="sys-gradient grid size-12 place-items-center rounded-full text-lg font-bold text-white"
-                >
-                    {auth.user?.name.charAt(0).toUpperCase()}
-                </span>
-                <div>
-                    <p className="text-sm text-warm-500">Hola,</p>
-                    <p className="font-display text-xl font-bold text-warm-900">{auth.user?.name}</p>
-                </div>
-                <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                    {marca &&
-                        (marca.salida ? (
-                            <span className="mr-2 text-sm text-warm-500">
-                                Hoy: {marca.entrada} – {marca.salida}
-                            </span>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => router.post('/mi-asistencia', {}, { preserveScroll: true })}
-                                className="mr-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700"
-                            >
-                                <Fingerprint className="h-4 w-4" />
-                                {marca.entrada ? `Marcar salida · entraste ${marca.entrada}` : 'Marcar entrada'}
-                            </button>
-                        ))}
-                    {roles.map((r) => (
-                        <Badge key={r} variant="blue">
-                            {r}
-                        </Badge>
-                    ))}
-                </div>
-            </div>
 
             {tablero ? (
                 <>

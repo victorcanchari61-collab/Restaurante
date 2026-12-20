@@ -70,9 +70,7 @@ func TestEnInicioSePideUnPermisoQueFalta(t *testing.T) {
 	web := client.ActingAs(&user).From("/dashboard")
 
 	web.Post("/solicitudes-permiso", url.Values{"permiso": {"stock.list"}}).AssertRedirect("/dashboard")
-	web.Get("/dashboard").AssertOK().
-		AssertInertia("Dashboard").
-		AssertProp("roles", []string{"Cajero"})
+	web.Get("/dashboard").AssertOK().AssertInertia("Dashboard").AssertProp("tablero", nil)
 	// El modal de permisos muestra lo que tiene y lo que ya pidió, para no pedirlo dos veces.
 	web.GetJSON("/solicitudes-permiso/create").AssertOK().
 		AssertJSONPath("tiene.0", "caja.list").

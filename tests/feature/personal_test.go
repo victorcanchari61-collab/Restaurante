@@ -35,13 +35,14 @@ func TestEmpleadoMarcaAsistenciaYCobraConAdelantos(t *testing.T) {
 		"tipo_doc": "otro", "nombre": "Otro", "cargo": "mozo", "sueldo": "0", "periodo_pago": "diario", "user_id": mozo.ID,
 	}).AssertInvalidMessage("user_id", "Ese usuario ya es de otro empleado.")
 
-	// Asistencia: el mozo se marca solo; la primera marca es la entrada y la segunda, la salida.
-	client.ActingAs(&mozo).PostJSON("/api/mi-asistencia", nil).AssertCreated().AssertJSONPath("data.salida", nil)
+	// Asistencia: la registra a mano quien tiene permiso; la primera marca es la entrada y la segunda,
+	// la salida. Nadie se marca solo.
+	client.ActingAs(&mozo).PostJSON("/api/mi-asistencia", nil).AssertNotFound()
+	client.ActingAs(&mozo).PostJSON(base+"/asistencia", map[string]any{"empleado_id": luis.ID}).AssertForbidden()
+	api.PostJSON(base+"/asistencia", map[string]any{"empleado_id": luis.ID}).AssertCreated().AssertJSONPath("data.salida", nil)
 	api.PostJSON(base+"/asistencia", map[string]any{"empleado_id": luis.ID}).AssertCreated()
 	api.PostJSON(base+"/asistencia", map[string]any{"empleado_id": luis.ID}).
 		AssertInvalidMessage("empleado_id", "Luis Rojas ya marcó entrada y salida hoy.")
-	client.ActingAs(&admin).PostJSON("/api/mi-asistencia", nil).
-		AssertInvalidMessage("empleado_id", "Tu usuario no está unido a ningún empleado.")
 	marca, err := model.Query[models.Asistencia]().WhereEq("empleado_id", luis.ID).First(client.Context())
 	if err != nil {
 		t.Fatal(err)

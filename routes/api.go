@@ -300,7 +300,6 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Get("/sucursales/{sucursal}/asistencia", asistencias.Index).Name("api.asistencias.index")
 		route.Post("/sucursales/{sucursal}/asistencia", asistencias.Store).Name("api.asistencias.store")
 		route.Put("/asistencias/{asistencia}", asistencias.Update).Name("api.asistencias.update")
-		route.Post("/mi-asistencia", asistencias.Propia).Name("api.mi-asistencia.store")
 
 		route.Get("/sucursales/{sucursal}/planilla", planilla.Index).Name("api.planilla.index")
 		route.Post("/sucursales/{sucursal}/planilla", planilla.Store).Name("api.planilla.store")

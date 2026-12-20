@@ -109,25 +109,6 @@ func MarcarOtro(r *web.Request) (models.Asistencia, *web.Response) {
 	return asistencia, nil
 }
 
-// MarcarPropia marca al empleado unido al usuario que inicia sesión; no pide permiso.
-func MarcarPropia(r *web.Request) (models.Asistencia, *web.Response) {
-	user := models.CurrentUser(r)
-	empleado, err := model.Query[models.Empleado]().WhereEq("user_id", user.ID).First(r)
-	if db.IsNotFound(err) {
-		return models.Asistencia{}, web.Invalid("empleado_id", "Tu usuario no está unido a ningún empleado.")
-	}
-	if err != nil {
-		return models.Asistencia{}, web.Fail(err)
-	}
-
-	asistencia, fail, err := Marcar(r, empleado, user.ID)
-	if err != nil || fail != nil {
-		return asistencia, falla(fail, err)
-	}
-
-	return asistencia, nil
-}
-
 // Corregir cambia las horas de una marca (olvidos, errores).
 func Corregir(r *web.Request) (models.Asistencia, *web.Response) {
 	if err := auth.Authorize(r, models.Can("asistencia.marcar")); err != nil {
@@ -258,18 +239,6 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	inertia.Flash(r, "toast", "Asistencia corregida")
-
-	return web.Back()
-}
-
-// Propia es la marca del propio usuario, desde Inicio.
-func Propia(r *web.Request) *web.Response {
-	asistencia, fail := MarcarPropia(r)
-	if fail != nil {
-		return fail
-	}
-
-	inertia.Flash(r, "toast", mensaje(asistencia))
 
 	return web.Back()
 }

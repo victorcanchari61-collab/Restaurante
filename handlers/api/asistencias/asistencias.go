@@ -60,13 +60,3 @@ func Update(r *web.Request) *web.Response {
 
 	return web.JSON(map[string]any{"data": asistencia})
 }
-
-// Propia marca al empleado unido al usuario del token.
-func Propia(r *web.Request) *web.Response {
-	asistencia, fail := asistencias.MarcarPropia(r)
-	if fail != nil {
-		return fail
-	}
-
-	return web.JSON(map[string]any{"data": asistencia}).WithStatus(http.StatusCreated)
-}

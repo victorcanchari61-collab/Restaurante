@@ -1,5 +1,5 @@
 /**
- * Gráficos de Inicio, dibujados en SVG y animados con CSS: sin librerías. Cada uno es distinto
+ * Gráficos del Dashboard, dibujados en SVG y animados con CSS: sin librerías. Cada uno es distinto
  * (área, dona, mapa de calor, barras, cascada, mosaico, anillos, medidor, podio y flujo) y
  * todos toman los colores del tema, así que se ven bien en claro y en oscuro.
  */
@@ -187,165 +187,222 @@ export function Cifra({
 
 /* ------------------------------------------------------------------ Área con curva suave y cursor */
 
-function curva(p: [number, number][], piso = Infinity) {
-    if (p.length < 2) return '';
+/** El ancho real de un elemento, para dibujar en píxeles y que el texto no crezca con la pantalla. */
+export function useAncho<T extends HTMLElement>() {
+    const ref = useRef<T>(null);
+    const [ancho, setAncho] = useState(0);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const ro = new ResizeObserver(([e]) => setAncho(Math.round(e.contentRect.width)));
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+    return [ref, ancho] as const;
+}
+
+/** Curva monótona: pasa por cada punto sin pasarse de largo (no baja de cero ni inventa picos). */
+export function curva(p: [number, number][]) {
+    const n = p.length;
+    if (n < 2) return '';
+    const dx: number[] = [];
+    const m: number[] = [];
+    for (let i = 0; i < n - 1; i++) {
+        dx[i] = p[i + 1][0] - p[i][0] || 1;
+        m[i] = (p[i + 1][1] - p[i][1]) / dx[i];
+    }
+    const t = [m[0]];
+    for (let i = 1; i < n - 1; i++) {
+        t[i] =
+            m[i - 1] * m[i] <= 0
+                ? 0
+                : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+    }
+    t[n - 1] = m[n - 2];
     let d = `M${p[0][0]},${p[0][1]}`;
-    for (let i = 0; i < p.length - 1; i++) {
-        const [x0, y0] = p[Math.max(0, i - 1)];
-        const [x1, y1] = p[i];
-        const [x2, y2] = p[i + 1];
-        const [x3, y3] = p[Math.min(p.length - 1, i + 2)];
-        // Los puntos de control no bajan del piso: la curva no se hunde bajo cero entre días sin ventas.
-        const c1 = Math.min(piso, y1 + (y2 - y0) / 6);
-        const c2 = Math.min(piso, y2 - (y3 - y1) / 6);
-        d += ` C${x1 + (x2 - x0) / 6},${c1} ${x2 - (x3 - x1) / 6},${c2} ${x2},${y2}`;
+    for (let i = 0; i < n - 1; i++) {
+        const h = dx[i] / 3;
+        d += ` C${p[i][0] + h},${p[i][1] + t[i] * h} ${p[i + 1][0] - h},${p[i + 1][1] - t[i + 1] * h} ${p[i + 1][0]},${p[i + 1][1]}`;
     }
     return d;
 }
 
 export function Area({
     puntos,
+    comparar,
     color = PALETA[0],
     formato = solesCorto,
     tip = soles,
+    alto = 250,
+    nombres = ['Este periodo', 'Periodo anterior'],
 }: {
     puntos: { etiqueta: string; valor: number; extra?: string }[];
+    /** La serie del periodo anterior, punto por punto: se dibuja punteada debajo. */
+    comparar?: number[];
     color?: string;
     formato?: (v: number) => string;
     tip?: (v: number) => string;
+    alto?: number;
+    nombres?: [string, string];
 }) {
     const id = useId().replace(/:/g, '');
     const [sobre, setSobre] = useState<number | null>(null);
-    const ref = useRef<SVGSVGElement>(null);
-    const W = 640;
-    const H = 280;
-    const pad = { l: 64, r: 14, t: 16, b: 34 };
-    const max = Math.max(...puntos.map((p) => p.valor), 1) * 1.15;
+    const [ref, W] = useAncho<HTMLDivElement>();
+    const H = alto;
+    const pad = { l: 52, r: 12, t: 14, b: 26 };
+    const otra = comparar && comparar.length === puntos.length && comparar.some((v) => v > 0) ? comparar : null;
+    const max = Math.max(...puntos.map((p) => p.valor), ...(otra ?? []), 1) * 1.12;
     const x = (i: number) => pad.l + (puntos.length < 2 ? 0.5 : i / (puntos.length - 1)) * (W - pad.l - pad.r);
     const y = (v: number) => pad.t + (1 - v / max) * (H - pad.t - pad.b);
     const pts = puntos.map((p, i) => [x(i), y(p.valor)] as [number, number]);
-    const d = curva(
-        pts.length === 1
-            ? [
-                  [pad.l, pts[0][1]],
-                  [W - pad.r, pts[0][1]],
-              ]
-            : pts,
-    );
+    const d = curva(pts);
+    const dOtra = otra ? curva(otra.map((v, i) => [x(i), y(v)])) : '';
     const marcas = [0, 0.25, 0.5, 0.75, 1].map((f) => max * f);
-    const cada = Math.max(1, Math.ceil(puntos.length / 8));
+    const cada = Math.max(1, Math.ceil(puntos.length / Math.max(2, Math.floor(W / 70))));
 
     function mover(e: React.PointerEvent) {
         const caja = ref.current?.getBoundingClientRect();
         if (!caja || puntos.length === 0) return;
-        const px = ((e.clientX - caja.left) / caja.width) * W;
-        const i = Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (puntos.length - 1));
+        const i = Math.round(((e.clientX - caja.left - pad.l) / (W - pad.l - pad.r)) * (puntos.length - 1));
         setSobre(Math.max(0, Math.min(puntos.length - 1, i)));
     }
 
     if (puntos.every((p) => p.valor === 0)) return <SinDatos />;
 
     return (
-        <div className="relative">
-            <svg
-                ref={ref}
-                viewBox={`0 0 ${W} ${H}`}
-                className="w-full touch-none overflow-visible"
-                onPointerMove={mover}
-                onPointerLeave={() => setSobre(null)}
-            >
-                <defs>
-                    <linearGradient id={`a${id}`} x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stopColor={color} stopOpacity={0.32} />
-                        <stop offset="100%" stopColor={color} stopOpacity={0} />
-                    </linearGradient>
-                    <filter id={`s${id}`} x="-10%" y="-10%" width="120%" height="140%">
-                        <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor={color} floodOpacity="0.35" />
-                    </filter>
-                </defs>
-                {marcas.map((m) => (
-                    <g key={m}>
-                        <line
-                            x1={pad.l}
-                            x2={W - pad.r}
-                            y1={y(m)}
-                            y2={y(m)}
-                            stroke="var(--color-edge)"
-                            strokeDasharray="3 5"
-                        />
-                        <text x={pad.l - 8} y={y(m) + 4} textAnchor="end" className="fill-warm-500" fontSize={15}>
-                            {formato(m)}
-                        </text>
-                    </g>
-                ))}
-                {puntos.map(
-                    (p, i) =>
-                        i % cada === 0 && (
-                            <text
-                                key={i}
-                                x={x(i)}
-                                y={H - 6}
-                                textAnchor="middle"
-                                className="fill-warm-500"
-                                fontSize={15}
-                            >
-                                {p.etiqueta}
-                            </text>
-                        ),
-                )}
-                <path
-                    d={`${d} L${W - pad.r},${H - pad.b} L${pad.l},${H - pad.b} Z`}
-                    fill={`url(#a${id})`}
-                    className="origin-bottom animate-[fade-in_1.2s_ease_0.3s_both]"
-                />
-                <path
-                    d={d}
-                    fill="none"
-                    stroke={color}
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                    filter={`url(#s${id})`}
-                    pathLength={300}
-                    strokeDasharray={300}
-                    className="animate-[draw-line_1.6s_cubic-bezier(0.22,1,0.36,1)_both]"
-                />
-                {sobre !== null && (
-                    <g className="pointer-events-none">
-                        <line
-                            x1={pts[sobre][0]}
-                            x2={pts[sobre][0]}
-                            y1={pad.t}
-                            y2={H - pad.b}
-                            stroke={color}
-                            strokeOpacity={0.4}
-                            strokeDasharray="4 4"
-                        />
-                        <circle cx={pts[sobre][0]} cy={pts[sobre][1]} r={9} fill={color} opacity={0.2} />
-                        <circle
-                            cx={pts[sobre][0]}
-                            cy={pts[sobre][1]}
-                            r={5}
-                            fill="white"
-                            stroke={color}
-                            strokeWidth={3}
-                        />
-                    </g>
-                )}
-            </svg>
-            {sobre !== null && (
-                <div
-                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-xl bg-slate-900 px-3 py-2 text-xs text-white shadow-lg"
-                    style={{
-                        left: `${(pts[sobre][0] / W) * 100}%`,
-                        top: `${(pts[sobre][1] / H) * 100}%`,
-                        marginTop: -14,
-                    }}
-                >
-                    <p className="font-semibold">{puntos[sobre].etiqueta}</p>
-                    <p className="font-display text-sm font-bold">{tip(puntos[sobre].valor)}</p>
-                    {puntos[sobre].extra && <p className="text-white/70">{puntos[sobre].extra}</p>}
+        <div>
+            {otra && (
+                <div className="mb-2 flex gap-4 text-[11px] text-warm-500">
+                    <span className="flex items-center gap-1.5">
+                        <span className="h-1 w-4 rounded-full" style={{ background: color }} />
+                        {nombres[0]}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                        <span className="w-4 border-t-2 border-dashed border-slate-400" />
+                        {nombres[1]}
+                    </span>
                 </div>
             )}
+            <div ref={ref} className="relative" style={{ height: H }}>
+                {W > 0 && (
+                    <svg
+                        width={W}
+                        height={H}
+                        className="touch-none overflow-visible"
+                        onPointerMove={mover}
+                        onPointerLeave={() => setSobre(null)}
+                    >
+                        <defs>
+                            <linearGradient id={`a${id}`} x1="0" x2="0" y1="0" y2="1">
+                                <stop offset="0%" stopColor={color} stopOpacity={0.28} />
+                                <stop offset="100%" stopColor={color} stopOpacity={0} />
+                            </linearGradient>
+                        </defs>
+                        {marcas.map((m) => (
+                            <g key={m}>
+                                <line
+                                    x1={pad.l}
+                                    x2={W - pad.r}
+                                    y1={y(m)}
+                                    y2={y(m)}
+                                    stroke="var(--color-edge)"
+                                    strokeDasharray="3 5"
+                                />
+                                <text
+                                    x={pad.l - 8}
+                                    y={y(m) + 4}
+                                    textAnchor="end"
+                                    className="fill-warm-500"
+                                    fontSize={11}
+                                >
+                                    {formato(m)}
+                                </text>
+                            </g>
+                        ))}
+                        {puntos.map(
+                            (p, i) =>
+                                i % cada === 0 && (
+                                    <text
+                                        key={i}
+                                        x={x(i)}
+                                        y={H - 6}
+                                        textAnchor="middle"
+                                        className="fill-warm-500"
+                                        fontSize={11}
+                                    >
+                                        {p.etiqueta}
+                                    </text>
+                                ),
+                        )}
+                        {dOtra && (
+                            <path
+                                d={dOtra}
+                                fill="none"
+                                stroke="#94a3b8"
+                                strokeWidth={2}
+                                strokeDasharray="5 5"
+                                className="animate-[fade-in_1s_ease_0.6s_both]"
+                            />
+                        )}
+                        <path
+                            d={`${d} L${x(puntos.length - 1)},${H - pad.b} L${pad.l},${H - pad.b} Z`}
+                            fill={`url(#a${id})`}
+                            className="animate-[fade-in_1.2s_ease_0.3s_both]"
+                        />
+                        <path
+                            d={d}
+                            fill="none"
+                            stroke={color}
+                            strokeWidth={2.5}
+                            strokeLinecap="round"
+                            pathLength={300}
+                            strokeDasharray={300}
+                            className="animate-[draw-line_1.6s_cubic-bezier(0.22,1,0.36,1)_both]"
+                        />
+                        {puntos.length <= 31 &&
+                            pts.map(([px, py], i) => (
+                                <circle
+                                    key={i}
+                                    cx={px}
+                                    cy={py}
+                                    r={sobre === i ? 6 : 3}
+                                    fill="var(--color-white, #fff)"
+                                    stroke={color}
+                                    strokeWidth={2}
+                                    style={{ animationDelay: `${600 + i * 40}ms` }}
+                                    className="animate-[fade-in_0.4s_ease_both] transition-all"
+                                />
+                            ))}
+                        {sobre !== null && (
+                            <line
+                                x1={pts[sobre][0]}
+                                x2={pts[sobre][0]}
+                                y1={pad.t}
+                                y2={H - pad.b}
+                                stroke={color}
+                                strokeOpacity={0.35}
+                                strokeDasharray="4 4"
+                                className="pointer-events-none"
+                            />
+                        )}
+                    </svg>
+                )}
+                {sobre !== null && W > 0 && (
+                    <div
+                        className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-xl bg-slate-900 px-3 py-2 text-xs whitespace-nowrap text-white shadow-lg"
+                        style={{ left: Math.min(Math.max(pts[sobre][0], 70), W - 70), top: pts[sobre][1] - 12 }}
+                    >
+                        <p className="font-semibold">{puntos[sobre].etiqueta}</p>
+                        <p className="font-display text-sm font-bold">{tip(puntos[sobre].valor)}</p>
+                        {puntos[sobre].extra && <p className="text-white/70">{puntos[sobre].extra}</p>}
+                        {otra && (
+                            <p className="mt-1 border-t border-white/15 pt-1 text-white/70">
+                                Antes: {tip(otra[sobre])}
+                            </p>
+                        )}
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

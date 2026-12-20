@@ -5,12 +5,9 @@ import { useAccesosAlPasar } from './accesos/useAccesosAlPasar';
 import { cn } from './ui';
 import { IconoModulo } from './iconos';
 import { Contador, useAvisos } from '../lib/avisos';
+import { coincideRuta } from '../config/navigation';
 
 const ANCHO = 224; // w-56
-
-function coincide(pathname, to) {
-    return pathname === to || pathname.startsWith(`${to}/`);
-}
 
 /**
  * Las vistas de un módulo en un panel flotante, anclado a su botón:
@@ -120,7 +117,7 @@ export default function SubmenuFlotante({
                 </p>
 
                 {group.items.map((item) => {
-                    const activo = coincide(activePath, item.to);
+                    const activo = coincideRuta(activePath, item.to);
                     const mostrando = accesos.mostrando(item.to);
                     return (
                         <button

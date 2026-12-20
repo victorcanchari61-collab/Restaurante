@@ -320,7 +320,6 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/sucursales/{sucursal}/asistencia", asistencias.Show).Name("asistencias.show")
 		route.Post("/sucursales/{sucursal}/asistencia", asistencias.Store).Name("asistencias.store")
 		route.Put("/asistencias/{asistencia}", asistencias.Update).Name("asistencias.update")
-		route.Post("/mi-asistencia", asistencias.Propia).Name("mi-asistencia.store")
 
 		route.Get("/planilla", planilla.Index).Name("planilla")
 		route.Get("/sucursales/{sucursal}/planilla", planilla.Show).Name("planilla.show")
