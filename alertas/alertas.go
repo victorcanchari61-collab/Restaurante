@@ -17,7 +17,6 @@ import (
 	"go.laravel.com/task"
 	"go.laravel.com/web"
 
-	"app/handlers/comprobantes"
 	"app/handlers/sucursalactiva"
 	"app/models"
 )
@@ -470,12 +469,15 @@ func (c consulta) guias(ctx context.Context) ([]Alerta, error) {
 }
 
 func (c consulta) certificado(ctx context.Context) ([]Alerta, error) {
-	emisor, err := comprobantes.EmisorActual(ctx)
-	if err != nil || emisor == nil || emisor.CertificadoVence == nil {
+	// Solo la fecha: cargar el emisor entero descifra la clave SOL y el certificado, y si el APP_KEY no es el
+	// que los cifró, una alerta tumbaría todas las páginas (la campana va en todas).
+	type emisor struct{ CertificadoVence *time.Time }
+	filas, err := db.Table("emisores").Select("certificado_vence").OrderBy("id").Limit(1).Get[emisor](ctx)
+	if err != nil || len(filas) == 0 || filas[0].CertificadoVence == nil {
 		return nil, err
 	}
 
-	vence := emisor.CertificadoVence.In(models.Lima)
+	vence := filas[0].CertificadoVence.In(models.Lima)
 	dias := int(math.Ceil(vence.Sub(c.ahora).Hours() / 24))
 	a := Alerta{Tipo: Certificado, Cantidad: 1, Link: "/facturacion"}
 	switch {
