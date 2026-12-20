@@ -7,7 +7,7 @@ import { cn } from './ui';
 
 /** Los accesos que siempre están a mano en el celular. */
 const FIJOS = [
-    { to: '/dashboard', label: 'Inicio', icon: Home, sys: 'brand' },
+    { to: '/dashboard', label: 'Dashboard', icon: Home, sys: 'brand' },
     { to: '/pos', label: 'Salón', icon: ConciergeBell, sys: 'ventas', permiso: 'pedido.list' },
     { to: '/productos', label: 'Carta', icon: ChefHat, sys: 'catalogo', permiso: 'producto.list' },
     { to: '/mesas', label: 'Mesas', icon: Armchair, sys: 'gestion', permiso: 'mesa.list' },
@@ -36,15 +36,7 @@ export default function NavegacionMovil({ ruta, onIr }) {
 
     const secciones = useMemo(() => {
         const q = normalizar(busqueda.trim());
-        const todas = [
-            {
-                id: 'inicio',
-                label: 'General',
-                sys: 'brand',
-                items: [{ to: '/dashboard', label: 'Inicio', icon: Home }],
-            },
-            ...grupos,
-        ];
+        const todas = [...grupos];
         if (!q) return todas;
         return todas
             .map((g) => ({

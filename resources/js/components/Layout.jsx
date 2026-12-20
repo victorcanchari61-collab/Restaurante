@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from '../lib/rutas';
-import { FileText, Home, PanelLeftOpen, PanelRightOpen } from 'lucide-react';
+import { FileText, LayoutDashboard, PanelLeftOpen, PanelRightOpen } from 'lucide-react';
 import { claveDeRuta, resolverRuta, sistemaDeRuta } from '../config/navigation';
 import { useAuth } from '../lib/auth';
 import { useAutoOcultar, useFormatoNavegacion, useLadoNavegacion, usePosicionPestanas } from '../lib/formatoNavegacion';
@@ -21,7 +21,7 @@ const COLLAPSE_STORAGE = 'sidebar_collapsed';
 /** Lo que la barra de pestañas necesita saber de una vista. */
 function datosPestana(clave) {
     if (clave === '/dashboard') {
-        return { clave, etiqueta: 'Inicio', titulo: 'Inicio', icono: Home, sys: 'brand' };
+        return { clave, etiqueta: 'Dashboard', titulo: 'Dashboard', icono: LayoutDashboard, sys: 'brand' };
     }
 
     const { group, item } = resolverRuta(clave);

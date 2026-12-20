@@ -182,6 +182,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			return web.RedirectRoute("dashboard")
 		})
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
+		route.Get("/dashboard/{vista}", dashboard.Vista).Name("dashboard.vista")
 		// Cerrar sesión desde una pestaña vieja (token CSRF vencido) debe funcionar igual.
 		route.Post("/logout", sessions.Destroy).Name("logout").Without(middleware.ValidateCSRFToken{})
 		route.Put("/sucursal-activa", sucursalactiva.Update).Name("sucursal-activa")

@@ -1,4 +1,5 @@
 import {
+    Activity,
     Armchair,
     ArrowLeftRight,
     ArrowRightLeft,
@@ -72,7 +73,18 @@ import {
  * (por ejemplo, el plano de mesas vive en /sucursales/{id}/mesas).
  */
 export const navigation = [
-    { label: 'Dashboard', icon: LayoutDashboard, to: '/dashboard' },
+    {
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        sys: 'brand',
+        children: [
+            { label: 'General', icon: LayoutDashboard, to: '/dashboard', coincide: /^\/dashboard$/ },
+            { label: 'Ventas', icon: TrendingUp, to: '/dashboard/ventas', permiso: 'reporte.list' },
+            { label: 'Finanzas', icon: Wallet, to: '/dashboard/finanzas', permiso: 'reporte.list' },
+            { label: 'Equipo', icon: Users, to: '/dashboard/equipo', permiso: 'reporte.list' },
+            { label: 'En vivo', icon: Activity, to: '/dashboard/en-vivo', permiso: 'reporte.list' },
+        ],
+    },
     {
         label: 'Ventas',
         sys: 'ventas',
@@ -456,8 +468,8 @@ export const coincideRuta = (pathname, to) => {
 const esDeLaVista = (pathname, item) => coincideRuta(pathname, item.to);
 
 /**
- * Los módulos del menú, sin el escritorio (que va aparte como "Inicio").
- * Cada uno con sus vistas; un módulo sin hijos se representa como una sola.
+ * Los módulos del menú, el Dashboard primero. Cada uno con sus vistas; un módulo sin hijos se
+ * representa como una sola.
  */
 export const navGroups = navigation
     .filter((item) => item.to !== '/dashboard')

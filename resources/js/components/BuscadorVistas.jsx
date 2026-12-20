@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { LayoutDashboard, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { gruposPara } from '../config/navigation';
 import { cn } from './ui';
@@ -29,10 +29,7 @@ export default function BuscadorVistas({ onIr }) {
     const idLista = useId();
 
     const vistas = useMemo(
-        () => [
-            { to: '/dashboard', label: 'Inicio', modulo: 'Escritorio', icon: LayoutDashboard, sys: 'brand' },
-            ...gruposPara(user).flatMap((g) => g.items.map((i) => ({ ...i, modulo: g.label, sys: g.sys }))),
-        ],
+        () => gruposPara(user).flatMap((g) => g.items.map((i) => ({ ...i, modulo: g.label, sys: g.sys }))),
         [user],
     );
 

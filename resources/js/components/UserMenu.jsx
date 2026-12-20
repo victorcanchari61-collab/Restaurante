@@ -186,7 +186,7 @@ export default function UserMenu({ onIr, ...vista }) {
 
                     <div className="py-1">
                         <Opcion icono={Home} onClick={() => elegir(() => onIr('/dashboard'))}>
-                            Inicio
+                            Dashboard
                         </Opcion>
                         <Opcion icono={SlidersHorizontal} onClick={() => elegir(() => setPreferencias(true))}>
                             Preferencias

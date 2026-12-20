@@ -597,7 +597,7 @@ export function Cascada({ pasos }: { pasos: { nombre: string; valor: number; tip
         <div className="relative flex items-end gap-3" style={{ height: H + 48 }}>
             {bajo < 0 && (
                 <span className="absolute inset-x-0 border-t border-dashed border-slate-300" style={{ top: y(0) }}>
-                    <span className="absolute -top-2.5 right-0 bg-white px-1 text-[10px] text-warm-500">S/ 0</span>
+                    <span className="absolute -top-2.5 -left-1 bg-white px-1 text-[10px] text-warm-500">S/ 0</span>
                 </span>
             )}
             {barras.map((b, i) => {

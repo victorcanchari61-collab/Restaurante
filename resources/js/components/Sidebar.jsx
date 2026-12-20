@@ -7,7 +7,6 @@ import {
     ChevronsLeft,
     ChevronsRight,
     EyeOff,
-    Home,
     PanelLeft,
     PanelLeftClose,
     PanelLeftOpen,
@@ -207,17 +206,6 @@ export default function Sidebar({
 
                 {/* Navegación */}
                 <nav onMouseLeave={accesos.salir} className="flex-1 space-y-1 overflow-x-hidden overflow-y-auto p-2">
-                    <div data-sys="brand">
-                        <NavButton
-                            icon={<IconoModulo icon={Home} size={18} />}
-                            label="Inicio"
-                            active={active === '/dashboard'}
-                            collapsed={contraido}
-                            lado={lado}
-                            onClick={() => onSelect('/dashboard')}
-                        />
-                    </div>
-
                     {grupos.map((group) => (
                         <NavGroupBlock
                             key={group.id}

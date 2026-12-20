@@ -29,14 +29,26 @@ func (f *SolicitudForm) Rules() validation.Rules {
 	)
 }
 
-// Create da lo que se puede pedir: el catálogo y lo que la persona ya tiene.
+// Create da lo que se puede pedir: el catálogo, lo que la persona ya tiene y lo que ya pidió.
 func Create(r *web.Request) *web.Response {
-	tiene, err := models.CurrentUser(r).PermissionNames(r)
+	yo := models.CurrentUser(r)
+	tiene, err := yo.PermissionNames(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return web.JSON(map[string]any{"catalogo": models.Catalogo, "acciones": models.Acciones, "tiene": tiene})
+	// Lo que ya pidió y espera respuesta, para no dejarlo pedir dos veces.
+	abiertas, err := model.Query[models.SolicitudPermiso]().
+		WhereEq("user_id", yo.ID).WhereEq("estado", models.SolicitudPendiente).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	pedidos := make([]string, len(abiertas))
+	for i, s := range abiertas {
+		pedidos[i] = s.Permiso
+	}
+
+	return web.JSON(map[string]any{"catalogo": models.Catalogo, "acciones": models.Acciones, "tiene": tiene, "pedidos": pedidos})
 }
 
 // Index da lo que espera respuesta, para resolverlo desde el modal del menú sin entrar a Accesos.

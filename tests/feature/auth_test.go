@@ -72,7 +72,20 @@ func TestEnInicioSePideUnPermisoQueFalta(t *testing.T) {
 	web.Post("/solicitudes-permiso", url.Values{"permiso": {"stock.list"}}).AssertRedirect("/dashboard")
 	web.Get("/dashboard").AssertOK().
 		AssertInertia("Dashboard").
-		AssertProp("tiene", []string{"caja.list"}).
-		AssertProp("pedidos", []string{"stock.list"}).
 		AssertProp("roles", []string{"Cajero"})
+	// El modal de permisos muestra lo que tiene y lo que ya pidió, para no pedirlo dos veces.
+	web.GetJSON("/solicitudes-permiso/create").AssertOK().
+		AssertJSONPath("tiene.0", "caja.list").
+		AssertJSONPath("pedidos.0", "stock.list")
+}
+
+func TestLasVistasDelDashboardSonParaQuienVeReportes(t *testing.T) {
+	client := tests.New(t)
+	gerente := userWithRole(t, client, "Gerente", "reporte.list")
+	cajero := userWithRole(t, client, "Cajero", "caja.list")
+
+	client.ActingAs(&gerente).Get("/dashboard").AssertOK().AssertInertia("Dashboard")
+	client.ActingAs(&cajero).Get("/dashboard").AssertOK().AssertProp("tablero", nil)
+	client.ActingAs(&cajero).Get("/dashboard/ventas").AssertForbidden()
+	client.ActingAs(&gerente).Get("/dashboard/otra").AssertNotFound()
 }

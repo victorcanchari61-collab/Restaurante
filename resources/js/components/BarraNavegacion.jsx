@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LogoIcono } from './Logo';
 import { useLocation, useNavigate } from '../lib/rutas';
-import { ChevronDown, ChevronUp, Home } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { coincideRuta, gruposPara } from '../config/navigation';
 import { useAuth } from '../lib/auth';
 import { cn } from './ui';
@@ -144,20 +144,6 @@ export default function BarraNavegacion({ colocacion = 'superior', active, onSel
                     <span className={cn('flex shrink-0 items-center', superior ? 'pr-1' : 'pl-1.5')}>
                         <LogoIcono size={superior ? 26 : 30} />
                     </span>
-                    <button
-                        type="button"
-                        data-sys="brand"
-                        onClick={() => {
-                            setAbierto(null);
-                            ir('/dashboard');
-                        }}
-                        aria-current={ruta === '/dashboard' ? 'page' : undefined}
-                        className={cn(boton, 'gap-2', !superior && 'px-4', ruta === '/dashboard' ? activo : INACTIVO)}
-                    >
-                        <IconoModulo icon={Home} size={17} />
-                        Inicio
-                    </button>
-
                     {grupos.map((grupo) => {
                         const tieneActiva = grupo.id === grupoActivo?.id;
                         const desplegado = abierto?.id === grupo.id;
