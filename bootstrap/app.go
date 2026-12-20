@@ -39,6 +39,10 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			// En el servidor nginx atiende el HTTPS y le pasa la petición a la app por 127.0.0.1: sin confiar en
+			// él, la app se cree en http y redirige a http://, que el navegador bloquea (contenido mixto).
+			m.Proxies = []string{"127.0.0.1", "::1"}
+
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
