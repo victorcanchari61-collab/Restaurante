@@ -48,7 +48,6 @@ router.on('httpException', (event) => {
 
 void createInertiaApp({
     serverHead: true,
-    progress: {
-        color: '#f54900',
-    },
+    // Sin barra de carga arriba al cambiar de vista: las pestañas ya muestran la vista nueva.
+    progress: false,
 });
