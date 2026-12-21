@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from '../lib/rutas';
-import { FileText, LayoutDashboard, PanelLeftOpen, PanelRightOpen } from 'lucide-react';
+import { ChevronDown, FileText, LayoutDashboard, PanelLeftOpen, PanelRightOpen } from 'lucide-react';
 import { claveDeRuta, resolverRuta, sistemaDeRuta } from '../config/navigation';
 import { useAuth } from '../lib/auth';
 import { useAutoOcultar, useFormatoNavegacion, useLadoNavegacion, usePosicionPestanas } from '../lib/formatoNavegacion';
@@ -10,8 +10,8 @@ import BuscadorVistas from './BuscadorVistas';
 import NavegacionMovil from './NavegacionMovil';
 import { CabeceraContexto } from './PageHeader';
 import BarraNavegacion from './BarraNavegacion';
-import { DegradadosIconos } from './iconos';
-import { BarraPestanas, ColumnaPestanas, usePestanasTrabajo } from './pestanas';
+import { DegradadosIconos, IconoModulo } from './iconos';
+import { BarraPestanas, CajonPestanas, ColumnaPestanas, usePestanasTrabajo } from './pestanas';
 import Sidebar from './Sidebar';
 import UserMenu from './UserMenu';
 import { cn } from './ui';
@@ -76,6 +76,9 @@ function Estructura({ children }) {
         }
     });
     const [mobileOpen, setMobileOpen] = useState(false);
+    // En el celular las pestañas viven en un cajón que sale por la izquierda.
+    const [cajon, setCajon] = useState(false);
+    const cerrarCajon = useCallback(() => setCajon(false), []);
     const [oculto, setOculto] = useState(false);
     // Cuántas cabeceras de la vista muestran la cuenta: con alguna, el Layout no necesita su propia franja.
     const [cabecerasConCuenta, setCabecerasConCuenta] = useState(0);
@@ -115,6 +118,7 @@ function Estructura({ children }) {
     // Al cambiar de vista se cierra el panel deslizante del móvil.
     useEffect(() => {
         setMobileOpen(false);
+        setCajon(false);
     }, [pathname]);
 
     // El sider oculto solo tiene sentido en el formato lateral.
@@ -146,6 +150,7 @@ function Estructura({ children }) {
     };
 
     const listaPestanas = pestanas.claves.map(datosPestana);
+    const pestanaActiva = listaPestanas.find((p) => p.clave === pestanas.activa) ?? listaPestanas[0];
 
     const opcionesDe = (clave) => {
         const en = pestanas.claves.indexOf(clave);
@@ -251,6 +256,18 @@ function Estructura({ children }) {
                 </div>
             )}
             <NavegacionMovil ruta={pathname} onIr={abrir} />
+            {esMovil && (
+                <CajonPestanas
+                    abierto={cajon}
+                    onAbrir={() => setCajon(true)}
+                    onCerrarCajon={cerrarCajon}
+                    pestanas={listaPestanas}
+                    activa={pestanas.activa}
+                    onElegir={(clave) => navigate(clave, { replace: true })}
+                    onCerrar={pestanas.cerrar}
+                    onCerrarOtras={pestanas.cerrarOtras}
+                />
+            )}
             {columna && (
                 <ColumnaPestanas
                     pestanas={listaPestanas}
@@ -283,6 +300,37 @@ function Estructura({ children }) {
                             {cuenta}
                         </header>
                     )
+                ) : esMovil ? (
+                    /* En el celular no hay franja de pestañas: un botón con la vista actual abre el
+                       cajón (que también sale deslizando el dedo desde el borde izquierdo). */
+                    <header className="sticky top-0 z-30 flex items-center gap-2 bg-slate-300/60 px-3 py-1.5 backdrop-blur">
+                        {pestanaActiva && (
+                            <button
+                                type="button"
+                                onClick={() => setCajon(true)}
+                                aria-label="Ver pestañas abiertas"
+                                data-sys={pestanaActiva.sys}
+                                className="flex min-w-0 cursor-pointer items-center gap-2 rounded-full bg-white py-1.5 pl-2.5 pr-2 text-xs font-semibold text-primary-700 shadow-sm"
+                            >
+                                <IconoModulo
+                                    icon={pestanaActiva.icono}
+                                    sys={pestanaActiva.sys}
+                                    size={15}
+                                    className="shrink-0"
+                                />
+                                <span className="truncate">
+                                    <span className="text-grad">{pestanaActiva.etiqueta}</span>
+                                </span>
+                                {listaPestanas.length > 1 && (
+                                    <span className="rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500">
+                                        {listaPestanas.length}
+                                    </span>
+                                )}
+                                <ChevronDown size={14} className="shrink-0 -rotate-90 text-slate-400" aria-hidden />
+                            </button>
+                        )}
+                        <div className="ml-auto flex shrink-0 items-center gap-2">{cuenta}</div>
+                    </header>
                 ) : (
                     /* Una sola franja: las pestañas a la izquierda; la cuenta y la campana a la derecha. */
                     <header className="sticky top-0 z-30 bg-slate-300/60 pl-1 pr-3 pt-1 backdrop-blur sm:pr-5">

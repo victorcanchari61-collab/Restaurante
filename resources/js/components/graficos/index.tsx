@@ -70,7 +70,7 @@ export function Panel({
         <section
             style={{ animationDelay: `${delay}ms` }}
             className={cn(
-                'animate-subir flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm',
+                'animate-subir flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm',
                 className,
             )}
         >
